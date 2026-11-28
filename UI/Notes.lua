@@ -214,6 +214,47 @@ function Notes.Rebuild()
   HearOnce()
 end
 
+-- Blizzard's chat in its window hangs its bottom right corner on the member list (CommunitiesFrame.xml,
+-- and again on every maximize). With the list parked far off screen and thousands of pixels tall, the
+-- chat, invisible under its window's alpha 0, stretched from Guildy's window to past the screen's right
+-- and bottom edges: a click beside or below Guildy's window landed on a name in it and opened a whisper
+-- (reported 2026-11-28 by several players). While the list is parked, that corner hangs on Blizzard's
+-- window where the list's corner would be, so the chat stays under Guildy's window.
+local LIST_LEFT, LIST_BOTTOM = -165, 28 -- the list's bottom left from the window's bottom right (CommunitiesFrame.xml)
+local chatSaved -- the chat's anchors as Blizzard set them, while Guildy hangs them on the window
+
+local function PinChat(host, list)
+  local chat = Part(host, "Chat")
+  if not chat or chatSaved then return end
+  local points, onList = {}, false
+  for i = 1, chat:GetNumPoints() or 0 do
+    points[i] = { chat:GetPoint(i) }
+    if points[i][2] == list then onList = true end
+  end
+  if not onList then return end -- (the minimized window hangs the chat on the window itself)
+  chatSaved = points
+  placing = true
+  chat:ClearAllPoints()
+  for _, p in ipairs(points) do
+    if p[2] == list then
+      chat:SetPoint(p[1], host, "BOTTOMRIGHT", LIST_LEFT + (p[4] or 0), LIST_BOTTOM + (p[5] or 0))
+    else
+      chat:SetPoint(p[1], p[2], p[3], p[4], p[5])
+    end
+  end
+  placing = false
+end
+
+local function UnpinChat()
+  local chat, points = Part(Host(), "Chat"), chatSaved
+  chatSaved = nil
+  if not (chat and points) then return end
+  placing = true
+  chat:ClearAllPoints()
+  for _, p in ipairs(points) do chat:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+  placing = false
+end
+
 local function ListRows(count)
   if count <= Notes.TALL_MAX then return count end
   return math.min(count, math.max(grown, Notes.SHORT_ROWS))
@@ -230,6 +271,7 @@ function SizeList()
   list:SetPoint("TOPLEFT", UIParent, "TOPRIGHT", AWAY_X, 0)
   list:SetSize(300, height)
   placing = false
+  PinChat(host, list)
   if not listHooked then
     listHooked = true
     -- Blizzard lays its list out again (view changes): back where Guildy wants it
@@ -238,10 +280,20 @@ function SizeList()
     end
     hooksecurefunc(list, "SetPoint", Again)
     hooksecurefunc(list, "SetSize", Again)
-    -- Blizzard's window closed: its list as it was
+    -- Blizzard hangs its chat anew (maximize): those are its anchors now, hung on the window again
+    local chat = Part(host, "Chat")
+    if chat then
+      hooksecurefunc(chat, "SetPoint", function()
+        if placing then return end
+        chatSaved = nil
+        if saved[list] then C_Timer.After(0, SizeList) end
+      end)
+    end
+    -- Blizzard's window closed: its list and chat as they were
     host:HookScript("OnHide", function()
       grown, growing = 0, false
       Restore(list)
+      UnpinChat()
     end)
     -- (after Blizzard's handler: the roster update let through has marked the list for its rebuild)
     list:HookScript("OnEvent", function(_, event)
@@ -827,6 +879,7 @@ function Notes.Release()
   placing = true
   Restore(MemberList())
   placing = false
+  UnpinChat()
   waiting = false
   local list = MemberList()
   if list and list:IsShown() then SetDeaf(list, false) end -- Blizzard's own list hears everything again

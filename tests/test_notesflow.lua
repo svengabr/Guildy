@@ -27,6 +27,23 @@ local function World(count, fresh)
   w.list = env.CreateFrame("Frame")
   w.list.ScrollBox = { ForEachFrame = function(_, fn) for _, row in ipairs(w.rows) do fn(row) end end }
   rawset(env.CommunitiesFrame, "MemberList", w.list)
+  -- Blizzard's chat hangs its bottom right corner on the list (CommunitiesFrame.xml); the stub keeps
+  -- its anchors like the game
+  w.chat = env.CreateFrame("Frame")
+  w.chat.points = {
+    { "TOPLEFT", env.CommunitiesFrame, "TOPLEFT", 200, -46 },
+    { "BOTTOMRIGHT", w.list, "BOTTOMLEFT", -22, 28 },
+  }
+  rawset(w.chat, "GetNumPoints", function(self) return #self.points end)
+  rawset(w.chat, "GetPoint", function(self, i) return unpack(self.points[i]) end)
+  rawset(w.chat, "ClearAllPoints", function(self) self.points = {} end)
+  rawset(w.chat, "SetPoint", function(self, point, rel, relPoint, x, y)
+    for i, p in ipairs(self.points) do
+      if p[1] == point then table.remove(self.points, i) break end
+    end
+    self.points[#self.points + 1] = { point, rel, relPoint, x, y }
+  end)
+  rawset(env.CommunitiesFrame, "Chat", w.chat)
   -- Blizzard's list hears the roster (its OnShow registers these): each one it hears rebuilds and sorts
   -- every member (UpdateMemberList), however few rows it holds
   w.heard = 0
@@ -259,6 +276,29 @@ T.describe("Blizzard's member list", function()
     w.Fire("GUILD_ROSTER_UPDATE", true)
     w.Fire("GUILD_ROSTER_UPDATE", true)
     T.eq(w.heard, 1)
+  end)
+
+  -- With the list parked off screen, Blizzard's chat (invisible under its window's alpha 0) stretched to
+  -- the screen's right and bottom edges, and a click beside or below Guildy opened a whisper to a name
+  -- in it (reported 2026-11-28)
+  T.it("keeps Blizzard's chat inside its window while the list is parked, and gives it back on close", function()
+    local w = World(120)
+    local function Corner()
+      for _, p in ipairs(w.chat.points) do if p[1] == "BOTTOMRIGHT" then return p end end
+    end
+    local corner = Corner()
+    T.truthy(corner[2] == w.env.CommunitiesFrame, "hung on the window")
+    T.eq(corner[3], "BOTTOMRIGHT")
+    T.eq({ corner[4], corner[5] }, { -165 - 22, 28 + 28 })
+    T.eq(#w.chat.points, 2)
+    w.env.CommunitiesFrame:Hide()
+    corner = Corner()
+    T.truthy(corner[2] == w.list, "back on the list")
+    T.eq({ corner[3], corner[4], corner[5] }, { "BOTTOMLEFT", -22, 28 })
+    -- opened again: parked again, the chat hung on the window again
+    w.env.CommunitiesFrame:Show()
+    w.RunTimers()
+    T.truthy(Corner()[2] == w.env.CommunitiesFrame, "hung on the window again")
   end)
 
   -- a rebuild makes every row the list holds anew: the list waits short for it, then grows again
