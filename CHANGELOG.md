@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.1
+
+- Fixed: clicking beside or below Guildy's window (when it doesn't fill the screen) could open a
+  whisper to a guild member. Blizzard's own guild chat lies invisible under Guildy, and it stretched
+  far past Guildy's window to the edges of the screen, so those clicks landed on names in it. It now
+  stays under Guildy's window. Reported by Jayshua, thank you!
+
 ## 1.20.0
 
 - New: "Manage" in the Members tab, for officers who may promote, demote or remove. Pick members (click,
