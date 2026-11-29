@@ -1415,9 +1415,9 @@ local function Build()
     local hogger = S.Value(rec, 594, "all", ns.Now(), ns.GameStats.Date)
     t.deaths.Line:SetText(hogger and hogger > 0 and L.DEATHS_HOGGER:format(hogger) or "")
     local values = rec and rec.v or {}
-    local ilvl = values[S.GEAR.ILVL]
+    local ilvl = S.GearLevel(values) -- the best item ever seen per slot, as the Hall of Fame ranks it
     t.gear.Value:SetText(ilvl and UI.Fame.Format(S.GEAR.ILVL, ilvl) or "–")
-    place, count = Place(m.key, S.GEAR.ILVL)
+    place, count = Place(m.key, S.ITEM_LEVEL)
     t.gear.Line:SetText(ilvl and place and L.PLACE_OF:format(place, count) or "")
     local counts = { values[S.GEAR.LEGENDARY] or 0, values[S.GEAR.EPIC] or 0, values[S.GEAR.RARE] or 0,
       values[S.GEAR.UNCOMMON] or 0, values[S.GEAR.COMMON] or 0, values[S.GEAR.POOR] or 0 }
@@ -1462,7 +1462,7 @@ local function Build()
     for _, other in ipairs(ns.Roster.Members()) do
       local record = guild and guild.members[other.key]
       local stats = record and record.stats
-      local ilvl = type(stats) == "table" and type(stats.v) == "table" and stats.v[ns.Stats.GEAR.ILVL]
+      local ilvl = type(stats) == "table" and ns.Stats.GearLevel(stats.v)
       if ilvl then list[#list + 1] = { other.level, ilvl } end
       local rec = guild and type(guild.gear) == "table" and guild.gear[other.key]
       for _, slot in ipairs(LIST) do

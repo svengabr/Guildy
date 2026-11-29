@@ -55,6 +55,12 @@ end
 -- STATS carries the key of the member whose statistics changed
 local function Fire(key) ns.Fire("STATS", key) end
 
+-- Works out the item level the guild compares (Stats.GEAR.BEST) for the member anew: storing their values
+-- replaced the record's (Game/Gear.lua)
+local function RefreshBest(key)
+  if ns.GameGear then ns.SafeCall(ns.GameGear.RefreshBest, key) end
+end
+
 -- goes up whenever statistics are stored or merged: what is worked out from them is kept until then
 GameStats.version = 0
 ns.On("STATS", function() GameStats.version = GameStats.version + 1 end)
@@ -192,6 +198,7 @@ function GameStats.UpdateOwn()
   local member = ns.Store.Member(guild, ns.PlayerName())
   local before = member.stats and member.stats.v
   local changed = S.Update(member, values, ns.Now(), "self", GameDate)
+  RefreshBest(ns.Names.Key(ns.PlayerName()))
   local differs = not before
   if before then
     for id, value in pairs(values) do
@@ -459,7 +466,9 @@ local function StoreRead(request, values)
   local guild = ns.GuildData()
   if not guild then return end
   local member = ns.Store.Member(guild, request.name)
-  if S.Update(member, values, ns.Now(), "seen", GameDate) then
+  local changed = S.Update(member, values, ns.Now(), "seen", GameDate)
+  RefreshBest(request.key)
+  if changed then
     Fire(request.key)
     ns.Sync.ShareStats(request.key)
   end
@@ -697,6 +706,7 @@ function GameStats.CheckLateGear(unit)
     if month and type(month.v) == "table" and month.v[id] == nil then month.v[id] = value end
   end
   rec.ts = math.max((rec.ts or 0) + 1, ns.Now()) -- newer than the copy without equipment others got
+  RefreshBest(late.request.key)
   Fire(late.request.key)
   ns.Sync.ShareStats(late.request.key)
   return true

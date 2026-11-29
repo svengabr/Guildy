@@ -403,7 +403,7 @@ function UI.BuildOverviewEndgame(panel)
     end
     local function IlvlOf(m)
       local values = ValuesOf(m)
-      return values and values[S.GEAR.ILVL] or nil
+      return values and S.GearLevel(values) or nil -- as the Hall of Fame and the member list compare it
     end
     local thisMonth = S.MonthKey(ns.Now(), ns.GameStats.Date)
     local function MonthStartOf(m)

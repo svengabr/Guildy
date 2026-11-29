@@ -134,6 +134,7 @@ ns.LocaleTables.esES = {
   FAME_GEAR_HINT = "%d de %d · compartido por usuarios de Guildy o leído cerca",
   FAME_GEAR_EMPTY = "Aún no se conoce ningún equipo. Guildy lo lee junto con las estadísticas de los miembros que seleccionas cerca; los usuarios de Guildy con la última versión comparten el suyo.",
   FAME_GEAR_ILVL = "Nivel de objeto medio",
+  FAME_GEAR_BEST_NOTE = "Mejor objeto por ranura que Guildy ha visto · lleva ahora: media %s",
   FAME_GEAR_EPIC = "Objetos épicos equipados",
   FAME_GEAR_RARE = "Objetos raros equipados",
   FAME_GEAR_UNCOMMON = "Objetos poco comunes equipados",

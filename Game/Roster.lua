@@ -229,6 +229,7 @@ function Roster.Scan()
       ns.Cooldowns.DropStale(guild.cooldowns, ns.Now())
     end
     if type(guild.gear) == "table" then ns.Gear.Prune(guild.gear, keep) end
+    if type(guild.gearBest) == "table" then ns.Gear.Prune(guild.gearBest, keep) end
     if type(guild.talents) == "table" then ns.Talents.Prune(guild.talents, keep) end
   end
   if NoteJoins(guild) then joinsChanged = true end

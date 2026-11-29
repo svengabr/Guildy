@@ -65,6 +65,65 @@ local function Book(guild)
   return guild.gear
 end
 
+-- Best item per slot (Core/Gear.lua, Stats.GEAR.BEST), worked out by this client alone ----------------
+
+-- The check of Gear.NoteBest for member key: the item level the game gives for itemID, false when the game
+-- has no such item, it does not fit group or needs a higher level than the member has, nil while it loads.
+-- request = false reads only what the client has already (the gear the guild shares is loaded by the
+-- warm-up, paced; asking for all of it on login's burst of records would flood the server).
+local function BestCheck(key, request)
+  local m = ns.Roster.Find(key)
+  local level = m and type(m.level) == "number" and m.level or nil
+  return function(itemID, group)
+    local info, gone
+    if request then info, gone = GameGear.ItemInfo(itemID) else info, gone = GameGear.CachedItemInfo(itemID) end
+    if gone then return false end
+    if not info then return nil end
+    if not G.Fits(info.equipLoc, group) then return false end
+    if level and (info.reqLevel or 0) > level then return false end
+    return info.level
+  end
+end
+
+local bestWaiting = {} -- nameKey -> true: an item of that member's best is still loading
+
+-- Works out BEST for the member anew: the items kept for good plus the gear the guild knows they wear now.
+-- Fires STATS when it changed.
+function GameGear.RefreshBest(key)
+  local guild = ns.GuildData()
+  local member = guild and type(key) == "string" and guild.members[key]
+  local rec = member and member.stats
+  if type(rec) ~= "table" or type(rec.v) ~= "table" then return end
+  local hist = type(guild.gearBest) == "table" and guild.gearBest[key] or nil
+  if hist then G.ResolveBest(hist, BestCheck(key, true)) end
+  local worn = type(guild.gear) == "table" and guild.gear[key]
+  local extra = G.BestEntries(type(worn) == "table" and worn.items, BestCheck(key, false))
+  local waiting = G.BestPending(hist) or G.BestPending(extra)
+  bestWaiting[key] = waiting or nil
+  -- no gear to check and none loading: the item level the record claims counts nowhere (0)
+  local best = G.BestAverage(hist, extra) or (not waiting and 0 or nil)
+  if ns.Stats.SetBest(rec, best, ns.Now(), ns.GameStats.Date) then ns.Fire("STATS", key) end
+end
+
+-- Keeps for good the items of a reading the game confirmed: the own character, an inspect by this client,
+-- an inspect another Guildy user relayed (never what a member sends about themselves)
+function GameGear.NoteBest(guild, key, items)
+  if type(guild) ~= "table" or type(key) ~= "string" or type(items) ~= "table" then return end
+  if type(guild.gearBest) ~= "table" then guild.gearBest = {} end
+  local hist = type(guild.gearBest[key]) == "table" and guild.gearBest[key] or {}
+  G.NoteBest(hist, items, BestCheck(key, true))
+  guild.gearBest[key] = next(hist) and hist or nil
+  GameGear.RefreshBest(key)
+end
+
+-- Items came in: the members whose best waited for one are worked out again
+ns.On("GEAR_INFO", function()
+  if not next(bestWaiting) then return end
+  local keys = {}
+  for key in pairs(bestWaiting) do keys[#keys + 1] = key end
+  for _, key in ipairs(keys) do ns.SafeCall(GameGear.RefreshBest, key) end
+end)
+
 -- quality, item level of a link (GetItemInfo's 3rd and 4th returns)
 local function LinkInfo(link)
   local getInfo = ItemInfoFunction()
@@ -130,6 +189,7 @@ function GameGear.ReadOwn(force)
   local key = ns.Names.Key(ns.PlayerName())
   local book = Book(guild)
   local have = book[key]
+  GameGear.NoteBest(guild, key, items)
   local rec = { src = "self", race = race, sex = sex, items = items }
   -- unchanged gear keeps its time for a day; then it moves up and is sent once more, so a member who
   -- logs in daily never ages out of the guild's 60 days (Gear.MAX_AGE)
@@ -154,6 +214,7 @@ function GameGear.Store(request, links, unit, ids)
   if not items or not next(items) then return end
   local race, sex = RaceSex(unit, request.guid)
   local rec = { ts = ns.Now(), src = "seen", race = race, sex = sex, items = items }
+  GameGear.NoteBest(guild, request.key, items)
   if G.Merge(Book(guild), request.key, rec) then
     ns.Fire("GEAR", request.key)
     Share(request.key)
@@ -328,6 +389,19 @@ function GameGear.ItemInfo(itemID)
   itemState[itemID], waitSince[itemID] = nil, nil
   if state then InfoChanged() end -- it was loading: the index takes it in, whether or not an event came
   return info
+end
+
+-- ItemInfo without asking the server: what Guildy read already or the client has at hand (nil while
+-- neither), nil, true for an item the game has none of
+function GameGear.CachedItemInfo(itemID)
+  local known = infoCache[itemID]
+  if known then return known end
+  itemID = ToId(itemID)
+  if not itemID then return nil end
+  if itemState[itemID] == "gone" then return nil, true end
+  if infoCache[itemID] then return infoCache[itemID] end
+  if IsCached(itemID) == true then return GameGear.ItemInfo(itemID) end
+  return nil
 end
 
 -- Looks at every item still waiting: read when the client has it now, asked again or given up when due
@@ -1032,6 +1106,10 @@ local function WarmBody()
   local took, items, passes = (ns.Try(rawget(_G, "GetTime")) or 0) - warm.started, warm.items or 0, warm.pass
   warm = false
   GameGear.CraftIndexNow() -- takes in what loaded on the way
+  -- members whose best waited for items the client had at hand all along (no event came for them)
+  local waiting = {}
+  for key in pairs(bestWaiting) do waiting[#waiting + 1] = key end
+  for _, key in ipairs(waiting) do ns.SafeCall(GameGear.RefreshBest, key) end
   ns.Perf.Count("warm-up:", ("done after %.0f s (begun %d s after login), %d items, %d passes"):format(took,
     GameGear.WARM_DELAY, items, passes))
 end

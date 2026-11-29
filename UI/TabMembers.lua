@@ -97,11 +97,12 @@ function UI.MemberNameText(name, classFile, online, style)
   return text, online and 1 or (style == "grey" and 0.75 or 0.5)
 end
 
--- average item level of a member from the statistics (tenths), nil when unknown
+-- item level of a member from the statistics (tenths, the best item ever seen per slot as the
+-- Hall of Fame compares it), nil when unknown
 local function ItemLevel(guild, m)
   local record = guild and guild.members[m.key]
   local values = record and type(record.stats) == "table" and record.stats.v
-  return values and values[ns.Stats.GEAR.ILVL] or nil
+  return values and ns.Stats.GearLevel(values) or nil
 end
 
 -- Whether the member has an end boss kill in the raid with that key (Stats.DUNGEONS)

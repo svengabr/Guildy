@@ -134,6 +134,7 @@ ns.LocaleTables.frFR = {
   FAME_GEAR_HINT = "%d sur %d · partagé par les utilisateurs de Guildy ou lu à proximité",
   FAME_GEAR_EMPTY = "Aucun équipement connu pour l'instant. Guildy le lit avec les statistiques des membres que vous ciblez à proximité ; les utilisateurs de Guildy à jour partagent le leur.",
   FAME_GEAR_ILVL = "Niveau d'objet moyen",
+  FAME_GEAR_BEST_NOTE = "Meilleur objet par emplacement vu par Guildy · porte actuellement : moyenne %s",
   FAME_GEAR_EPIC = "Objets épiques équipés",
   FAME_GEAR_RARE = "Objets rares équipés",
   FAME_GEAR_UNCOMMON = "Objets inhabituels équipés",

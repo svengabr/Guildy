@@ -282,6 +282,217 @@ function Gear.Average(rec)
   return math.floor(sum / count * 10 + 0.5)
 end
 
+-- Best item per slot, for the item level the guild compares (Stats.GEAR.BEST): a resistance, PvP or
+-- fishing set worn when the gear was read must not cost a member their place. Each client works it out
+-- itself and never takes it from the guild, so a forged number on the addon channel counts nowhere:
+--   * only readings the game confirmed are kept for good (Gear.NoteBest): the own character, an inspect
+--     by this client, an inspect another Guildy user relayed. What members send about themselves counts
+--     only as the gear they wear now, until their next reading replaces it (Gear.BestEntries).
+--   * every item level comes from the game by item ID (check), never from the record: an item that does
+--     not fit its slot or needs a higher level than the member has counts nowhere.
+-- The best item ever seen counts: worn gear is soulbound, and gear is sold or destroyed once something
+-- better replaced it, which leaves the best as it was.
+--   guild.gearBest[nameKey] = { [group] = { [itemID] = { l = item level from the game or nil (loading), n = copies } } }
+--   group = the slot for a slot of its own, "ring" (11, 12), "trinket" (13, 14), "2h" (main hand with an
+--   empty off hand: counted as one slot like Gear.Average does), "mh", "oh"
+--   n = how many of the item were worn at once (a ring or trinket worn twice counts twice)
+-- Each group keeps only the items that can count (the best one, the best two rings and trinkets) and at
+-- most MAX_PENDING items whose level the game has not given yet.
+--   check(itemID, group) -> item level, false (no such item, wrong slot, level too high) or nil (loading)
+Gear.MAX_PENDING = 4
+local PAIR = { [11] = "ring", [12] = "ring", [13] = "trinket", [14] = "trinket" }
+local SINGLE = {}
+for _, slot in ipairs(Gear.LIST_SLOTS) do
+  if not PAIR[slot] and slot ~= 16 and slot ~= 17 then SINGLE[#SINGLE + 1] = slot end
+end
+
+-- The groups an equip location may count in
+local ONE_HAND = { mh = true, oh = true, ["2h"] = true }
+Gear.FITS = {
+  INVTYPE_HEAD = { [1] = true }, INVTYPE_NECK = { [2] = true }, INVTYPE_SHOULDER = { [3] = true },
+  INVTYPE_CHEST = { [5] = true }, INVTYPE_ROBE = { [5] = true }, INVTYPE_WAIST = { [6] = true },
+  INVTYPE_LEGS = { [7] = true }, INVTYPE_FEET = { [8] = true }, INVTYPE_WRIST = { [9] = true },
+  INVTYPE_HAND = { [10] = true }, INVTYPE_FINGER = { ring = true }, INVTYPE_TRINKET = { trinket = true },
+  INVTYPE_CLOAK = { [15] = true }, INVTYPE_2HWEAPON = { ["2h"] = true }, INVTYPE_WEAPON = ONE_HAND,
+  INVTYPE_WEAPONMAINHAND = { mh = true, ["2h"] = true }, INVTYPE_WEAPONOFFHAND = { oh = true },
+  INVTYPE_SHIELD = { oh = true }, INVTYPE_HOLDABLE = { oh = true }, INVTYPE_RANGED = { [18] = true },
+  INVTYPE_RANGEDRIGHT = { [18] = true }, INVTYPE_THROWN = { [18] = true }, INVTYPE_RELIC = { [18] = true },
+}
+-- Whether an item of equipLoc can count in group
+function Gear.Fits(equipLoc, group)
+  local groups = Gear.FITS[equipLoc]
+  return groups and groups[group] == true or false
+end
+
+-- The group slot of items counts in
+local function GroupOf(items, slot)
+  if slot == 16 then return type(items[17]) == "table" and "mh" or "2h" end
+  if slot == 17 then return "oh" end
+  return PAIR[slot] or slot
+end
+
+-- How many items of a group count
+local function Keep(group) return (group == "ring" or group == "trinket") and 2 or 1 end
+
+-- Drops the items of a group that cannot count, and pending ones beyond MAX_PENDING
+local function Trim(hist, group)
+  local entries = hist[group]
+  if type(entries) ~= "table" then
+    hist[group] = nil
+    return
+  end
+  local list, pending = {}, 0
+  for id, seen in pairs(entries) do
+    if type(seen) ~= "table" or not IsId(id) then
+      entries[id] = nil
+    elseif type(seen.l) == "number" then
+      list[#list + 1] = { id = id, l = seen.l }
+    else
+      pending = pending + 1
+      if pending > Gear.MAX_PENDING then entries[id] = nil end
+    end
+  end
+  table.sort(list, function(a, b) if a.l ~= b.l then return a.l > b.l end return a.id < b.id end)
+  local counted = 0
+  for _, entry in ipairs(list) do
+    if counted >= Keep(group) then
+      entries[entry.id] = nil
+    else
+      counted = counted + math.max(1, math.min(2, entries[entry.id].n or 1))
+    end
+  end
+  if not next(entries) then hist[group] = nil end
+end
+
+-- Adds the items of a reading to entries ({ [group] = { [itemID] = { l, n } } }), each level from check;
+-- returns the groups it touched
+local function AddItems(entries, items, check)
+  local copies, touched = {}, {}
+  for _, slot in ipairs(Gear.LIST_SLOTS) do
+    local item = items[slot]
+    if type(item) == "table" and IsId(item.id) then
+      local group = GroupOf(items, slot)
+      local level = check(item.id, group)
+      if level == nil or (type(level) == "number" and level >= 0) then
+        local key = group .. ":" .. item.id
+        copies[key] = (copies[key] or 0) + 1
+        entries[group] = type(entries[group]) == "table" and entries[group] or {}
+        local seen = entries[group][item.id]
+        if type(seen) ~= "table" then
+          seen = { n = 1 }
+          entries[group][item.id] = seen
+        end
+        if level then seen.l = level end
+        seen.n = math.min(2, math.max(seen.n or 1, copies[key]))
+        touched[group] = true
+      end
+    end
+  end
+  return touched
+end
+
+-- Keeps for good the items of a reading the game confirmed (rec.items)
+function Gear.NoteBest(hist, items, check)
+  if type(hist) ~= "table" or type(items) ~= "table" or type(check) ~= "function" then return end
+  for group in pairs(AddItems(hist, items, check)) do Trim(hist, group) end
+end
+
+-- Asks check again for the items whose level was loading; true when anything changed
+function Gear.ResolveBest(hist, check)
+  if type(hist) ~= "table" or type(check) ~= "function" then return false end
+  local changed = false
+  for group, entries in pairs(hist) do
+    if type(entries) == "table" then
+      for id, seen in pairs(entries) do
+        if type(seen) == "table" and seen.l == nil then
+          local level = check(id, group)
+          if level == false then
+            entries[id] = nil
+            changed = true
+          elseif type(level) == "number" and level >= 0 then
+            seen.l = level
+            changed = true
+          end
+        end
+      end
+    end
+  end
+  if changed then
+    local groups = {}
+    for group in pairs(hist) do groups[#groups + 1] = group end
+    for _, group in ipairs(groups) do Trim(hist, group) end
+  end
+  return changed
+end
+
+-- Whether hist has items whose level is still loading
+function Gear.BestPending(hist)
+  for _, entries in pairs(type(hist) == "table" and hist or {}) do
+    for _, seen in pairs(type(entries) == "table" and entries or {}) do
+      if type(seen) == "table" and seen.l == nil then return true end
+    end
+  end
+  return false
+end
+
+-- The items of a reading not kept for good (what a member says they wear now), in hist's form
+function Gear.BestEntries(items, check)
+  local entries = {}
+  if type(items) == "table" and type(check) == "function" then AddItems(entries, items, check) end
+  return entries
+end
+
+-- The item levels in group of both, highest first; each item as often as it was worn at once
+local function Levels(hist, extra, group)
+  local best = {}
+  for _, book in ipairs({ hist or false, extra or false }) do
+    local entries = type(book) == "table" and book[group]
+    for id, seen in pairs(type(entries) == "table" and entries or {}) do
+      if type(seen) == "table" and type(seen.l) == "number" then
+        local have = best[id]
+        local n = math.max(seen.n or 1, have and have.n or 1)
+        best[id] = { l = math.max(seen.l, have and have.l or 0), n = n }
+      end
+    end
+  end
+  local list = {}
+  for _, seen in pairs(best) do
+    for _ = 1, math.min(2, math.max(1, seen.n)) do list[#list + 1] = seen.l end
+  end
+  table.sort(list, function(a, b) return a > b end)
+  return list
+end
+
+-- Average item level times ten of the best item in each slot over hist and extra (Gear.BestEntries of the
+-- gear worn now), nil without any. Rings and trinkets: the two best. Weapons: a two-hander or main hand
+-- and off hand, whichever gives the higher average.
+function Gear.BestAverage(hist, extra)
+  local sum, count = 0, 0
+  for _, slot in ipairs(SINGLE) do
+    local best = Levels(hist, extra, slot)[1]
+    if best then sum, count = sum + best, count + 1 end
+  end
+  for _, group in ipairs({ "ring", "trinket" }) do
+    local list = Levels(hist, extra, group)
+    for i = 1, math.min(2, #list) do sum, count = sum + list[i], count + 1 end
+  end
+  local options = {}
+  local two = Levels(hist, extra, "2h")[1]
+  if two then options[#options + 1] = { two, 1 } end
+  local main, off = Levels(hist, extra, "mh")[1], Levels(hist, extra, "oh")[1]
+  if main or off then options[#options + 1] = { (main or 0) + (off or 0), (main and 1 or 0) + (off and 1 or 0) } end
+  local best
+  for _, option in ipairs(options) do
+    local value = (sum + option[1]) / (count + option[2])
+    if not best or value > best then best = value end
+  end
+  if not best then
+    if count == 0 then return nil end
+    best = sum / count
+  end
+  return math.floor(best * 10 + 0.5)
+end
+
 -- { [slot] = true }, count: enchantable slots with an item but no enchantment. equipLocOf(itemID) ->
 -- equip location or nil (unknown yet: the off hand is not counted then)
 function Gear.Unenchanted(rec, equipLocOf)

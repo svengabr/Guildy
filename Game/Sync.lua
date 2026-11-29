@@ -638,7 +638,7 @@ local function OnStats(data, sender)
   local guild = ns.GuildData()
   if not guild or type(data.m) ~= "string" then return end
   if not ns.Roster.IsMember(data.m) and #ns.Roster.Members() > 0 then return end
-  local record = ns.Stats.Validate(data.s)
+  local record = ns.Stats.Validate(data.s, ns.Now())
   if not record then return end
   if ns.Names.Same(sender, data.m) then
     record.src = "self"
@@ -647,7 +647,10 @@ local function OnStats(data, sender)
   end
   local key = ns.Names.Key(data.m)
   seenStats[key] = math.max(seenStats[key] or 0, record.ts)
-  if ns.Stats.Merge(ns.Store.Member(guild, data.m), record) then ns.Fire("STATS", key) end
+  if ns.Stats.Merge(ns.Store.Member(guild, data.m), record) then
+    if ns.GameGear then ns.GameGear.RefreshBest(key) end -- worked out here, never taken from the guild
+    ns.Fire("STATS", key)
+  end
 end
 
 local function OnFamily(data)
@@ -717,7 +720,11 @@ local function OnGear(data, sender)
   local key = ns.Names.Key(data.m)
   seenGear[key] = math.max(seenGear[key] or 0, rec.ts)
   if type(guild.gear) ~= "table" then guild.gear = {} end
+  -- an inspect another Guildy user relayed is kept for good in the best item per slot; what members send
+  -- about themselves only counts as the gear they wear now (Core/Gear.lua, Gear.NoteBest)
+  if ns.GameGear and rec.src == "seen" then ns.GameGear.NoteBest(guild, key, rec.items) end
   if ns.Gear.Merge(guild.gear, key, rec) then
+    if ns.GameGear then ns.GameGear.RefreshBest(key) end
     ns.Fire("GEAR", key)
     if key == ns.Names.Key(ns.PlayerName()) then RefreshOwnGear() end -- a newer record of me: my own goes out anew
   end

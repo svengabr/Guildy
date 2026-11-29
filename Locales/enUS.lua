@@ -134,6 +134,7 @@ ns.LocaleTables.enUS = {
   FAME_GEAR_HINT = "%d of %d · shared by Guildy users or read nearby",
   FAME_GEAR_EMPTY = "No equipment known yet. Guildy reads it together with the statistics of members you target nearby; Guildy users on the latest version share theirs.",
   FAME_GEAR_ILVL = "Average item level",
+  FAME_GEAR_BEST_NOTE = "Best item per slot Guildy has seen · wearing now: %s average",
   FAME_GEAR_EPIC = "Epic items equipped",
   FAME_GEAR_RARE = "Rare items equipped",
   FAME_GEAR_UNCOMMON = "Uncommon items equipped",

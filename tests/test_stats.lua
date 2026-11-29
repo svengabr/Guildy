@@ -278,6 +278,67 @@ T.describe("Stats pages and gear", function()
   end)
 end)
 
+T.describe("Stats item level", function()
+  local G = Stats.GEAR
+  local OCT = os.time({ year = 2026, month = 10, day = 5, hour = 12 })
+  T.it("compares the best per slot this client worked out, else the worn average", function()
+    T.eq(Stats.GearLevel({ [G.ILVL] = 588, [G.BEST] = 600 }), 600)
+    T.eq(Stats.GearLevel({ [G.ILVL] = 610, [G.BEST] = 600 }), 600) -- a worn average says only what the member claims
+    T.eq(Stats.GearLevel({ [G.ILVL] = 588 }), 588) -- not worked out yet
+    T.eq(Stats.GearLevel({ [G.ILVL] = 999, [G.BEST] = 0 }), nil) -- claimed without items to show for it
+    T.eq(Stats.GearLevel({ [107] = 3 }), nil)
+    T.eq(Stats.GearLevel(nil), nil)
+  end)
+  T.it("ranks, formats and counts the month by it", function()
+    local member = {}
+    Stats.Update(member, { [G.ILVL] = 580, [G.COUNT] = 17 }, OCT, "self", os.date)
+    T.truthy(Stats.SetBest(member.stats, 590, OCT, os.date), "set")
+    T.eq(member.stats.months[Stats.MonthKey(OCT, os.date)].v[G.BEST], 590) -- the month's starting point
+    Stats.Update(member, { [G.ILVL] = 570, [G.COUNT] = 17 }, OCT + 86400, "self", os.date)
+    T.eq(member.stats.v[G.BEST], nil) -- a new reading replaces the values: worked out again after it
+    Stats.SetBest(member.stats, 600, OCT + 86400, os.date)
+    T.eq(member.stats.months[Stats.MonthKey(OCT, os.date)].v[G.BEST], 590) -- the starting point stays
+    T.eq(Stats.SetBest(member.stats, 600, OCT + 86400, os.date), false)
+    T.eq(Stats.Value(member.stats, Stats.ITEM_LEVEL, "all", OCT + 86400, os.date), 600)
+    T.eq(Stats.Value(member.stats, Stats.ITEM_LEVEL, "month", OCT + 86400, os.date), 10)
+    T.truthy(Stats.TENTHS[Stats.ITEM_LEVEL], "shown in tenths")
+    local other = {}
+    Stats.Update(other, { [107] = 1 }, OCT, "self", os.date)
+    T.eq(Stats.Value(other.stats, Stats.ITEM_LEVEL, "all", OCT, os.date), nil) -- unknown, not 0
+    local list = Stats.Ranking({ { key = "a", name = "A", rec = member.stats }, { key = "b", name = "B", rec = other.stats } },
+      Stats.ITEM_LEVEL, "all", OCT + 86400, os.date)
+    T.eq(list[1].key, "a")
+  end)
+  T.it("never takes BEST from the guild nor sends it", function()
+    local raw = { ts = OCT, src = "self", v = { [tostring(G.ILVL)] = 580, [tostring(G.BEST)] = 999, ["107"] = 4 },
+      m = { ["2026-10"] = { ts = OCT, v = { [tostring(G.BEST)] = 999, ["107"] = 1 } } } }
+    local rec = Stats.Validate(raw, OCT)
+    T.eq(rec.v[G.BEST], nil)
+    T.eq(rec.v[G.ILVL], 580)
+    T.eq(rec.months["2026-10"].v[G.BEST], nil)
+    local member = {}
+    Stats.Update(member, { [G.ILVL] = 580, [G.COUNT] = 17 }, OCT - 100, "self", os.date)
+    Stats.SetBest(member.stats, 600, OCT - 100, os.date)
+    local wire = Stats.Wire(member.stats)
+    T.eq(wire.v[tostring(G.BEST)], nil)
+    T.eq(wire.v[tostring(G.ILVL)], 580)
+    for _, snap in pairs(wire.m) do T.eq(snap.v[tostring(G.BEST)], nil) end
+    -- an earlier snapshot from the guild keeps this client's starting point of BEST
+    local earlier = Stats.Validate({ ts = OCT - 50, src = "relay", v = { ["107"] = 2 },
+      m = { [Stats.MonthKey(OCT, os.date)] = { ts = OCT - 200, v = { ["107"] = 1 } } } }, OCT)
+    Stats.Merge(member, earlier)
+    T.eq(member.stats.months[Stats.MonthKey(OCT, os.date)].v[G.BEST], 600)
+  end)
+  T.it("refuses a record or snapshot from far ahead", function()
+    T.eq(Stats.Validate({ ts = OCT + Stats.MAX_AHEAD + 1, v = { ["107"] = 5 } }, OCT), nil)
+    T.truthy(Stats.Validate({ ts = OCT + Stats.MAX_AHEAD, v = { ["107"] = 5 } }, OCT), "five minutes of clock difference")
+    local rec = Stats.Validate({ ts = OCT, v = { ["107"] = 5 },
+      m = { ["2026-10"] = { ts = OCT + 86400 * 365, v = { ["107"] = 1 } } } }, OCT)
+    T.eq(rec.months["2026-10"], nil)
+    T.truthy(Stats.Validate({ ts = OCT + 86400 * 365, v = { ["107"] = 5 } }), "without now: the own saved records")
+  end)
+end)
+
 T.describe("Stats tiles", function()
   local general = Stats.PAGES[1]
   T.it("offers the headline first, then the title cards' statistics without states", function()
@@ -290,6 +351,7 @@ T.describe("Stats tiles", function()
     end
     T.truthy(seen[347], "food from the title cards")
     T.eq(seen[Stats.GEAR.ILVL], nil) -- a guild total of item levels says nothing
+    T.eq(seen[Stats.ITEM_LEVEL], nil)
   end)
   T.it("keeps the default without a valid choice", function()
     T.eq(Stats.Headline(general), general.headline)

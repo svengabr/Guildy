@@ -135,6 +135,7 @@ ns.LocaleTables.koKR = {
   FAME_GEAR_HINT = "%d/%d · Guildy 사용자가 공유했거나 근처에서 읽음",
   FAME_GEAR_EMPTY = "아직 알려진 장비가 없습니다. Guildy는 근처에서 대상으로 지정한 길드원의 통계와 함께 장비를 읽습니다. 최신 버전 Guildy 사용자는 자신의 장비를 공유합니다.",
   FAME_GEAR_ILVL = "평균 아이템 레벨",
+  FAME_GEAR_BEST_NOTE = "Guildy가 확인한 부위별 최고 아이템 · 현재 착용 평균 %s",
   FAME_GEAR_EPIC = "에픽 아이템 장착",
   FAME_GEAR_RARE = "희귀 아이템 장착",
   FAME_GEAR_UNCOMMON = "고급 아이템 장착",

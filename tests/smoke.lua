@@ -2038,7 +2038,15 @@ T.describe("Hall of Fame", function()
 
     -- a Guildy user shares their own statistics
     local P = ns.Protocol
-    local payload = P.Encode("STAT", { m = "Makira Farron", s = { ts = 1800000000, src = "self", v = { ["107"] = 4210 } } })
+    -- a record from far ahead would win every merge for good: refused
+    local ahead = P.Encode("STAT", { m = "Makira Farron", s = { ts = ns.Now() + 86400, src = "self", v = { ["107"] = 99999 } } })
+    local makira = ns.GuildData().members["makira farron"]
+    local kills = makira and makira.stats and makira.stats.v[107]
+    for _, part in ipairs(P.Chunk("s0", ahead)) do Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", "Makira-Farron") end
+    T.eq(makira and makira.stats and makira.stats.v[107], kills)
+    T.truthy(kills ~= 99999, "read nearby before")
+    local base = ns.Now() + 10 -- newer than the reading nearby, within the five minutes allowed ahead
+    local payload = P.Encode("STAT", { m = "Makira Farron", s = { ts = base, src = "self", v = { ["107"] = 4210 } } })
     for _, part in ipairs(P.Chunk("s1", payload)) do Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", "Makira-Farron") end
     T.eq(ns.GuildData().members["makira farron"].stats.v[107], 4210)
 
@@ -2050,7 +2058,7 @@ T.describe("Hall of Fame", function()
     local view = ns.UI.TabView("fame")
     T.truthy(view, "fame view built")
     -- PvP page: a member with honorable kills and duels gets a row (honorable kills, duels won : lost)
-    local pvp = P.Encode("STAT", { m = "Makira Farron", s = { ts = 1800000100, src = "self",
+    local pvp = P.Encode("STAT", { m = "Makira Farron", s = { ts = base + 100, src = "self",
       v = { ["107"] = 4210, ["588"] = 41, ["319"] = 14, ["320"] = 13, ["839"] = 5 } } })
     for _, part in ipairs(P.Chunk("s2", pvp)) do Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", "Makira-Farron") end
     view.page, view.period = "pvp", "all"
@@ -2061,7 +2069,7 @@ T.describe("Hall of Fame", function()
     T.eq(view.Pvp.List.rows[1].Cols.rate:GetText(), "52 %")
     T.eq(view.Pvp.List.rows[1].Cols.rank:GetText(), "|cff9a8f78–|r") -- no rank known
     -- the rank shared by the member's Guildy: number and the game's title for the player's faction
-    local rankMsg = P.Encode("STAT", { m = "Makira Farron", s = { ts = 1800000200, src = "self",
+    local rankMsg = P.Encode("STAT", { m = "Makira Farron", s = { ts = base + 200, src = "self",
       v = { ["107"] = 4210, ["588"] = 41, ["319"] = 14, ["320"] = 13, ["839"] = 5, [tostring(ns.Stats.PVP_RANK)] = 4 } } })
     for _, part in ipairs(P.Chunk("s3", rankMsg)) do Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", "Makira-Farron") end
     local title = env.PVP_RANK_7_0
@@ -2975,7 +2983,7 @@ T.describe("Gear", function()
 
   -- item links of the test: id -> { quality, item level, equip location }
   local ITEMS = { [1001] = { 3, 52, "INVTYPE_HEAD" }, [1004] = { 1, 1, "INVTYPE_BODY" }, [1005] = { 2, 48, "INVTYPE_CHEST" },
-    [1016] = { 4, 60, "INVTYPE_WEAPON" } }
+    [1016] = { 4, 60, "INVTYPE_WEAPON" }, [2001] = { 2, 40, "INVTYPE_HEAD" } }
   local function Link(id, enchant) return ("|cff0070dd|Hitem:%d:%d:0:0:0:0:0:0:60|h[X]|h|r"):format(id, enchant or 0) end
   local function GearStubs(unit, slots)
     local saved = { env.GetInventoryItemLink, env.GetInventoryItemID, env.GetItemInfo, env.UnitRace, env.GetItemInfoInstant }
@@ -3028,6 +3036,34 @@ T.describe("Gear", function()
     T.eq(#shared, 1)
     restore()
     ns.Sync.ShareGear = share
+    T.eq(errors, {})
+  end)
+
+  T.it("shares the best item ever seen per slot beside the worn average", function()
+    local G = ns.Stats.GEAR
+    local serverTime = env.GetServerTime
+    local now = ns.Now() + 10
+    env.GetServerTime = function() return now end
+    local restore = GearStubs("player", OWN)
+    ns.GameStats.UpdateOwn()
+    restore()
+    local me = ns.GuildData().members["ran fred"]
+    T.eq(me.stats.v[G.ILVL], 533) -- head 52, chest 48, weapon 60 (no shirt)
+    T.eq(me.stats.v[G.BEST], 533)
+    -- a resistance head worn now: the worn average drops, the compared level stays
+    local resist = { [1] = Link(2001), [4] = OWN[4], [5] = OWN[5], [16] = OWN[16] }
+    now = now + 60
+    restore = GearStubs("player", resist)
+    ns.GameStats.UpdateOwn()
+    T.eq(me.stats.v[G.ILVL], 493)
+    T.eq(me.stats.v[G.BEST], 533)
+    T.eq(ns.Stats.GearLevel(me.stats.v), 533)
+    -- months later the best head still counts
+    now = now + 90 * 86400
+    ns.GameStats.UpdateOwn()
+    restore()
+    T.eq(me.stats.v[G.BEST], 533)
+    env.GetServerTime = serverTime
     T.eq(errors, {})
   end)
 
@@ -3204,6 +3240,46 @@ T.describe("Gear", function()
     T.eq(ns.GameGear.EnchantText(1005, 1887), "+4 Werte") -- from the cache
     T.eq(ns.GameGear.EnchantText(1005, 9999), nil)
     env.SlashCmdList.GUILDY("gearshow Au Tsch")
+    restore()
+    T.eq(errors, {})
+  end)
+
+  T.it("keeps for good only gear the game confirmed, at the level the game gives", function()
+    local P, guild, G = ns.Protocol, ns.GuildData(), ns.Stats.GEAR
+    local now = ns.Now()
+    local function Receive(data, sender, id)
+      for _, part in ipairs(P.Chunk(id, P.Encode("GEAR", data))) do Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", sender) end
+    end
+    local restore = GearStubs("player", OWN)
+    ns.GameGear.ItemInfo(1001)
+    ns.GameGear.ItemInfo(2001) -- loaded, as the warm-up does with the gear the guild shares
+    local member = ns.Store.Member(guild, "Makira Farron")
+    member.stats = { ts = now, src = "self", v = { [G.ILVL] = 999, [G.COUNT] = 1 }, months = {} }
+    guild.gearBest = guild.gearBest or {}
+    guild.gearBest["makira farron"] = nil
+    -- Makira sends her own head, claiming level 999: it counts as worn now, at the game's 52, not for good
+    Receive({ m = "Makira Farron", g = { ts = now + 1, src = "self", i = { "1:1001:0:0:999:4" } } }, "Makira-Farron", "b1")
+    T.eq(guild.gearBest["makira farron"], nil)
+    T.eq(member.stats.v[G.BEST], 520)
+    T.eq(ns.Stats.GearLevel(member.stats.v), 520) -- not the 99.9 her record claims
+    -- her next head replaces it
+    Receive({ m = "Makira Farron", g = { ts = now + 2, src = "self", i = { "1:2001:0:0:40:2" } } }, "Makira-Farron", "b2")
+    T.eq(member.stats.v[G.BEST], 400)
+    -- someone else's inspect of the better head is kept for good
+    Receive({ m = "Makira Farron", g = { ts = now + 3, src = "seen", i = { "1:1001:0:0:52:3" } } }, "Au-Tsch", "b3")
+    T.truthy(guild.gearBest["makira farron"], "kept")
+    Receive({ m = "Makira Farron", g = { ts = now + 4, src = "self", i = { "1:2001:0:0:40:2" } } }, "Makira-Farron", "b4")
+    T.eq(member.stats.v[G.BEST], 520)
+    -- an inspect she sends about herself counts as her own word
+    guild.gearBest["makira farron"] = nil
+    Receive({ m = "Makira Farron", g = { ts = now + 5, src = "seen", i = { "1:1001:0:0:52:3" } } }, "Makira-Farron", "b5")
+    T.eq(guild.gearBest["makira farron"], nil)
+    -- statistics claiming an item level without any gear to show for it count nowhere
+    guild.gear["makira farron"], guild.gearBest["makira farron"] = nil, nil
+    ns.GameGear.RefreshBest("makira farron")
+    T.eq(member.stats.v[G.BEST], 0)
+    T.eq(ns.Stats.GearLevel(member.stats.v), nil)
+    guild.gear["makira farron"], member.stats = nil, nil -- the next test begins without them
     restore()
     T.eq(errors, {})
   end)

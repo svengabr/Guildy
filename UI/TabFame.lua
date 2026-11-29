@@ -32,7 +32,7 @@ function UI.PvpRankTitle(rank, own)
 end
 
 local SPECIAL = { bosses = "FAME_BOSSES", dungeons = "FAME_DUNGEONS_DONE", spent = "FAME_SPENT",
-  [S.GEAR.ILVL] = "FAME_GEAR_ILVL", [S.GEAR.EPIC] = "FAME_GEAR_EPIC", [S.GEAR.RARE] = "FAME_GEAR_RARE",
+  [S.GEAR.ILVL] = "FAME_GEAR_ILVL", [S.ITEM_LEVEL] = "FAME_GEAR_ILVL", [S.GEAR.EPIC] = "FAME_GEAR_EPIC", [S.GEAR.RARE] = "FAME_GEAR_RARE",
   [S.GEAR.UNCOMMON] = "FAME_GEAR_UNCOMMON", [339] = "FAME_MOUNTS", [338] = "FAME_PETS",
   [342] = "FAME_EPICS", [1044] = "FAME_NEED_ROLLS",
   [931] = "FAME_REP_931", [1466] = "FAME_REP_1466", [529] = "FAME_REP_529", [378] = "FAME_REP_378", [377] = "FAME_REP_377" }
@@ -458,7 +458,7 @@ local function MemberTable(titleText, cols, fill)
         if not self.member then return end
         if button == "RightButton" then UI.MemberMenu(self.member, self) else UI.MemberClick(self.member) end
       end)
-      row:SetScript("OnEnter", function(self) if self.member then UI.MemberTooltip(self, self.member) end end)
+      row:SetScript("OnEnter", function(self) if self.member then UI.MemberTooltip(self, self.member, self.hint) end end)
       row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, function(row, entry)
       for _, col in ipairs(cols) do
@@ -468,6 +468,7 @@ local function MemberTable(titleText, cols, fill)
         if not col.bar then cell:SetWidth(math.max(1, (box.width[col.key] or 60) - 6)) end
       end
       row.member = entry.member
+      row.hint = box.hint and box.hint(entry) or nil -- box.hint(entry): the tooltip's last line, nil for the click hint
       row.Cols.name:SetText(W.ClassName(entry.name, entry.classFile))
       fill(row, entry, box)
       row.Age:SetText(UI.Age(entry.rec.ts))
@@ -500,14 +501,15 @@ local function MemberTable(titleText, cols, fill)
   local gear = MemberTable(L.FAME_GEAR, {
     { key = "name", weight = 3, text = L.COL_NAME },
     { key = "level", weight = 0.9, text = L.COL_LEVEL },
-    { key = "ilvl", weight = 2.6, text = L.FAME_GEAR_ILVL, stat = S.GEAR.ILVL },
+    { key = "ilvl", weight = 2.6, text = L.FAME_GEAR_ILVL, stat = S.ITEM_LEVEL },
     { key = "bar", weight = 2.4, bar = true },
     { key = "quality", weight = 3.2, text = L.FAME_GEAR_QUALITY, stat = S.GEAR.EPIC },
-    { key = "month", weight = 1.4, text = L.FAME_THIS_MONTH, stat = S.GEAR.ILVL },
+    { key = "month", weight = 1.4, text = L.FAME_THIS_MONTH, stat = S.ITEM_LEVEL },
   }, function(row, entry, box)
     local v = entry.rec.v
     local level = entry.member and entry.member.level
-    local ilvl = v[S.GEAR.ILVL]
+    -- the best item ever seen per slot, the worn average for readings of older versions
+    local ilvl = S.GearLevel(v)
     row.Cols.level:SetText(level or "–")
     local rating = S.GearRating(ilvl and ilvl / 10, level)
     local note = rating == "good" and (" |cff40e040(" .. L.FAME_GEAR_GOOD:format(level) .. ")|r")
@@ -518,9 +520,17 @@ local function MemberTable(titleText, cols, fill)
     local room = math.max(10, (box.width.bar or 100) - 12)
     row.Cols.bar:SetWidth(math.max(1, room * ((ilvl or 0) / math.max(1, box.maxIlvl or 1))))
     row.Cols.quality:SetText(Dots(v))
-    local growth = S.Value(entry.rec, S.GEAR.ILVL, "month", ns.Now(), ns.GameStats.Date)
+    local growth = S.Value(entry.rec, S.ITEM_LEVEL, "month", ns.Now(), ns.GameStats.Date)
     row.Cols.month:SetText(growth and growth > 0 and ("|cff40e040+" .. Format(S.GEAR.ILVL, growth) .. "|r") or "|cff9a8f78–|r")
   end)
+  -- the tooltip says what the number is and what the member wears now, when that is less
+  local function GearHint(entry)
+    local v = entry.rec.v
+    local level, worn = S.GearLevel(v), v[S.GEAR.ILVL]
+    if not (v[S.GEAR.BEST] and level and worn and level > worn) then return nil end
+    return L.FAME_GEAR_BEST_NOTE:format(Format(S.GEAR.ILVL, worn)) .. "\n" .. L.MEMBER_CLICK_HINT
+  end
+  gear.hint = GearHint
   gear.Empty:SetText(L.FAME_GEAR_EMPTY)
   view.Gear = gear
 
@@ -1085,14 +1095,14 @@ local function MemberTable(titleText, cols, fill)
   function view:RefreshGear(entries)
     local rows = {}
     for _, entry in ipairs(entries) do
-      if entry.rec.v[S.GEAR.ILVL] then rows[#rows + 1] = entry end
+      if S.GearLevel(entry.rec.v) then rows[#rows + 1] = entry end
     end
     table.sort(rows, function(a, b)
-      local x, y = a.rec.v[S.GEAR.ILVL], b.rec.v[S.GEAR.ILVL]
+      local x, y = S.GearLevel(a.rec.v), S.GearLevel(b.rec.v)
       if x ~= y then return x > y end
       return a.name < b.name
     end)
-    self.Gear.maxIlvl = rows[1] and rows[1].rec.v[S.GEAR.ILVL] or 1
+    self.Gear.maxIlvl = rows[1] and S.GearLevel(rows[1].rec.v) or 1
     self.Gear.Hint:SetText(L.FAME_GEAR_HINT:format(#rows, #ns.Roster.Members()))
     self.Gear.List:SetItems(rows)
     self.Gear.Empty:SetShown(#rows == 0)

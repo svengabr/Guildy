@@ -269,3 +269,154 @@ T.describe("Gear", function()
     end
   end)
 end)
+
+T.describe("Gear best per slot", function()
+  -- the game's item data of the test: id -> { item level, equip location }; ids 100 + slot (base 100) or
+  -- 200 + slot are plain armor of the slot's kind
+  local LOCS = { [1] = "INVTYPE_HEAD", [2] = "INVTYPE_NECK", [3] = "INVTYPE_SHOULDER", [5] = "INVTYPE_CHEST",
+    [6] = "INVTYPE_WAIST", [7] = "INVTYPE_LEGS", [8] = "INVTYPE_FEET", [9] = "INVTYPE_WRIST", [10] = "INVTYPE_HAND",
+    [11] = "INVTYPE_FINGER", [12] = "INVTYPE_FINGER", [13] = "INVTYPE_TRINKET", [14] = "INVTYPE_TRINKET",
+    [15] = "INVTYPE_CLOAK", [16] = "INVTYPE_WEAPON", [17] = "INVTYPE_WEAPON", [18] = "INVTYPE_RANGED" }
+  local GAME, loading = {}, {}
+  local function check(id, group)
+    if loading[id] then return nil end
+    local known = GAME[id]
+    if not known then return false end
+    return G.Fits(known[2], group) and known[1] or false
+  end
+  -- an item the game knows at level l (the record's own level is a lie on purpose: it never counts)
+  local function it(id, l, loc)
+    GAME[id] = { l, loc }
+    return { id = id, e = 0, s = 0, l = 999, q = 3 }
+  end
+  local function full(l, base)
+    local items = {}
+    for _, slot in ipairs(G.LIST_SLOTS) do items[slot] = it((base or 100) + slot, l, LOCS[slot]) end
+    return items
+  end
+
+  T.it("is the average of the best item seen in each slot, at the level the game gives", function()
+    local hist = {}
+    G.NoteBest(hist, full(60), check)
+    local resist = full(60)
+    resist[1], resist[5] = it(900, 50, "INVTYPE_HEAD"), it(901, 50, "INVTYPE_CHEST") -- a resistance set worn today
+    G.NoteBest(hist, resist, check)
+    T.eq(G.BestAverage(hist), 600)
+  end)
+
+  T.it("counts no item in a slot it does not fit, nor one the game does not know", function()
+    local hist = {}
+    local items = full(50)
+    items[1] = it(910, 90, "INVTYPE_TRINKET") -- a trinket claimed as a head
+    items[5] = { id = 911, e = 0, s = 0, l = 99, q = 4 } -- no such item
+    G.NoteBest(hist, items, check)
+    -- head and chest count nowhere: 15 slots at 50
+    T.eq(G.BestAverage(hist), 500)
+    T.eq(hist[1], nil)
+  end)
+
+  T.it("keeps the best ever seen and only the items that can count", function()
+    local hist = {}
+    G.NoteBest(hist, full(60), check)
+    G.NoteBest(hist, full(50, 200), check) -- worse gear later: the best stays
+    T.eq(G.BestAverage(hist), 600)
+    for group, entries in pairs(hist) do
+      local n = 0
+      for id in pairs(entries) do
+        n = n + 1
+        T.truthy(id < 200, "worse item kept: " .. id)
+      end
+      T.truthy(n <= ((group == "ring" or group == "trinket") and 2 or 1), "too many kept in " .. tostring(group))
+    end
+  end)
+
+  T.it("waits for items the game is still loading, and keeps only a few of them", function()
+    local hist = {}
+    local items = full(50)
+    items[1] = it(920, 70, "INVTYPE_HEAD")
+    loading[920] = true
+    G.NoteBest(hist, items, check)
+    T.eq(G.BestAverage(hist), 500)
+    T.truthy(G.BestPending(hist), "the head waits")
+    T.eq(G.ResolveBest(hist, check), false) -- still loading
+    loading[920] = nil
+    T.eq(G.ResolveBest(hist, check), true)
+    T.eq(G.BestPending(hist), false)
+    T.eq(G.BestAverage(hist), math.floor((16 * 50 + 70) / 17 * 10 + 0.5))
+    -- a flood of items that never load
+    local flood = {}
+    for n = 1, 20 do
+      loading[1000 + n] = true
+      G.NoteBest(flood, { [1] = { id = 1000 + n, e = 0, s = 0, l = 1, q = 1 } }, check)
+    end
+    local kept = 0
+    for _ in pairs(flood[1]) do kept = kept + 1 end
+    T.eq(kept, G.MAX_PENDING)
+    -- an item that turns out to be none is dropped
+    for n = 1, 20 do loading[1000 + n] = nil end
+    T.eq(G.ResolveBest(flood, check), true)
+    T.eq(flood[1], nil)
+  end)
+
+  T.it("adds the gear worn now without keeping it", function()
+    local hist = {}
+    G.NoteBest(hist, full(60), check)
+    local now = full(60)
+    now[5] = it(930, 77, "INVTYPE_CHEST") -- a new chest the member reports themselves
+    local extra = G.BestEntries(now, check)
+    T.eq(G.BestAverage(hist, extra), math.floor((16 * 60 + 77) / 17 * 10 + 0.5))
+    T.eq(G.BestAverage(hist), 600) -- kept for good: nothing of it
+    T.eq(G.BestAverage(nil, extra), math.floor((16 * 60 + 77) / 17 * 10 + 0.5))
+  end)
+
+  T.it("is nil without anything seen", function()
+    T.eq(G.BestAverage({}), nil)
+    T.eq(G.BestAverage(nil), nil)
+    T.eq(G.BestAverage(nil, G.BestEntries(nil, check)), nil)
+  end)
+
+  T.it("takes the two best rings and trinkets, a ring worn twice only when it was", function()
+    local hist = {}
+    local a = full(50)
+    a[11], a[12] = it(500, 70, "INVTYPE_FINGER"), it(501, 50, "INVTYPE_FINGER")
+    G.NoteBest(hist, a, check)
+    local b = full(50)
+    b[11], b[12] = it(500, 70, "INVTYPE_FINGER"), it(502, 60, "INVTYPE_FINGER")
+    G.NoteBest(hist, b, check)
+    T.eq(G.BestAverage(hist), math.floor((15 * 50 + 130) / 17 * 10 + 0.5))
+    local twice = {}
+    local c = full(50)
+    c[13], c[14] = it(600, 66, "INVTYPE_TRINKET"), it(600, 66, "INVTYPE_TRINKET")
+    G.NoteBest(twice, c, check)
+    T.eq(G.BestAverage(twice), math.floor((15 * 50 + 132) / 17 * 10 + 0.5))
+  end)
+
+  T.it("weighs a two-hander against main hand and off hand", function()
+    local hist = {}
+    local dual = full(50)
+    dual[16], dual[17] = it(700, 60, "INVTYPE_WEAPON"), it(701, 56, "INVTYPE_WEAPON")
+    G.NoteBest(hist, dual, check)
+    local two = full(50)
+    two[16], two[17] = it(702, 66, "INVTYPE_2HWEAPON"), nil
+    G.NoteBest(hist, two, check)
+    T.eq(G.BestAverage(hist), 510) -- (15 * 50 + 66) / 16 beats (15 * 50 + 116) / 17
+    local better = full(50)
+    better[16], better[17] = it(703, 70, "INVTYPE_WEAPON"), it(704, 70, "INVTYPE_SHIELD")
+    G.NoteBest(hist, better, check)
+    T.eq(G.BestAverage(hist), math.floor((15 * 50 + 140) / 17 * 10 + 0.5))
+    -- a two-hander claimed in the main hand beside an off hand counts nowhere
+    local wrong = {}
+    local w = full(50)
+    w[16] = it(705, 90, "INVTYPE_2HWEAPON")
+    G.NoteBest(wrong, w, check)
+    T.eq(wrong.mh, nil)
+  end)
+
+  T.it("ignores what is no record of items", function()
+    local hist = {}
+    G.NoteBest(hist, nil, check)
+    G.NoteBest(hist, { [1] = "x", [2] = { id = -5 } }, check)
+    G.NoteBest(hist, full(50), nil)
+    T.eq(G.BestAverage(hist), nil)
+  end)
+end)

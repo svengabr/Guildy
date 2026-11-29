@@ -23,8 +23,15 @@ Stats.MAX_VALUES = 500
 -- COMMON/POOR = white/grey items, LEGENDARY = legendary or better, EMPTY = empty slots (the off hand
 -- next to a two-hander is not empty). Readings of older versions have none of these and count
 -- legendaries as epic.
+-- BEST = average item level times ten of the best item in each slot (Gear.BestAverage): what the guild
+-- compares, so a resistance or PvP set worn when read costs no place. Each client works it out itself from
+-- the items it saw (Game/Gear.lua, Stats.SetBest): it never travels, a record from the guild has it
+-- removed (Stats.Validate) and the own one goes out without it (Stats.Wire). Without it ILVL counts
+-- (Stats.GearLevel).
 Stats.GEAR = { ILVL = 9900001, EPIC = 9900002, RARE = 9900003, UNCOMMON = 9900004, COUNT = 9900005,
-  COMMON = 9900006, POOR = 9900007, EMPTY = 9900008, LEGENDARY = 9900009 }
+  COMMON = 9900006, POOR = 9900007, EMPTY = 9900008, LEGENDARY = 9900009, BEST = 9900010 }
+-- The special ID of the item level the guild compares: BEST, else ILVL (Stats.Value, rankings, title card)
+Stats.ITEM_LEVEL = "itemLevel"
 Stats.GEAR_BASE = 9900000
 Stats.GEAR_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 } -- no shirt, tabard, ammo
 -- Quality per slot: ID GEAR_SLOT_BASE + slot, value quality + 1 (1 grey .. 6 legendary or better) or
@@ -198,7 +205,7 @@ end
 -- money = the game shows the value as gold/silver/copper; tenths = stored times ten
 Stats.MONEY = { [328] = true, [333] = true, [326] = true, [919] = true, [921] = true, [334] = true, [1146] = true,
   [1147] = true, [1148] = true, [1150] = true, [331] = true, [332] = true, spent = true }
-Stats.TENTHS = { [Stats.GEAR.ILVL] = true }
+Stats.TENTHS = { [Stats.GEAR.ILVL] = true, [Stats.GEAR.BEST] = true, [Stats.ITEM_LEVEL] = true }
 
 -- Statistics WoW Forever counts far too low (a Blizzard bug, seen 2026-11-14: 258 auctions posted,
 -- sales of 25g and 50g, yet 6g 72s gold from auctions and 1g 44s for the most expensive one sold;
@@ -220,7 +227,7 @@ Stats.PAGES = {
   { key = "general", headline = { 107, 98, 60, 349, 339, 342, 1044 }, gear = true, titles = {
     { stat = 107, key = "SLAYER", icon = "Ability_Warrior_SavageBlow" },
     { stat = 98, key = "QUESTER", icon = "INV_Scroll_03" },
-    { stat = Stats.GEAR.ILVL, key = "GEAR", icon = "INV_Chest_Plate06", current = true }, -- a state, not growth
+    { stat = Stats.ITEM_LEVEL, key = "GEAR", icon = "INV_Chest_Plate06", current = true }, -- a state, not growth
     { stat = 339, key = "MOUNTS", icon = "Ability_Mount_RidingHorse" },
     { stat = 60, key = "DEATHS", icon = "Ability_Rogue_FeignDeath" },
     { stat = 347, key = "FOOD", icon = "INV_Misc_Food_14" },
@@ -439,6 +446,30 @@ function Stats.CleanRecord(rec)
   end
 end
 
+-- The item level the guild compares (times ten): the best per slot this client worked out; nil when it found
+-- no gear it could check (BEST = 0: a record claiming an item level without the items to show for it); the
+-- worn average the record says only while BEST was not worked out yet (items still loading)
+function Stats.GearLevel(values)
+  if type(values) ~= "table" then return nil end
+  local best = values[Stats.GEAR.BEST]
+  if best == 0 then return nil end
+  return best or values[Stats.GEAR.ILVL]
+end
+
+-- Sets BEST (nil removes it, 0 = no gear to check) in a member's StatRec, and in the snapshot of now's month
+-- when that has none yet (the month's starting point). True when anything changed.
+function Stats.SetBest(rec, best, now, date)
+  if type(rec) ~= "table" or type(rec.v) ~= "table" then return false end
+  local changed = rec.v[Stats.GEAR.BEST] ~= best
+  rec.v[Stats.GEAR.BEST] = best
+  local snap = best and best > 0 and type(rec.months) == "table" and rec.months[Stats.MonthKey(now, date)]
+  if type(snap) == "table" and type(snap.v) == "table" and snap.v[Stats.GEAR.BEST] == nil then
+    snap.v[Stats.GEAR.BEST] = best
+    changed = true
+  end
+  return changed
+end
+
 function Stats.HasGear(values)
   for id in pairs(values or {}) do
     if type(id) == "number" and id > Stats.GEAR_BASE then return true end
@@ -589,17 +620,26 @@ local function ValidValues(raw)
   return values
 end
 
--- Checks a record from the addon channel; returns a clean StatRec or nil
-function Stats.Validate(raw)
+-- Checks a record from the addon channel; returns a clean StatRec or nil. With now, a record or snapshot
+-- from more than MAX_AHEAD seconds ahead is refused: newer wins, so a time far ahead would win every merge
+-- for good. BEST is removed: each client works it out itself.
+Stats.MAX_AHEAD = 300
+function Stats.Validate(raw, now)
   if type(raw) ~= "table" or type(raw.ts) ~= "number" then return nil end
+  if now and raw.ts > now + Stats.MAX_AHEAD then return nil end
   local values = ValidValues(raw.v)
   if not values then return nil end
+  values[Stats.GEAR.BEST] = nil
   local rec = { ts = raw.ts, src = PRIORITY[raw.src] and raw.src or "relay", v = values, months = {} }
   if type(raw.m) == "table" then
     for month, snap in pairs(raw.m) do
-      if type(month) == "string" and month:match("^%d%d%d%d%-%d%d$") and type(snap) == "table" and type(snap.ts) == "number" then
+      if type(month) == "string" and month:match("^%d%d%d%d%-%d%d$") and type(snap) == "table" and type(snap.ts) == "number"
+        and not (now and snap.ts > now + Stats.MAX_AHEAD) then
         local snapValues = ValidValues(snap.v)
-        if snapValues then rec.months[month] = { ts = snap.ts, v = snapValues } end
+        if snapValues then
+          snapValues[Stats.GEAR.BEST] = nil
+          rec.months[month] = { ts = snap.ts, v = snapValues }
+        end
       end
     end
   end
@@ -636,6 +676,9 @@ function Stats.Merge(member, incoming)
     local mine = rec.months[month]
     if not mine or snap.ts < mine.ts then
       rec.months[month] = { ts = snap.ts, v = Copy(snap.v) }
+      -- this client's own starting point of BEST stays (it never comes from the guild)
+      local best = mine and type(mine.v) == "table" and mine.v[Stats.GEAR.BEST]
+      if best then rec.months[month].v[Stats.GEAR.BEST] = best end
       changed = true
     end
   end
@@ -643,11 +686,13 @@ function Stats.Merge(member, incoming)
   return changed
 end
 
--- The record as sent on the channel (string keys for JSON)
+-- The record as sent on the channel (string keys for JSON), without BEST (each client works it out itself)
 function Stats.Wire(rec)
   local function Keys(values)
     local out = {}
-    for id, value in pairs(values or {}) do out[tostring(id)] = value end
+    for id, value in pairs(values or {}) do
+      if id ~= Stats.GEAR.BEST then out[tostring(id)] = value end
+    end
     return out
   end
   local months = {}
@@ -681,6 +726,7 @@ local function StatValue(values, id)
     return sum
   end
   if id == "spent" then return Sum(values, Stats.SPENDING) end
+  if id == Stats.ITEM_LEVEL then return Stats.GearLevel(values) end
   if id == "dungeons" then
     local count = 0
     for _, dungeon in ipairs(Stats.DUNGEONS) do
@@ -720,7 +766,7 @@ end
 -- reading came days later). Equipment always counts from the first reading.
 function Stats.MonthStart(months, month, id)
   local snap = months[month]
-  local gear = type(id) == "number" and id > Stats.GEAR_BASE
+  local gear = (type(id) == "number" and id > Stats.GEAR_BASE) or id == Stats.ITEM_LEVEL
   if month == Stats.LAUNCH_MONTH and not gear then return 0, snap and snap.ts end
   if not snap then return nil end
   return StatValue(snap.v, id), snap.ts
