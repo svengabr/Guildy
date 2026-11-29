@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.1
+
+- Fixed: in big guilds with many Guildy users, Guildy cost CPU time in the background whenever someone
+  logged in. Each part of their summary made every other Guildy work out everything it knows about the
+  whole guild again, seven times over. Guildy now works it out once for all the summaries that arrive
+  together, and again only when something changed. Messages from someone sending too many are dropped
+  before they are unpacked, not after.
+
 ## 1.22.0
 
 - Changed: the item level the guild compares now counts the best item seen in each slot, not only what
