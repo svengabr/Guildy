@@ -641,6 +641,52 @@ T.describe("Guild bank", function()
     T.eq(errors, {})
   end)
 
+  -- In a big guild with many Guildy users a summary comes in slices, from everyone who logs in: what this
+  -- client knows is worked out once for all of them, not per slice (reported as "resource-intensive",
+  -- 2026-11-29), and anew once it changed or a few seconds went by
+  T.it("works out what it knows once for the summary slices that come in together", function()
+    SendAll()
+    clock = clock + 60
+    sent = {}
+    local P = ns.Protocol
+    local counted = {}
+    local wrapped = { { ns.Professions, "Digest" }, { ns.Gear, "Digest" }, { ns.Stats, "Digest" },
+      { ns.Talents, "Digest" }, { ns.Cooldowns, "Digest" }, { ns.Family, "Digest" } }
+    local originals = {}
+    for i, w in ipairs(wrapped) do
+      originals[i] = w[1][w[2]]
+      counted[i] = 0
+      w[1][w[2]] = function(...)
+        counted[i] = counted[i] + 1
+        return originals[i](...)
+      end
+    end
+    local n = 0
+    local function Summary(sender, r)
+      n = n + 1
+      local data = { d = {}, s = {}, g = {}, k = {}, c = {}, f = {}, r = r }
+      for _, part in ipairs(P.Chunk("c" .. n, P.Encode("SUM", data, "1.22.0"))) do
+        Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", sender)
+      end
+    end
+    Summary("Au-Tsch", { 0, 2 })
+    Summary("Au-Tsch", { 1, 2 })
+    Summary("Xii-Lightspark", nil)
+    T.eq(counted, { 1, 1, 1, 1, 1, 1 })
+    -- new gear: only the gear is worked out anew
+    ns.Fire("GEAR", "makira")
+    Summary("Makira-Farron", nil)
+    T.eq(counted, { 1, 2, 1, 1, 1, 1 })
+    -- some seconds later: all of it
+    clock = clock + 10
+    Summary("Au-Tsch", nil)
+    T.eq(counted, { 2, 3, 2, 2, 2, 2 })
+    for i, w in ipairs(wrapped) do w[1][w[2]] = originals[i] end
+    RunTimers()
+    SendAll()
+    T.eq(errors, {})
+  end)
+
   T.it("stays under the game's limit for addon messages and sends again what the game refuses", function()
     SendAll()
     clock = clock + 60

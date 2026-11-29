@@ -478,6 +478,46 @@ function Sync.OwnChanged()
   end)
 end
 
+-- What this client knows, per member and kind, for comparing with a summary. In a big guild with many
+-- Guildy users summaries come in slices from everyone who logs in, and working all of it out anew for
+-- each slice (seven passes over a thousand members) was the main cost of receiving them ("quite
+-- resource-intensive", 2026-11-29). Each digest is kept DIGEST_KEEP seconds and worked out anew when its
+-- data changed (the event below) or was replaced (another table). A digest a moment behind only offers
+-- a little too much or too little; the next summary corrects it. Read only, never changed.
+local DIGEST_KEEP = 5
+local DIGESTS = {
+  d = { event = "PROFS", source = function(g) return g.members end, make = function(g) return P.Digest(g) end },
+  s = { event = "STATS", source = function(g) return g.members end, make = function(g) return ns.Stats.Digest(g) end },
+  f = { event = "FAMILY", source = function(g) return g.members end, make = function(g) return ns.Family.Digest(g) end },
+  c = { event = "PROFS", source = function(g) return g.cooldowns end,
+    make = function(g) return ns.Cooldowns.Digest(g.cooldowns, ns.Now()) end },
+  g = { event = "GEAR", source = function(g) return g.gear end, make = function(g) return ns.Gear.Digest(g.gear, ns.Now()) end },
+  k = { event = "TALENTS", source = function(g) return g.talents end,
+    make = function(g) return ns.Talents.Digest(g.talents, ns.Now()) end },
+}
+local digests = {} -- field -> { map, at, guild, source }
+
+local function Known(guild, field)
+  local kind, kept = DIGESTS[field], digests[field]
+  local source, now = kind.source(guild), GetTime()
+  if kept and kept.guild == guild and kept.source == source and now - kept.at < DIGEST_KEEP then return kept.map end
+  local map = kind.make(guild)
+  digests[field] = { map = map, at = now, guild = guild, source = source }
+  return map
+end
+
+local function Forget(event)
+  for field, kind in pairs(DIGESTS) do
+    if kind.event == event then digests[field] = nil end
+  end
+end
+for _, event in ipairs({ "PROFS", "STATS", "FAMILY", "GEAR", "TALENTS" }) do
+  ns.On(event, function() Forget(event) end)
+end
+-- members who left are pruned with the scan, another guild is other data
+ns.On("ROSTER", function() digests = {} end)
+ns.On("GUILD", function() digests = {} end)
+
 local function OnSummary(data, sender)
   local guild = ns.GuildData()
   if not guild or ns.Names.Same(sender, ns.PlayerName()) then return end
@@ -488,7 +528,7 @@ local function OnSummary(data, sender)
   local function Mine(map) return Proto.SliceMap(map, slice) end
   local whole = not slice or slice[1] == 0 -- (bank and join dates: once, with the first slice)
   local theirs = type(data.d) == "table" and data.d or {}
-  local mine = Mine(P.Digest(guild))
+  local mine = Mine(Known(guild, "d"))
   local offers = P.Outdated(mine, theirs)
   for i = 1, math.min(#offers, MAX_OFFERS) do
     local key = offers[i]
@@ -500,7 +540,7 @@ local function OnSummary(data, sender)
   end
   -- families the same way (older Guildy versions send no f)
   if type(data.f) == "table" then
-    local myFamilies = Mine(ns.Family.Digest(guild))
+    local myFamilies = Mine(Known(guild, "f"))
     local famOffers = P.Outdated(myFamilies, data.f)
     for i = 1, math.min(#famOffers, MAX_OFFERS) do
       local key = famOffers[i]
@@ -543,7 +583,7 @@ local function OnSummary(data, sender)
   end
   -- cooldowns the same way (a Guildy before them sends no c and could not use them)
   if type(data.c) == "table" then
-    local myCooldowns = Mine(ns.Cooldowns.Digest(guild.cooldowns, ns.Now()))
+    local myCooldowns = Mine(Known(guild, "c"))
     local cdOffers = P.Outdated(myCooldowns, data.c)
     for i = 1, math.min(#cdOffers, MAX_OFFERS) do
       local key = cdOffers[i]
@@ -559,7 +599,7 @@ local function OnSummary(data, sender)
   -- The gear offer sends the talents too: it is left out only when both are covered by what others sent
   -- meanwhile (a Guildy before talents sends newer gear without k, and the talents would wait for the next SUM).
   local gearOffered, talentsWanted, talentOffers = {}, {}, {}
-  local myTalents = type(data.k) == "table" and Mine(ns.Talents.Digest(guild.talents, ns.Now())) or nil
+  local myTalents = type(data.k) == "table" and Mine(Known(guild, "k")) or nil
   if myTalents then
     talentOffers = FirstOffers(P.Outdated(myTalents, data.k), senderKey)
     local ownKey = ns.Names.Key(ns.PlayerName())
@@ -567,7 +607,7 @@ local function OnSummary(data, sender)
     for _, key in ipairs(talentOffers) do talentsWanted[key] = myTalents[key] end
   end
   if type(data.g) == "table" then
-    local myGear = Mine(ns.Gear.Digest(guild.gear, ns.Now()))
+    local myGear = Mine(Known(guild, "g"))
     local gearOffers = FirstOffers(P.Outdated(myGear, data.g), senderKey)
     local ownKey = ns.Names.Key(ns.PlayerName())
     if type(data.g[ownKey]) == "number" and data.g[ownKey] > (myGear[ownKey] or 0) then RefreshOwnGear() end
@@ -622,7 +662,7 @@ local function OnSummary(data, sender)
   end
   -- statistics the same way (an older Guildy sends no s: then offer nothing, it can't use them)
   if type(data.s) ~= "table" then return end
-  local myStats = Mine(ns.Stats.Digest(guild))
+  local myStats = Mine(Known(guild, "s"))
   local statOffers = P.Outdated(myStats, data.s)
   for i = 1, math.min(#statOffers, MAX_OFFERS) do
     local key = statOffers[i]
@@ -853,6 +893,8 @@ function Sync.OnAddonMessage(prefix, text, channel, sender)
   if ns.Names.Same(sender, ns.PlayerName()) then return end
   local payload = Proto.AddPart(assembler, sender, text, ns.Now())
   if not payload then return end
+  -- the limit before decoding: unpacking is the expensive part, a sender over the limit costs nothing more
+  if not Proto.Allow(limiter, sender, ns.Now()) then return end
   local envelope, err = Proto.Decode(payload)
   if not envelope then
     if err == "newer" and not warnedNewer then
@@ -861,7 +903,6 @@ function Sync.OnAddonMessage(prefix, text, channel, sender)
     end
     return
   end
-  if not Proto.Allow(limiter, sender, ns.Now()) then return end
   local name = ns.Names.Normalize(sender)
   -- what the handlers fire while this is set redraws the open tab once a second, not per message (UI/Main.lua)
   Sync.receiving = true
