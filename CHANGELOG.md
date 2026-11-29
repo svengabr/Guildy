@@ -17,6 +17,20 @@
   example "Filter: Rogue · Online only" or, after a click on the Overview's item level chart, "Filter:
   Item level 62 · Level 60 · Active in the last 1 month". The Overview's filters have no button of
   their own, so before only the count hinted at them. "Show all" in the strip lists everyone again.
+- Changed: the item level the guild compares now counts the best item seen in each slot, not only what
+  someone wore when their gear was last read. A resistance, PvP or fishing set no longer costs anyone
+  their place in the Hall of Fame. Rings and trinkets count the best two, and a two-hander is weighed
+  against main hand plus off hand. The Hall of Fame, its title card, the character page, the Members
+  tab and the Overview all use it. When it is higher than what someone wears now, the tooltip in the
+  Hall of Fame shows both.
+- Changed: the item level is hard to fake. Each Guildy works it out on its own and never takes the
+  number from someone else. Item levels come from the game, not from what is sent, and an item that
+  doesn't fit its slot or needs a higher level than the character has counts nowhere. Only gear the
+  game confirmed is kept for good: your own, an inspect by you, or an inspect another Guildy user
+  shared. What a member sends about themselves counts only as the gear they wear now. A member whose
+  gear Guildy can't check shows no item level, rather than the one their statistics claim.
+- Fixed: shared statistics dated more than five minutes ahead are refused. Before, a record with a
+  date far in the future would have stayed in the Hall of Fame for good.
 
 ## 1.20.1
 
