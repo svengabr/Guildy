@@ -9,6 +9,10 @@
   endings (부캐릭터, 본캐는), and a name may be followed by 의 or 님 ("홍길동의 부캐").
 - Changed: Guildy now says "alt" instead of "twink" in every language, since outside German "twink" can
   read as an insult. Guild notes that say "Twink" still link alts to their main as before.
+- Fixed: the item level chart in the Overview's endgame view showed nothing above item level 59. A new
+  member read without real gear (item level 0) stretched the chart down to 0, and the best equipped fell
+  off its right end. Readings below item level 45 now stay out of the chart, and the chart always
+  reaches the highest item level in the guild.
 
 ## 1.20.1
 
