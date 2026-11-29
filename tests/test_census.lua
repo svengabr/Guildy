@@ -118,6 +118,14 @@ T.describe("Census endgame", function()
     T.eq(r.counts, { [57] = { MAGE = 1, DRUID = 1 } })
     T.eq(r.totals, { [57] = 2 })
     T.eq({ r.min, r.max, r.top }, { 57, 57, 2 })
+    -- below MIN_ILVL is a reading without real gear (a new member, an empty slot set): left out, so the
+    -- chart starts where the guild's gear is
+    local e, f = m(), m()
+    ilvl[e], ilvl[f] = 0, 628
+    local floor = Census.ItemLevels({ a, b, e, f }, 30, function(x) return ilvl[x] end)
+    T.eq(Census.MIN_ILVL, 45)
+    T.eq(floor.totals, { [57] = 2, [62] = 1 })
+    T.eq({ floor.min, floor.max }, { 57, 62 })
     local empty = Census.ItemLevels({}, 30, function() end)
     T.eq(empty.min, nil)
     T.eq(empty.top, 0)

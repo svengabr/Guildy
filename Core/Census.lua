@@ -155,12 +155,14 @@ end
 
 -- Item levels of the level 60 members active in the window: { counts = { [itemLevel] = { [classFile] = n } },
 -- totals = { [itemLevel] = n }, min, max, top = highest column }. ilvlOf(m) -> average item level in
--- tenths as stored, or nil without an equipment reading; a column holds one whole item level.
+-- tenths as stored, or nil without an equipment reading; a column holds one whole item level. Readings
+-- below MIN_ILVL are left out: a member read before wearing real gear stretched the chart down to 0.
+Census.MIN_ILVL = 45
 function Census.ItemLevels(members, windowDays, ilvlOf)
   local result = { counts = {}, totals = {}, top = 0 }
   for _, m in ipairs(members) do
     local tenths = IsTop(m, windowDays) and ilvlOf(m)
-    if type(tenths) == "number" then
+    if type(tenths) == "number" and tenths >= Census.MIN_ILVL * 10 then
       local level = math.floor(tenths / 10)
       result.totals[level] = (result.totals[level] or 0) + 1
       result.top = math.max(result.top, result.totals[level])

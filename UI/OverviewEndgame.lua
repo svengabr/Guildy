@@ -226,8 +226,9 @@ function UI.BuildOverviewEndgame(panel)
     view.ReadyLine:Hide()
     view.ReadyText:Hide()
     if data and data.min then
-      local first = data.min
+      -- more levels than columns: the highest ones show, the best equipped are never cut off
       local count = math.min(MAX_COLUMNS, data.max - data.min + 1)
+      local first = data.max - count + 1
       local step = width / count
       for i = 1, count do
         local level = first + i - 1
