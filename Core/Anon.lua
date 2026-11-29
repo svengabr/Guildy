@@ -29,10 +29,10 @@ local LAST = {
   "Pfeilkraut", "Regenfall", "Sturmfeld", "Taubnessel", "Wolkenbruch",
 }
 local GUILDS = { "Silberwacht", "Die Nachtschicht", "Bund der Wanderer", "Laternenorden", "Eichenrat" }
-local GROUPS = { "Kernraid", "Zweitraid", "Freunde", "Twinks", "Neulinge" }
+local GROUPS = { "Kernraid", "Zweitraid", "Freunde", "Alts", "Neulinge" }
 -- by rank index, the guild master first; a guild's own rank names often carry its name
 local RANKS = { "Gildenmeister", "Offizier", "Raidleiter", "Veteran", "Stammspieler", "Mitglied", "Freund", "Neuling",
-  "Twink", "Gast" }
+  "Alt", "Gast" }
 local NOTES = { "", "", "", "", "Tank", "Heiler", "Kräuter / Alchemie", "Schmied, Bergbau", "Schneider", "ab 20 Uhr online",
   "Leder, Felle", "Verzauberer", "sammelt Rezepte", "" }
 local CHAT = {
@@ -41,7 +41,7 @@ local CHAT = {
     "sucht noch wer einen Heiler?", "gz!", "danke fürs Mitnehmen gestern", "kann jemand Runenstoff gebrauchen?",
     "ich lege mal Tränke in die Bank", "wer kann mir eine Tasche nähen?", "bin heute Abend ab acht da",
     "das Kloster ging richtig schnell", "wo finde ich den Lehrer für Lederverarbeitung?", "in Eisenschmiede, beim Tor",
-    "brauche noch zwei für Zul'Farrak", "komme mit dem Twink", "kurz afk, Essen holen", "wb", "bin wieder da",
+    "brauche noch zwei für Zul'Farrak", "komme mit meinem Alt", "kurz afk, Essen holen", "wb", "bin wieder da",
     "hat noch jemand die Quest in Tanaris offen?", "ja, ich", "dann gleich zusammen?", "gute Nacht euch",
     "bis morgen", "wer hat das Rezept für den großen Heiltrank?", "ich, schick mir die Kräuter",
     "hat jemand einen Tipp für Stufe 30 bis 35?", "Arathihochland und Desolace gingen bei mir gut",

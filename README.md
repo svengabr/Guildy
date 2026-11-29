@@ -17,7 +17,7 @@ More screenshots are in the gallery on [CurseForge](https://www.curseforge.com/w
 | Tab | What it shows |
 | --- | --- |
 | Chat | Guild and officer chat with times and a mark for what's new since your last login. Next to it, everyone who is online. |
-| Members | Search, filter and sort the roster. Twinks can hang under their main, and you arrange the columns right at their headings: order, width, which ones show. |
+| Members | Search, filter and sort the roster. Alts can hang under their main, and you arrange the columns right at their headings: order, width, which ones show. |
 | Overview | A census: classes, levels and professions of the members who were online lately. Once the guild is level 60 it switches to an endgame view: an activity score, what the guild did this month, item levels and raids. |
 | Professions | Who has which profession, with skill, specialization and recipes, and whose transmute or Mooncloth is ready today. The search answers "who can make Elixir of Lion's Strength?". |
 | Hall of Fame | Guild records from Forever's character statistics: kills, quests, deaths (including by Hogger), gold, dungeons, reputation and PvP. Each page is yours to arrange: which boxes, where and how large, which totals and titles. |
@@ -27,7 +27,7 @@ More screenshots are in the gallery on [CurseForge](https://www.curseforge.com/w
 | Info & log | Message of the day, guild information and the guild log. |
 | Communities | Your communities with their chat and members. Works without a guild too. |
 
-Click a member for their character page: the character in its gear, every slot with enchantment and item level, the activity score and how it is made, member since, twinks and professions. "Upgrades from the guild" lists better pieces a guild member can craft for them, rated for their talent spec, with the crafter one click away. Inviting, removing, ranks and notes all work from Guildy's window.
+Click a member for their character page: the character in its gear, every slot with enchantment and item level, the activity score and how it is made, member since, alts and professions. "Upgrades from the guild" lists better pieces a guild member can craft for them, rated for their talent spec, with the crafter one click away. Inviting, removing, ranks and notes all work from Guildy's window.
 
 ## Where the data comes from
 

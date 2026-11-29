@@ -48,7 +48,7 @@ guild than the game shows: what one Guildy user learns reaches every Guildy user
 - Character page, its jobs (confirmed 2026-11-13, all four): check whether someone is ready for a raid or
   dungeon; see weak slots and who in the guild could craft better; look at guildmates' characters for the
   fun of it; let officers judge a promotion.
-- Character page, what must stay (confirmed 2026-11-13): the family box (main and twinks), the statistic
+- Character page, what must stay (confirmed 2026-11-13): the family box (main and alts), the statistic
   tiles (kills, quests, deaths, average item level with the place in the guild), professions. The dungeon
   collection may go or shrink.
 - Undecided: how gear of members without Guildy reaches others (inspect nearby, sharing, the script).

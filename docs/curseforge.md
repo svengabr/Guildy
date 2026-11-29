@@ -81,10 +81,10 @@ Title and description per image (CurseForge allows 255 characters per descriptio
    - Description: Every rank with its permissions and members. The guild master edits them in Blizzard's own rank editor, which opens inside the tab.
 12. `media/gallery/14-character.jpg`
    - Title: Character page
-   - Description: New in 1.8: the member in their gear, every slot with enchantment and item level, better pieces the guild can craft for them, the activity score, member since, professions and twinks.
+   - Description: New in 1.8: the member in their gear, every slot with enchantment and item level, better pieces the guild can craft for them, the activity score, member since, professions and alts.
 13. `media/gallery/15-options-members.jpg`
    - Title: Options: Members
-   - Description: The cog in the title bar opens the options next to the window, so you see a change while you make it. Here: how the member list tells online from offline, and whether twinks hang under their main.
+   - Description: The cog in the title bar opens the options next to the window, so you see a change while you make it. Here: how the member list tells online from offline, and whether alts hang under their main.
 14. `media/gallery/16-options-hall-of-fame.jpg`
    - Title: Hall of Fame: Customize
    - Description: Every Hall of Fame page is yours to arrange: move, size, add and remove its boxes. A click on a single tile or title card opens a list right under it to put another statistic or title in its place.
