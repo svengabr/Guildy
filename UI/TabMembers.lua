@@ -244,14 +244,15 @@ local function Build(panel)
     view.BatchButtons[kind] = button
     anchor = button
   end
-  view.Reset = W.Button(bar, L.RESET, function()
-    view.filter, view.noNote, view.noOfficerNote = {}, nil, nil
+  function view:ResetFilters()
+    self.filter, self.noNote, self.noOfficerNote, self.query = {}, nil, nil, ""
     search:SetText("")
     onlineCheck:SetChecked(false)
-    view.NoNoteCheck:SetChecked(false)
-    view.NoOfficerNoteCheck:SetChecked(false)
-    view:Refresh()
-  end, 70, { small = true })
+    self.NoNoteCheck:SetChecked(false)
+    self.NoOfficerNoteCheck:SetChecked(false)
+    self:Refresh()
+  end
+  view.Reset = W.Button(bar, L.RESET, function() view:ResetFilters() end, 70, { small = true })
   page:Right(view.ManageButton)
   page:Right(view.Reset)
 
@@ -705,13 +706,13 @@ local function Build(panel)
     self:Refresh()
   end
 
-  -- the keys only the overview sets (no menu of the toolbar shows them)
-  local DRILL = { "level", "bracket", "skillLine", "scoreBucket", "ilvl", "raidKill", "activity", "activeDays" }
   local WINDOWS = { [30] = "WINDOW_1M", [90] = "WINDOW_3M", [180] = "WINDOW_6M" }
 
-  -- the overview's filter in words, nil when there is none
-  function view:DrillWords()
+  -- every filter in force in words, nil when there is none. own: the toolbar's (search, class, rank,
+  -- the checkboxes) as Refresh names them; then those only the overview sets, which no menu shows
+  function view:DrillWords(own)
     local f, parts = self.filter, {}
+    for _, word in ipairs(own or {}) do parts[#parts + 1] = word end
     if f.raidKill then parts[#parts + 1] = RaidTitle(f.raidKill) end
     if f.ilvl then parts[#parts + 1] = L.ILVL .. " " .. f.ilvl end
     if f.scoreBucket then parts[#parts + 1] = L["SCORE_" .. f.scoreBucket] end
@@ -724,11 +725,11 @@ local function Build(panel)
       parts[#parts + 1] = L.ACTIVE_IN .. " " .. (window and L[window] or L.SPAN_D:format(f.activeDays))
     end
     if #parts == 0 then return nil end
-    return L.FILTER_FROM_OVERVIEW:format(table.concat(parts, ns.L.SEP))
+    return L.FILTER_ACTIVE:format(table.concat(parts, ns.L.SEP))
   end
 
-  function view:RefreshDrill()
-    local words = not self.editing and not self.managing and self:DrillWords()
+  function view:RefreshDrill(own)
+    local words = not self.editing and not self.managing and self:DrillWords(own)
     self.DrillText:SetText(words or "")
     self.DrillBar:SetShown(words and true or false)
     local top = words and -28 - 26 or -28
@@ -738,10 +739,7 @@ local function Build(panel)
     end
   end
 
-  function view:ClearDrill()
-    for _, key in ipairs(DRILL) do self.filter[key] = nil end
-    self:Refresh()
-  end
+  function view:ClearDrill() self:ResetFilters() end
 
   function view:SetFilter(filter)
     self.filter = filter or {}
@@ -967,7 +965,18 @@ local function Build(panel)
       if item.m then order[#order + 1] = item.m.key end
     end
     UI.memberOrder = order
-    self:RefreshDrill()
+    -- the toolbar's filters in words for the strip above the list, in the toolbar's order
+    local own = {}
+    local query = (self.query or ""):match("^%s*(.-)%s*$")
+    if query ~= "" then own[#own + 1] = "\"" .. query .. "\"" end
+    own[#own + 1] = (self.filter.classFile and ClassLabel(self.filter.classFile))
+      or Hidden(CLASSES, self.filter.notClass, function(classFile) return classFile, ClassLabel(classFile) end)
+    own[#own + 1] = (self.filter.rankIndex and rankNames[self.filter.rankIndex])
+      or Hidden(self.ranks, self.filter.notRank, function(rank) return rank.index, rank.name end)
+    own[#own + 1] = self.filter.onlineOnly and L.ONLINE_ONLY or nil
+    own[#own + 1] = self.noNote and L.NO_NOTE or nil
+    own[#own + 1] = (self.noOfficerNote and self.viewOfficer) and L.NO_OFFICER_NOTE or nil
+    self:RefreshDrill(own)
     local summary = L.SHOWN_COUNT:format(#kept, #members)
     self.Summary:SetText(self.editing and L.MEMBERS_HINT or summary)
     self.Summary:SetShown(not self.managing)
