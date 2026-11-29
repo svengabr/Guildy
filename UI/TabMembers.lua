@@ -663,8 +663,27 @@ local function Build(panel)
     if m.online then c.lastOnline:SetTextColor(unpack(ONLINE_COLOR)) end
     c.name:SetAlpha(nameAlpha)
   end)
-  view.List:SetPoint("TOPLEFT", 4, -28)
+  view.listTop = -28
+  view.List:SetPoint("TOPLEFT", 4, view.listTop)
   view.List:SetPoint("BOTTOMRIGHT", -26, 4)
+
+  -- a filter from the overview (a bar, a column, a raid): named in a strip above the list, so a short
+  -- list never looks like the whole guild; "Show all" lifts it and keeps the player's own filters
+  view.DrillBar = ns.CreateFrame("Frame", nil, listBox)
+  view.DrillBar:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 4, -3)
+  view.DrillBar:SetPoint("RIGHT", listBox, "RIGHT", -6, 0)
+  view.DrillBar:SetHeight(22)
+  local drillBack = view.DrillBar:CreateTexture(nil, "BACKGROUND")
+  drillBack:SetAllPoints()
+  drillBack:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.14)
+  view.DrillClear = W.Button(view.DrillBar, L.FILTER_SHOW_ALL, function() view:ClearDrill() end, 90, { small = true, fit = { L.FILTER_SHOW_ALL } })
+  view.DrillClear:SetPoint("RIGHT", -2, 0)
+  view.DrillText = W.Text(view.DrillBar, "GameFontNormalSmall")
+  view.DrillText:SetPoint("LEFT", 8, 0)
+  view.DrillText:SetPoint("RIGHT", view.DrillClear, "LEFT", -8, 0)
+  view.DrillText:SetJustifyH("LEFT")
+  view.DrillText:SetWordWrap(false)
+  view.DrillBar:Hide()
 
   -- how many of the members the filters leave: in the toolbar, left of the reset button
   view.Summary = page:Right(W.Text(bar, "GameFontDisableSmall"), 10)
@@ -683,6 +702,44 @@ local function Build(panel)
     hidden[value] = not hidden[value] or nil
     self.filter[notKey] = next(hidden) and hidden or nil
     if hidden[value] and self.filter[key] == value then self.filter[key] = nil end
+    self:Refresh()
+  end
+
+  -- the keys only the overview sets (no menu of the toolbar shows them)
+  local DRILL = { "level", "bracket", "skillLine", "scoreBucket", "ilvl", "raidKill", "activity", "activeDays" }
+  local WINDOWS = { [30] = "WINDOW_1M", [90] = "WINDOW_3M", [180] = "WINDOW_6M" }
+
+  -- the overview's filter in words, nil when there is none
+  function view:DrillWords()
+    local f, parts = self.filter, {}
+    if f.raidKill then parts[#parts + 1] = RaidTitle(f.raidKill) end
+    if f.ilvl then parts[#parts + 1] = L.ILVL .. " " .. f.ilvl end
+    if f.scoreBucket then parts[#parts + 1] = L["SCORE_" .. f.scoreBucket] end
+    if f.activity then parts[#parts + 1] = L.LABEL_VALUE:format(L.ACTIVITY, L["ACTIVITY_" .. f.activity]) end
+    if f.skillLine then parts[#parts + 1] = ns.TradeSkill.Name(f.skillLine) end
+    local level = (f.level and tostring(f.level)) or (f.bracket and ns.Census.BracketLabel(f.bracket))
+    if level then parts[#parts + 1] = L.FILTER_LEVEL .. " " .. level end
+    if f.activeDays then
+      local window = WINDOWS[f.activeDays]
+      parts[#parts + 1] = L.ACTIVE_IN .. " " .. (window and L[window] or L.SPAN_D:format(f.activeDays))
+    end
+    if #parts == 0 then return nil end
+    return L.FILTER_FROM_OVERVIEW:format(table.concat(parts, ns.L.SEP))
+  end
+
+  function view:RefreshDrill()
+    local words = not self.editing and not self.managing and self:DrillWords()
+    self.DrillText:SetText(words or "")
+    self.DrillBar:SetShown(words and true or false)
+    local top = words and -28 - 26 or -28
+    if top ~= self.listTop then
+      self.listTop = top
+      self.List:SetPoint("TOPLEFT", 4, top)
+    end
+  end
+
+  function view:ClearDrill()
+    for _, key in ipairs(DRILL) do self.filter[key] = nil end
     self:Refresh()
   end
 
@@ -910,15 +967,8 @@ local function Build(panel)
       if item.m then order[#order + 1] = item.m.key end
     end
     UI.memberOrder = order
-    -- level and profession have no menu here; a drill-down from the overview names them in the summary
+    self:RefreshDrill()
     local summary = L.SHOWN_COUNT:format(#kept, #members)
-    local level = (self.filter.level and tostring(self.filter.level))
-      or (self.filter.bracket and ns.Census.BracketLabel(self.filter.bracket))
-    if level then summary = L.FILTER_LEVEL .. " " .. level .. ns.L.SEP .. summary end
-    if self.filter.skillLine then summary = ns.TradeSkill.Name(self.filter.skillLine) .. ns.L.SEP .. summary end
-    if self.filter.scoreBucket then summary = L["SCORE_" .. self.filter.scoreBucket] .. ns.L.SEP .. summary end
-    if self.filter.ilvl then summary = L.ILVL .. " " .. self.filter.ilvl .. ns.L.SEP .. summary end
-    if self.filter.raidKill then summary = RaidTitle(self.filter.raidKill) .. ns.L.SEP .. summary end
     self.Summary:SetText(self.editing and L.MEMBERS_HINT or summary)
     self.Summary:SetShown(not self.managing)
     self:RefreshManage(ns.Roster.Can())
