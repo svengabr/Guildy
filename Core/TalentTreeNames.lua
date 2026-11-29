@@ -82,5 +82,16 @@ ns.TalentTreeNames = {
       WARLOCK = { "Suplício", "Demonologia", "Destruição" },
       DRUID = { "Equilíbrio", "Combate Feral", "Restauração" },
     },
+    koKR = {
+      WARRIOR = { "무기", "분노", "방어" },
+      PALADIN = { "신성", "보호", "징벌" },
+      HUNTER = { "야수", "사격", "생존" },
+      ROGUE = { "암살", "전투", "잠행" },
+      PRIEST = { "수양", "신성", "암흑" },
+      SHAMAN = { "정기", "고양", "복원" },
+      MAGE = { "비전", "화염", "냉기" },
+      WARLOCK = { "고통", "악마", "파괴" },
+      DRUID = { "조화", "야성", "회복" },
+    },
   },
 }

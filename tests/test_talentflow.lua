@@ -369,8 +369,8 @@ T.describe("Upgrades by talent spec in the game", function()
     guild.talents["au tsch"] = { ts = w.ns.Now() + 2, src = "seen", trees = { 0, 11, 40 } }
     T.eq(Basis(), L.UPGRADES_RATED_SPEC:format("Wiederherstellung"))
     -- a client language the table lacks: the cache of that language, else the tab number
-    w.env.GetLocale = function() return "koKR" end
-    w.env.GuildyDB.talentNames = { locale = "koKR", classes = { DRUID = { "A", "B", "C" } } }
+    w.env.GetLocale = function() return "zhCN" end
+    w.env.GuildyDB.talentNames = { locale = "zhCN", classes = { DRUID = { "A", "B", "C" } } }
     guild.talents["au tsch"] = { ts = w.ns.Now() + 3, src = "seen", trees = { 0, 31, 20 } }
     T.eq(Basis(), L.UPGRADES_RATED_SPEC:format(L.TALENT_CAT:format("B")))
     w.env.GuildyDB.talentNames.locale = "deDE" -- names of another language are not used

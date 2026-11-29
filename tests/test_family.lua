@@ -26,6 +26,19 @@ T.describe("Family.NoteLinks", function()
     T.eq(Family.NoteLinks("Twink von Ran Fred", "ran fred", ROSTER), {})
     T.eq(Family.NoteLinks(nil, "ran fred", ROSTER), {})
   end)
+  T.it("reads Korean notes: 부캐/본캐 with their endings, a name with 의 or 님 after it", function()
+    local roster = {
+      M("홍길동", "홍길동", 60), M("길동", "길동", 20), M("임꺽정", "임꺽정", 30), M("ran fred", "Ran Fred", 32),
+    }
+    T.eq(Family.NoteLinks("홍길동 부캐", "임꺽정", roster), { "홍길동" })
+    T.eq(Family.NoteLinks("본캐: 홍길동", "임꺽정", roster), { "홍길동" })
+    T.eq(Family.NoteLinks("홍길동의 부캐릭터", "임꺽정", roster), { "홍길동" })
+    T.eq(Family.NoteLinks("홍길동님 부캐임", "임꺽정", roster), { "홍길동" })
+    T.eq(Family.NoteLinks("부캐 Ran Fred", "임꺽정", roster), { "ran fred" })
+    -- a name inside a longer word is still no name, and 부캐 needs to start the word
+    T.eq(Family.NoteLinks("홍길동이랑 부캐", "임꺽정", roster), {})
+    T.eq(Family.NoteLinks("홍길동 대부캐", "임꺽정", roster), {})
+  end)
 end)
 
 T.describe("Family.Groups", function()
@@ -129,6 +142,11 @@ T.describe("Family notes", function()
     T.eq({ Family.ParseNote("Alt, Ran Fred") }, { "alt", "Ran Fred" })
     T.eq({ Family.ParseNote("Main") }, { "main" })
     T.eq(Family.ParseNote("Heal / Tank"), nil)
+    T.eq({ Family.ParseNote("본캐, 길드 레이드") }, { "main", "길드 레이드" })
+    T.eq({ Family.ParseNote("부캐: 홍길동") }, { "alt", "홍길동" })
+    T.eq({ Family.ParseNote("부캐릭터 홍길동") }, { "alt", "홍길동" })
+    T.eq({ Family.ParseNote("본캐") }, { "main" })
+    T.eq(Family.ParseNote("대부캐 홍길동"), nil)
   end)
   T.it("finds the main of each family", function()
     local roster = {

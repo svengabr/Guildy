@@ -96,8 +96,8 @@ The API has gaps:
 ## Talent tree names
 
 `tree-names.mjs` writes `Core/TalentTreeNames.lua`, which ships with the addon: each class's three
-talent trees in tab order, their specialization IDs and their names in deDE, enUS, frFR, esES, ruRU and
-ptBR, from `/data/wow/playable-class/{classId}` in the static namespace. Run it again when the game
+talent trees in tab order, their specialization IDs and their names in deDE, enUS, frFR, esES, ruRU, ptBR and
+koKR, from `/data/wow/playable-class/{classId}` in the static namespace. Run it again when the game
 version changes, with the new namespace:
 
 ```bash

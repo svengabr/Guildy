@@ -14,6 +14,19 @@ ns.Family = Family
 Family.MAX_CHARS = 20
 -- words that mark a note as pointing at the member's main (or twink); lowercase, matched as words
 Family.NOTE_WORDS = { "twink", "twinks", "alt", "alts", "main", "zweitchar", "hauptchar" }
+-- Korean ones, matched at the start of a word: Korean puts endings right after the word (부캐릭터, 부캐임,
+-- 본캐는), so a whole-word match would miss most notes
+Family.NOTE_PREFIXES = { ["부캐"] = "alt", ["본캐"] = "main" }
+-- endings that may follow a Korean name in a note without making it another word: 홍길동의, 홍길동님
+local NAME_ENDINGS = { "의", "님" }
+
+-- "alt", "main" or nil: what a word of a note says by its Korean prefix
+local function PrefixKind(word)
+  for prefix, kind in pairs(Family.NOTE_PREFIXES) do
+    if word:sub(1, #prefix) == prefix then return kind end
+  end
+  return nil
+end
 
 -- A FamilyRec from the wire or SavedVariables, or nil when malformed
 function Family.Validate(raw)
@@ -123,6 +136,7 @@ local function HasWord(text)
     for _, w in ipairs(Family.NOTE_WORDS) do
       if word == w then return true end
     end
+    if PrefixKind(word) then return true end
   end
   return false
 end
@@ -176,6 +190,12 @@ function Family.NoteLinks(note, selfKey, members)
       if not start then break end
       local stop = start + #name - 1
       local before, after = text:sub(start - 1, start - 1), text:sub(stop + 1, stop + 1)
+      for _, ending in ipairs(NAME_ENDINGS) do
+        local last = stop + #ending
+        if text:sub(stop + 1, last) == ending and not text:sub(last + 1, last + 1):match("[%a\128-\255]") then
+          after = ""
+        end
+      end
       if not before:match("[%a\128-\255]") and not after:match("[%a\128-\255]") then
         -- the owner's own name only blocks names inside it ("Ran" in "Ran Fred")
         found[#found + 1] = { key = entry.key, start = start, stop = stop, len = #name, own = entry.key == selfKey,
@@ -186,10 +206,16 @@ function Family.NoteLinks(note, selfKey, members)
     end
   end
   local looked = {}
-  for word in text:gmatch("[%a\128-\255]+") do
+  local function LookWord(word)
     if not looked[word] then
       looked[word] = true
       for _, entry in ipairs(index.byWord[word] or {}) do Look(entry) end
+    end
+  end
+  for word in text:gmatch("[%a\128-\255]+") do
+    LookWord(word)
+    for _, ending in ipairs(NAME_ENDINGS) do
+      if #word > #ending and word:sub(-#ending) == ending then LookWord(word:sub(1, -#ending - 1)) end
     end
   end
   for _, entry in ipairs(index.other) do Look(entry) end
@@ -288,7 +314,7 @@ local KINDS = { main = "main", hauptchar = "main", alt = "alt", twink = "alt", z
 function Family.ParseNote(note)
   if type(note) ~= "string" then return nil end
   local head, rest = note:match("^%s*([%a\128-\255]+)%s*[,:;%-]?%s*(.-)%s*$")
-  local kind = head and KINDS[head:lower()]
+  local kind = head and (KINDS[head:lower()] or PrefixKind(head))
   if not kind then return nil end
   return kind, rest ~= "" and rest or nil
 end

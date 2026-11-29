@@ -521,7 +521,7 @@ export const CLASS_FILES = { 1: 'WARRIOR', 2: 'PALADIN', 3: 'HUNTER', 4: 'ROGUE'
 const MAX_TREE_POINTS = 100
 
 // The client locales Core/TalentTreeNames.lua holds and the API locale each is asked in
-export const TREE_LOCALES = { deDE: 'de_DE', enUS: 'en_US', frFR: 'fr_FR', esES: 'es_ES', ruRU: 'ru_RU', ptBR: 'pt_BR' }
+export const TREE_LOCALES = { deDE: 'de_DE', enUS: 'en_US', frFR: 'fr_FR', esES: 'es_ES', ruRU: 'ru_RU', ptBR: 'pt_BR', koKR: 'ko_KR' }
 
 const luaString = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n') + '"'
 

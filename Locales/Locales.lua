@@ -10,10 +10,10 @@ local Locale = {}
 ns.Locale = Locale
 
 -- every language Guildy can have, in the order they are listed and photographed (/guildy shots all)
-Locale.ORDER = { "enUS", "deDE", "frFR", "esES", "ruRU", "ptBR" }
+Locale.ORDER = { "enUS", "deDE", "frFR", "esES", "ruRU", "ptBR", "koKR" }
 -- each in its own language, never translated: found again from any language
 Locale.NAMES = { enUS = "English", deDE = "Deutsch", frFR = "Français", esES = "Español", ruRU = "Русский",
-  ptBR = "Português (Brasil)" }
+  ptBR = "Português (Brasil)", koKR = "한국어" }
 -- client locales that share another one's texts
 local SAME = { esMX = "esES", enGB = "enUS" }
 

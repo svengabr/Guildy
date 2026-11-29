@@ -533,7 +533,7 @@ test('treeNamesLua writes Core/TalentTreeNames.lua: spec IDs per class and tab, 
   assert.ok(lua.indexOf('MAGE = { "A') < lua.indexOf('DRUID = { "G'))
   // spec IDs that differ between locales are an error
   assert.throws(() => treeNamesLua({ deDE: { DRUID: DRUID_SPECS }, enUS: { DRUID: [[1, 'a'], [2, 'b'], [3, 'c']] } }))
-  assert.deepEqual(TREE_LOCALES, { deDE: 'de_DE', enUS: 'en_US', frFR: 'fr_FR', esES: 'es_ES', ruRU: 'ru_RU', ptBR: 'pt_BR' })
+  assert.deepEqual(TREE_LOCALES, { deDE: 'de_DE', enUS: 'en_US', frFR: 'fr_FR', esES: 'es_ES', ruRU: 'ru_RU', ptBR: 'pt_BR', koKR: 'ko_KR' })
 })
 
 test('gearRecord stores a worn item\'s armour with its stats, under the key Core/StatWeights uses', () => {
