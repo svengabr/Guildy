@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.21.0
+
+- New: Guildy in Korean (한국어), translated by CryAngel, thank you! It follows the game's language, or
+  pick it under Language in Guildy's options. Talent tree names now also show in Korean on a Korean
+  game client.
+- Guild notes in Korean now link alts to their main: 부캐 and 본캐 count like Alt and Main, also with
+  endings (부캐릭터, 본캐는), and a name may be followed by 의 or 님 ("홍길동의 부캐").
+- Changed: Guildy now says "alt" instead of "twink" in every language, since outside German "twink" can
+  read as an insult. Guild notes that say "Twink" still link alts to their main as before.
+
 ## 1.20.1
 
 - Fixed: clicking beside or below Guildy's window (when it doesn't fill the screen) could open a
