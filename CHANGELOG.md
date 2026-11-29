@@ -13,6 +13,11 @@
   member read without real gear (item level 0) stretched the chart down to 0, and the best equipped fell
   off its right end. Readings below item level 45 now stay out of the chart, and the chart always
   reaches the highest item level in the guild.
+- Changed: a click on a bar, column or raid in the Overview opens the Members tab with a gold strip
+  above the list that says what it shows, for example "From the overview: Item level 62 · Level 60 ·
+  Active in the last 1 month". "Show all" in the strip lists everyone again and keeps your own filters
+  (class, rank, online only, search). Before, only the count hinted at the filter, and Reset was the
+  way back.
 
 ## 1.20.1
 
