@@ -459,8 +459,12 @@ T.describe("Guild events", function()
     T.eq(GE.CanAnnounce(item), false, "neither creator nor allowed to edit")
     T.eq(GE.Announce(item), false)
     env.canEdit = true
-    item.started = true
+    -- started meanwhile: the tab's list still says it has not (nothing refreshes it at the start time)
+    nowT.monthDay, nowT.hour, nowT.minute = 12, 21, 1
+    T.eq(item.started, false)
     T.eq(GE.CanAnnounce(item), false, "started")
+    T.eq(GE.Announce(item), false)
+    nowT.monthDay = 4
     T.eq(errors, {})
   end)
 

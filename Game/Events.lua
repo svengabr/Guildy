@@ -647,8 +647,10 @@ end
 -- other one is a reminder.
 GE.REPOST_WAIT = 300
 
+-- (the start is checked against the clock: the Events tab keeps its list, and nothing refreshes it at the start)
 function GE.CanAnnounce(item)
-  return item ~= nil and not item.started and (GE.IsCreator(item.key) or GE.CanEdit(item))
+  return item ~= nil and not item.started and type(item.stamp) == "number" and item.stamp > GE.Now()
+    and (GE.IsCreator(item.key) or GE.CanEdit(item))
 end
 
 -- Seconds until this client may post the event again (0: now)
