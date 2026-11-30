@@ -938,6 +938,7 @@ ns.LocaleTables.ruRU = {
   EV_DAY_7 = "Вс",
   EV_MONTH_FIRST = "0",
   EV_ANNOUNCE = "[Guildy] Новое событие: %s – %s, %s. Запись в календаре.",
+  EV_REPOST = "[Guildy] Напоминание: %s – %s, %s. Запишитесь в календаре.",
   EV_REMIND_GUILD = "[Guildy] %s начнется через %d мин. (%s). Запись в календаре.",
   EV_REMIND_LOCAL = "%s начнется через %d мин. · %s",
   EV_REMIND_OPEN = "вы не ответили",

@@ -937,6 +937,7 @@ ns.LocaleTables.frFR = {
   EV_DAY_7 = "dim",
   EV_MONTH_FIRST = "0",
   EV_ANNOUNCE = "[Guildy] Nouvel événement : %s – %s, %s. Inscription dans le calendrier.",
+  EV_REPOST = "[Guildy] Rappel : %s – %s, %s. Inscris-toi dans le calendrier.",
   EV_REMIND_GUILD = "[Guildy] %s commence dans %d min (%s). Inscription dans le calendrier.",
   EV_REMIND_LOCAL = "%s commence dans %d min · %s",
   EV_REMIND_OPEN = "vous n'avez pas répondu",

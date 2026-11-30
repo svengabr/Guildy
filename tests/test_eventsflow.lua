@@ -11,11 +11,13 @@ local created           -- the event being made (CreateGuildSignUpEvent ... AddE
 local chat, printed, sent = {}, {}, {}
 local calendarShown = false
 local selectedIndex
+local clock = 1000      -- GetTime()
 
 local function Count(name) calls[name] = (calls[name] or 0) + 1 end
 
 local function Setup(env)
   env.C_DateAndTime = { GetCurrentCalendarTime = function() return nowT end }
+  env.GetTime = function() return clock end
   env.CanEditGuildEvent = function() return true end
   env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) printed[#printed + 1] = text end }
   env.C_ChatInfo.SendChatMessage = function(text, kind) chat[#chat + 1] = { text = text, kind = kind } end
@@ -411,17 +413,18 @@ T.describe("Guild events", function()
     local item = GE.Find(done)
     T.eq(GE.CanAnnounce(item), true)
     T.eq(GE.Announce(item), true)
-    T.eq(GE.CanAnnounce(item), false)
-    T.eq(GE.Announce(item), false)
+    T.eq(GE.CanAnnounce(item), true, "still shown")
+    T.eq(GE.AnnounceWait(item.key), 300)
+    T.eq(GE.Announce(item), false, "not again within 5 minutes")
     T.eq(chat[1].text, "[Guildy] Neues Ereignis: Schlachtzug: Geschmolzener Kern – Fr 11.12., 20:00. Anmelden im Kalender.")
-    T.eq(#chat, 1, "announced once")
+    T.eq(#chat, 1)
     -- the box in the form: queued once the server lists it, out on the next key press
     chat = {}
     GE.Create({ title = "Mit Ansage", kind = "meeting", stamp = stamp + 120, announce = true })
     Event("Mit Ansage", 22, 0, { d = 11, type = 3 })
     Fire("CALENDAR_UPDATE_GUILD_EVENTS")
     T.eq(#chat, 0)
-    T.eq(GE.CanAnnounce(GE.Find("Mit Ansage@" .. (stamp + 120))), false, "no button for it")
+    T.truthy(GE.AnnounceWait("Mit Ansage@" .. (stamp + 120)) > 0, "the queued post starts the wait")
     GE.FlushGuild()
     T.eq(chat[1].text, "[Guildy] Neues Ereignis: Mit Ansage – Fr 11.12., 22:00. Anmelden im Kalender.")
     T.eq(GE.List()[1].kind, "raid")
@@ -431,6 +434,33 @@ T.describe("Guild events", function()
     Event("Still", 21, 0, { d = 11, type = 3 })
     RunTimers(1)
     T.eq(done, "Still@" .. (stamp + 60))
+    T.eq(errors, {})
+  end)
+
+  T.it("posts an event again after 5 minutes, as a reminder, for whoever may edit it", function()
+    Reset()
+    env.canEdit = true
+    Event("Kartenabend", 21, 0, { d = 12, type = 3 })
+    Fire("CALENDAR_UPDATE_GUILD_EVENTS")
+    local item = GE.List()[1]
+    local line = "[Guildy] Erinnerung: Kartenabend – Sa 12.12., 21:00. Anmelden im Kalender."
+    T.eq(GE.CanAnnounce(item), true, "not the creator, but may edit it")
+    T.eq(GE.Announce(item), true)
+    T.eq(chat[#chat].text, line)
+    clock = clock + 299
+    T.eq(GE.Announce(item), false)
+    clock = clock + 1
+    T.eq(GE.AnnounceWait(item.key), 0)
+    T.eq(GE.Announce(item), true)
+    T.eq(chat[#chat].text, line)
+    T.eq(#chat, 2)
+    clock = clock + 300
+    env.canEdit = false
+    T.eq(GE.CanAnnounce(item), false, "neither creator nor allowed to edit")
+    T.eq(GE.Announce(item), false)
+    env.canEdit = true
+    item.started = true
+    T.eq(GE.CanAnnounce(item), false, "started")
     T.eq(errors, {})
   end)
 

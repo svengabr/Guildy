@@ -938,6 +938,7 @@ ns.LocaleTables.koKR = {
   EV_DAY_7 = "일",
   EV_MONTH_FIRST = "1",
   EV_ANNOUNCE = "[Guildy] 새 일정: %s – %s, %s. 달력에서 참가 신청하세요.",
+  EV_REPOST = "[Guildy] 알림: %s – %s, %s. 달력에서 신청하세요.",
   EV_REMIND_GUILD = "[Guildy] %s 일정이 %d분 후에 시작됩니다 (%s). 달력에서 참가 신청하세요.",
   EV_REMIND_LOCAL = "%s 일정이 %d분 후에 시작됩니다 · %s",
   EV_REMIND_OPEN = "아직 응답하지 않았습니다",

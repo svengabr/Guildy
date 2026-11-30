@@ -27,7 +27,7 @@ local pendingAction     -- { key, run }: run once that event is open (the menu o
 local posted = {}       -- key -> true: the guild chat reminder went out (here or seen in chat)
 local created = {}      -- key -> true: created from this client in this session
 local creating          -- { title, stamp, key, at }
-local announced = {}    -- key -> true: the line for the new event went out from here
+local announced = {}    -- key -> GetTime() of the last line this client posted for the event (button or form)
 local claims = E.NewClaims()
 local running = {}      -- key -> true: this client takes part in posting the reminder
 local filling, fillTimer
@@ -495,11 +495,14 @@ local function Fail(text)
   ns.Fire("EVENTS", "error", text)
 end
 
-local function CreatedLine(title, stamp)
+-- the line for an event in guild chat: text is L.EV_ANNOUNCE (a new event) or L.EV_REPOST (once more)
+local function EventLine(text, title, stamp)
   local L = ns.L
   local _, _, _, h, mi = E.Civil(stamp)
-  return L.EV_ANNOUNCE:format(title, E.ShortDate(stamp, GE.DayNames(), L.EV_MONTH_FIRST == "1"), E.Clock(h, mi))
+  return text:format(title, E.ShortDate(stamp, GE.DayNames(), L.EV_MONTH_FIRST == "1"), E.Clock(h, mi))
 end
+
+local function CreatedLine(title, stamp) return EventLine(ns.L.EV_ANNOUNCE, title, stamp) end
 
 function GE.DayNames()
   local L = ns.L
@@ -516,7 +519,7 @@ local function CheckCreated()
   if done.old then
     -- an edit: what this client knew of the old one goes to the new key
     if created[done.old] then created[done.key] = true end
-    if announced[done.old] then announced[done.key] = true end
+    if announced[done.old] then announced[done.key] = announced[done.old] end
     if done.old ~= done.key then cache[done.old] = nil end
     Trace("saved %s", done.key)
     ns.Fire("EVENTS", "saved", done.key)
@@ -525,7 +528,7 @@ local function CheckCreated()
   created[done.key] = true
   Trace("created %s", done.key)
   if done.announce then
-    announced[done.key] = true
+    announced[done.key] = Clock()
     GE.QueueGuild("new:" .. done.key, CreatedLine(done.title, done.stamp))
   end
   ns.Fire("EVENTS", "created", done.key)
@@ -637,20 +640,34 @@ function GE.Delete(item)
 end
 
 -- The line in guild chat for an event: a click of its own (WoW Forever lets an addon write in guild chat only
--- inside a click, and AddEvent uses up the Create click). Once per event from this client.
+-- inside a click, and AddEvent uses up the Create click). Up to 1.22 once per event, by its creator; asked for
+-- on CurseForge (2026-11-30: "push event notices to guild chat any time"), it may now be posted again and
+-- again until the event starts, by its creator and whoever the calendar lets edit it, at most every
+-- REPOST_WAIT seconds from this client. The first line for an event created here says it is new, every
+-- other one is a reminder.
+GE.REPOST_WAIT = 300
+
 function GE.CanAnnounce(item)
-  return item ~= nil and not item.started and not announced[item.key] and GE.IsCreator(item.key)
+  return item ~= nil and not item.started and (GE.IsCreator(item.key) or GE.CanEdit(item))
+end
+
+-- Seconds until this client may post the event again (0: now)
+function GE.AnnounceWait(key)
+  local at = announced[key]
+  if not at then return 0 end
+  return math.max(0, GE.REPOST_WAIT - (Clock() - at))
 end
 
 function GE.Announced(key)
-  return announced[key] == true
+  return announced[key] ~= nil
 end
 
 function GE.Announce(item)
-  if not item or announced[item.key] then return false end
-  announced[item.key] = true
+  if not GE.CanAnnounce(item) or GE.AnnounceWait(item.key) > 0 then return false end
+  local new = created[item.key] and not announced[item.key]
+  announced[item.key] = Clock()
   Trace("announce %s", item.key)
-  ns.Chat.Send("guild", CreatedLine(item.title, item.stamp))
+  ns.Chat.Send("guild", EventLine(new and ns.L.EV_ANNOUNCE or ns.L.EV_REPOST, item.title, item.stamp))
   ns.Fire("EVENTS", "announced", item.key)
   return true
 end

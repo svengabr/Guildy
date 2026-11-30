@@ -937,6 +937,7 @@ ns.LocaleTables.ptBR = {
   EV_DAY_7 = "dom",
   EV_MONTH_FIRST = "0",
   EV_ANNOUNCE = "[Guildy] Novo evento: %s – %s, %s. Inscreva-se no calendário.",
+  EV_REPOST = "[Guildy] Lembrete: %s – %s, %s. Inscreva-se no calendário.",
   EV_REMIND_GUILD = "[Guildy] %s começa em %d min (%s). Inscreva-se no calendário.",
   EV_REMIND_LOCAL = "%s começa em %d min · %s",
   EV_REMIND_OPEN = "você não respondeu",
