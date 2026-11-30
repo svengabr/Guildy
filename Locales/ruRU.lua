@@ -993,6 +993,7 @@ ns.LocaleTables.ruRU = {
   EV_FORM_WHEN = "Когда",
   EV_FORM_DESC = "Описание",
   EV_ANNOUNCE_BUTTON = "Объявить в чате гильдии",
+  EV_ANNOUNCE_WAIT = "Опубликовано. Снова можно будет через %d мин.",
   EV_FORM_LOCK = "Закрыть событие",
   EV_FORM_LOCK_HINT = "ответы будут невозможны",
   EV_FORM_REMIND = "Напоминание за 30 минут в чате гильдии и у пользователей Guildy.",

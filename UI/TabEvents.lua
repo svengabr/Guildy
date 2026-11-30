@@ -265,8 +265,15 @@ local function BuildDetail(view, box)
   end, 120, { small = true })
   d.Announce = W.Button(d, L.EV_ANNOUNCE_BUTTON, function()
     local item = view:PickedItem()
-    if item then GE.Announce(item) end
+    if item and GE.Announce(item) then view:RenderDetail() end
   end, 200, { small = true })
+  -- greyed out for a while after a post (GE.REPOST_WAIT): the tooltip names the wait, so it must work disabled
+  if d.Announce.SetMotionScriptsWhileDisabled then d.Announce:SetMotionScriptsWhileDisabled(true) end
+  W.Tooltip(d.Announce, L.EV_ANNOUNCE_BUTTON, function()
+    local item = view:PickedItem()
+    local wait = item and GE.AnnounceWait(item.key) or 0
+    return wait > 0 and L.EV_ANNOUNCE_WAIT:format(math.ceil(wait / 60)) or nil
+  end)
   d.Delete = ns.CreateFrame("Button", nil, d)
   d.Delete:SetSize(90, 22)
   d.Delete:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -935,6 +942,16 @@ local function Build(panel)
       end
     end
     d.Delete:SetShown(canEdit)
+    -- the announce button waits after a post: enabled again on its own (one timer for the picked event)
+    local wait = d.Announce:IsShown() and GE.AnnounceWait(item.key) or 0
+    d.Announce:SetEnabled(wait == 0)
+    if wait > 0 and d.waitFor ~= item.key then
+      d.waitFor = item.key
+      C_Timer.After(wait, function()
+        d.waitFor = nil
+        if view.RenderDetail then view:RenderDetail() end
+      end)
+    end
   end
 
   function view:Refresh(_, kind, key)

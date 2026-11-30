@@ -992,6 +992,7 @@ ns.LocaleTables.esES = {
   EV_FORM_WHEN = "Cuándo",
   EV_FORM_DESC = "Descripción",
   EV_ANNOUNCE_BUTTON = "Anunciar en el chat de hermandad",
+  EV_ANNOUNCE_WAIT = "Publicado. Podrás publicarlo de nuevo en %d min.",
   EV_FORM_LOCK = "Bloquear evento",
   EV_FORM_LOCK_HINT = "ya no se puede responder",
   EV_FORM_REMIND = "Recordatorio 30 minutos antes en el chat de hermandad y para usuarios de Guildy.",

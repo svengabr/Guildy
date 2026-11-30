@@ -992,6 +992,7 @@ ns.LocaleTables.ptBR = {
   EV_FORM_WHEN = "Quando",
   EV_FORM_DESC = "Descrição",
   EV_ANNOUNCE_BUTTON = "Anunciar no bate-papo da guilda",
+  EV_ANNOUNCE_WAIT = "Publicado. Você poderá publicar de novo em %d min.",
   EV_FORM_LOCK = "Bloquear evento",
   EV_FORM_LOCK_HINT = "não será mais possível responder",
   EV_FORM_REMIND = "Lembrete 30 minutos antes no bate-papo da guilda e para usuários do Guildy.",

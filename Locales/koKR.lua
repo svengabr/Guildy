@@ -993,6 +993,7 @@ ns.LocaleTables.koKR = {
   EV_FORM_WHEN = "날짜 및 시간",
   EV_FORM_DESC = "설명",
   EV_ANNOUNCE_BUTTON = "길드 채팅에 공지",
+  EV_ANNOUNCE_WAIT = "게시했습니다. %d분 후에 다시 게시할 수 있습니다.",
   EV_FORM_LOCK = "일정 잠금",
   EV_FORM_LOCK_HINT = "응답 마감",
   EV_FORM_REMIND = "시작 30분 전에 길드 채팅과 Guildy 사용자에게 알립니다.",

@@ -992,6 +992,7 @@ ns.LocaleTables.frFR = {
   EV_FORM_WHEN = "Quand",
   EV_FORM_DESC = "Description",
   EV_ANNOUNCE_BUTTON = "Annoncer dans la discussion de guilde",
+  EV_ANNOUNCE_WAIT = "Publié. Tu pourras le republier dans %d min.",
   EV_FORM_LOCK = "Verrouiller l'événement",
   EV_FORM_LOCK_HINT = "plus aucune réponse possible",
   EV_FORM_REMIND = "Rappel 30 minutes avant dans la discussion de guilde et pour les utilisateurs de Guildy.",

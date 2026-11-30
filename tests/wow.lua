@@ -115,6 +115,8 @@ return function(T, opts)
       if calls.texts and type(t) == "string" then calls.texts[#calls.texts + 1] = t end
     end
     function methods:GetChecked() return self._checked end
+    function methods:SetEnabled(v) self._enabled = v and true or false end
+    function methods:IsEnabled() return self._enabled ~= false end
     function methods:SetChecked(v) self._checked = v end
     function methods:IsTruncated() return false end
     function methods:SetScript(event, fn) self._scripts[event] = fn end

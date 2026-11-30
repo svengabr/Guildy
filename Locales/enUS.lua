@@ -993,6 +993,7 @@ ns.LocaleTables.enUS = {
   EV_FORM_WHEN = "When",
   EV_FORM_DESC = "Description",
   EV_ANNOUNCE_BUTTON = "Announce in guild chat",
+  EV_ANNOUNCE_WAIT = "Posted. You can post it again in %d min.",
   EV_FORM_LOCK = "Lock event",
   EV_FORM_LOCK_HINT = "no more answers possible",
   EV_FORM_REMIND = "Reminder 30 minutes before in guild chat and for Guildy users.",

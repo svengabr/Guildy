@@ -992,6 +992,7 @@ ns.LocaleTables.deDE = {
   EV_FORM_WHEN = "Wann",
   EV_FORM_DESC = "Beschreibung",
   EV_ANNOUNCE_BUTTON = "Im Gildenchat ankündigen",
+  EV_ANNOUNCE_WAIT = "Gepostet. In %d Min. kannst du es wieder posten.",
   EV_FORM_LOCK = "Ereignis sperren",
   EV_FORM_LOCK_HINT = "keine Antworten mehr möglich",
   EV_FORM_REMIND = "Erinnerung 30 Minuten vorher im Gildenchat und bei Guildy-Nutzern.",

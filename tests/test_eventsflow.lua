@@ -530,6 +530,19 @@ T.describe("Guild events", function()
     view:Submit()
     view:CloseForm()
     ns.UI.ShowEvents(GE.List()[1].key)
+    -- the announce button: shown to whoever may edit the event, greyed out for 5 minutes after a post
+    env.canEdit = true
+    view:RenderDetail()
+    local announce, item = view.Detail.Announce, view:PickedItem()
+    T.eq(announce:IsShown(), true)
+    T.eq(announce:IsEnabled(), true)
+    T.eq(GE.Announce(item), true)
+    view:RenderDetail()
+    T.eq(announce:IsShown(), true)
+    T.eq(announce:IsEnabled(), false)
+    clock = clock + 300
+    RunTimers()
+    T.eq(announce:IsEnabled(), true, "back on its own once the wait is over")
     events = {}
     Fire("CALENDAR_UPDATE_GUILD_EVENTS")
     ns.UI.SelectTab("chat")
