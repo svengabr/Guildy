@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.23.0
+
+- New: an event can be posted to guild chat again and again until it starts, not just once. "Announce
+  in guild chat" in the Events tab now shows for the event's creator and for anyone the calendar lets
+  edit the event (usually officers), so they can post it even when the creator is offline. After a post
+  the button stays greyed out for 5 minutes for that event, and its tooltip says when you can post it
+  again. Later posts read "Reminder: …" rather than "New event: …". The post when an event is created
+  and the reminder 30 minutes before it starts stay as they were. Suggested on CurseForge, thank you!
+- Fixed: gear, talents, professions and other shared records could fail to reach guild members who were
+  offline when the record changed. Once a record had been sent to the guild, Guildy treated it as sent
+  for the rest of the session, so it was never offered again to anyone who logged in later. A guild
+  master's gear, for example, stayed unknown to everyone who wasn't online when it changed. Guildy now
+  counts only what went out after a member's login as already sent to them.
+- Changed: less addon traffic after someone logs in. When several Guildy users queue the same record for
+  the newcomer, each one now checks again right before sending and drops its copy if someone else
+  already sent it. A record counts as sent only once all of its parts have gone out.
+
 ## 1.22.1
 
 - Fixed: in big guilds with many Guildy users, Guildy cost CPU time in the background whenever someone
