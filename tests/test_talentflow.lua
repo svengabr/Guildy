@@ -251,6 +251,32 @@ T.describe("Talent specs in the game", function()
     T.eq(w.errors, {})
   end)
 
+  -- found in game 2026-11-30: a record that went out once (own or relayed) was never offered again that
+  -- session, so a member who logged in afterwards never got it ("no one can see my gear")
+  T.it("offers gear on a later summary even when it went out on the channel before", function()
+    local w = World()
+    local guild = w.ns.GuildData()
+    local now = w.ns.Now()
+    guild.gear["au tsch"].ts = now
+    -- someone else sends it while the later member is still offline
+    w.Receive("GEAR", { m = "Au Tsch", g = w.ns.Gear.Wire(guild.gear["au tsch"]) }, "Makira-Farron")
+    w.clock = w.clock + 60
+    w.Receive("SUM", { d = {}, g = { ["au tsch"] = now - 10 } }, "Makira-Farron")
+    w.RunTimers(10)
+    T.eq(#w.Messages("GEAR"), 1)
+    -- the own gear, sent on a change, then asked for by a member who logged in later
+    guild.gear["ran fred"] = { ts = now, src = "self", items = { [1] = { id = 7001, e = 0, s = 0, l = 41, q = 2 } } }
+    w.ns.Sync.ShareGear("ran fred")
+    local before = #w.Messages("GEAR")
+    w.clock = w.clock + 60
+    w.Receive("SUM", { d = {}, g = { ["au tsch"] = now } }, "Makira-Farron")
+    w.RunTimers(10)
+    local gear = w.Messages("GEAR")
+    T.eq(#gear, before + 1)
+    T.eq(gear[#gear].m, "Ran Fred")
+    T.eq(w.errors, {})
+  end)
+
   T.it("says what it knows of talents in its summary", function()
     local w = World()
     local guild = w.ns.GuildData()

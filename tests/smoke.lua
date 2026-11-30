@@ -3412,7 +3412,8 @@ T.describe("Gear", function()
     Receive("SUM", { d = {}, g = {} }, "Au-Tsch", "sl2")
     RunTimers()
     table.sort(gears)
-    T.eq(gears, { "Au Tsch", "Makira Farron" })
+    -- the own gear too: it went out earlier in this run, but Au names none, so Au never got it
+    T.eq(gears, { "Au Tsch", "Makira Farron", "Ran Fred" })
     P.Encode = encode
     T.eq(errors, {})
   end)
