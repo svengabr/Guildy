@@ -277,6 +277,32 @@ T.describe("Talent specs in the game", function()
     T.eq(w.errors, {})
   end)
 
+  -- found in game 2026-11-30: after a login the offers wait minutes in the queue (under one part a second),
+  -- and what others sent meanwhile went out a second time from here
+  T.it("drops a queued offer that someone else sent while it waited", function()
+    local w = World()
+    local guild = w.ns.GuildData()
+    local now = w.ns.Now()
+    guild.gear["au tsch"].ts = now
+    local send = w.env.C_ChatInfo.SendAddonMessage
+    w.env.C_ChatInfo.SendAddonMessage = function() return 3 end -- the game's limit: everything waits
+    w.Receive("SUM", { d = {}, g = { ["au tsch"] = now - 10 } }, "Makira-Farron")
+    w.RunTimers(10)
+    T.truthy(w.ns.Sync.Waiting() >= 1, "the offer waits in the queue")
+    w.Receive("GEAR", { m = "Au Tsch", g = w.ns.Gear.Wire(guild.gear["au tsch"]) }, "Au-Tsch")
+    w.env.C_ChatInfo.SendAddonMessage = send
+    T.eq(#w.Messages("GEAR"), 0, "sent by someone else meanwhile")
+    T.eq(w.ns.Sync.Waiting(), 0)
+    -- nobody else sent it: it goes out once the game lets it
+    w.env.C_ChatInfo.SendAddonMessage = function() return 3 end
+    w.clock = w.clock + 60
+    w.Receive("SUM", { d = {}, g = { ["au tsch"] = now - 10 } }, "Makira-Farron")
+    w.RunTimers(10)
+    w.env.C_ChatInfo.SendAddonMessage = send
+    T.eq(#w.Messages("GEAR"), 1)
+    T.eq(w.errors, {})
+  end)
+
   T.it("says what it knows of talents in its summary", function()
     local w = World()
     local guild = w.ns.GuildData()

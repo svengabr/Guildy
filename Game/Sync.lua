@@ -140,6 +140,13 @@ local function Pump()
   lastRefill = now
   while queue[1] and allowance >= 1 do
     local message = queue[1]
+    -- an offer that waited: left out when someone else sent the same since (opts.still, Enqueue)
+    while message and message.next == 1 and message.still and not message.still() do
+      table.remove(queue, 1)
+      Debug("dropped %s: someone else sent it while it waited, %d messages still wait", message.kind, #queue)
+      message = queue[1]
+    end
+    if not message then break end
     -- a long message only starts once it can be through before its receivers drop what they have of it
     if message.next == 1 and #message.parts - allowance > EXPIRE_ROOM then break end
     if not RawSend(message.parts[message.next]) then
@@ -151,6 +158,7 @@ local function Pump()
     if message.next > #message.parts then
       table.remove(queue, 1)
       Debug("sent %s (%d parts), %d messages still wait", message.kind, #message.parts, #queue)
+      if message.sent then ns.SafeCall(message.sent) end
     end
   end
   if not queue[1] and ticker then
@@ -169,11 +177,15 @@ function Sync.Pump()
   Pump()
 end
 
--- Puts an encoded message in line (nothing when it is too long for its receivers)
-local function Enqueue(kind, payload)
+-- Puts an encoded message in line (nothing when it is too long for its receivers). opts (optional):
+-- still() is asked right before its first part goes out, false leaves it out (an offer someone else answered
+-- while it waited: after a login the line can be minutes long, found in game 2026-11-30); sent() runs once
+-- its last part went out.
+local function Enqueue(kind, payload, opts)
   msgCounter = msgCounter + 1
   local msgId = string.format("%x", ns.Now() % 65536) .. msgCounter
-  local message = { parts = Proto.Chunk(msgId, payload), next = 1, kind = kind }
+  local message = { parts = Proto.Chunk(msgId, payload), next = 1, kind = kind,
+    still = opts and opts.still, sent = opts and opts.sent }
   -- receivers drop a message of more parts than that, and Pump never starts one beyond EXPIRE_ROOM: it
   -- would hold up everything behind it for good (a summary of a guild of a thousand, 2026-11-16)
   if #message.parts > math.min(Proto.MAX_PARTS, EXPIRE_ROOM + SEND_BURST) then
@@ -197,14 +209,14 @@ local function Enqueue(kind, payload)
   if queue[1] and not ticker then ticker = C_Timer.NewTicker(0.25, Pump) end
 end
 
-local function SendNow(kind, data)
+local function SendNow(kind, data, opts)
   if not IsInGuild() or ns.Stress.on then return end -- (/guildy stress: made-up members stay here)
-  Enqueue(kind, Proto.Encode(kind, data, ns.Version()))
+  Enqueue(kind, Proto.Encode(kind, data, ns.Version()), opts)
 end
 
 -- encoding and compressing a message is the expensive part of sending (measured: /guildy perf)
-local function Send(kind, data)
-  ns.Perf.Call("send", kind, SendNow, kind, data)
+local function Send(kind, data, opts)
+  ns.Perf.Call("send", kind, SendNow, kind, data, opts)
 end
 
 local function IsOwnKey(key)
@@ -243,7 +255,7 @@ local function RefreshOwnGear()
   end)
 end
 
-local function SendMember(key)
+local function SendMember(key, still)
   local guild = ns.GuildData()
   local record = guild and guild.members[key]
   if not record or not next(record.profs or {}) then return end
@@ -258,9 +270,8 @@ local function SendMember(key)
     end
   end
   if not any then return end
-  Send("PROF", { m = record.name, p = profs })
   local digest = P.Digest({ members = { [key] = record } })
-  Saw(seen, key, digest[key] or 0)
+  Send("PROF", { m = record.name, p = profs }, { still = still, sent = function() Saw(seen, key, digest[key] or 0) end })
 end
 
 -- The summary in slices (Protocol.SliceOf) once it is too long for one message: from a few hundred
@@ -412,18 +423,18 @@ local function UpdateOwnFamily()
   return changed
 end
 
-local function SendFamily(ownerKey)
+local function SendFamily(ownerKey, still)
   local guild = ns.GuildData()
   local rec = guild and type(guild.families) == "table" and guild.families[ownerKey]
   if type(rec) ~= "table" or not rec.ts then return end
   if IsOwnKey(ownerKey) and not ns.Settings().share then return end
   local owner = guild.members[ownerKey] and guild.members[ownerKey].name or ownerKey
-  Send("FAM", { m = owner, f = ns.Family.Wire(rec) })
-  Saw(seenFamilies, ownerKey, rec.ts)
+  Send("FAM", { m = owner, f = ns.Family.Wire(rec) },
+    { still = still, sent = function() Saw(seenFamilies, ownerKey, rec.ts) end })
 end
 
 -- A character's profession cooldowns (own ones only with settings.share)
-local function SendCooldowns(key)
+local function SendCooldowns(key, still)
   local guild = ns.GuildData()
   local rec = guild and type(guild.cooldowns) == "table" and guild.cooldowns[key]
   if type(rec) ~= "table" or type(rec.ts) ~= "number" or type(rec.cd) ~= "table" then return end
@@ -431,8 +442,7 @@ local function SendCooldowns(key)
   if IsOwnKey(key) and not ns.Settings().share then return end
   local member, m = guild.members[key], ns.Roster.Find(key)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
-  Send("CD", { m = name, c = ns.Cooldowns.Wire(rec) })
-  Saw(seenCooldowns, key, rec.ts)
+  Send("CD", { m = name, c = ns.Cooldowns.Wire(rec) }, { still = still, sent = function() Saw(seenCooldowns, key, rec.ts) end })
 end
 
 -- Cooldowns of a character changed (the own ones, read in the game): share them
@@ -441,7 +451,7 @@ function Sync.ShareCooldowns(key)
 end
 
 -- A member's gear and talents, what is known of them (own ones only with settings.share)
-local function SendGear(key)
+local function SendGear(key, still)
   local guild = ns.GuildData()
   if not guild or (IsOwnKey(key) and not ns.Settings().share) then return end
   local rec = type(guild.gear) == "table" and guild.gear[key]
@@ -455,9 +465,11 @@ local function SendGear(key)
   if not rec and not tal then return end
   local member, m = guild.members[key], ns.Roster.Find(key)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
-  Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec) or nil, k = tal and ns.Talents.Wire(tal) or nil })
-  if rec then Saw(seenGear, key, rec.ts) end
-  if tal then Saw(seenTalents, key, tal.ts) end
+  Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec) or nil, k = tal and ns.Talents.Wire(tal) or nil },
+    { still = still, sent = function()
+      if rec then Saw(seenGear, key, rec.ts) end
+      if tal then Saw(seenTalents, key, tal.ts) end
+    end })
 end
 
 -- Gear or talents of a member changed (own or read nearby): share them
@@ -465,14 +477,13 @@ function Sync.ShareGear(key)
   SendGear(key)
 end
 
-local function SendStats(key)
+local function SendStats(key, still)
   local guild = ns.GuildData()
   local record = guild and guild.members[key]
   local stats = record and record.stats
   if type(stats) ~= "table" or not stats.ts or not stats.v then return end
   if IsOwnKey(key) and not ns.Settings().share then return end
-  Send("STAT", { m = record.name, s = ns.Stats.Wire(stats) })
-  Saw(seenStats, key, stats.ts)
+  Send("STAT", { m = record.name, s = ns.Stats.Wire(stats) }, { still = still, sent = function() Saw(seenStats, key, stats.ts) end })
 end
 
 -- Statistics of a member changed (own or read nearby): share them
@@ -551,8 +562,8 @@ local function OnSummary(data, sender)
     local key = offers[i]
     local myTs = mine[key]
     C_Timer.After(2 + math.random() * 6 + i * 0.3, function()
-      if SentSince(seen, key, myTs, since) then return end -- someone else already sent it
-      SendMember(key)
+      local function still() return not SentSince(seen, key, myTs, since) end -- someone else already sent it
+      if still() then SendMember(key, still) end
     end)
   end
   -- families the same way (older Guildy versions send no f)
@@ -563,8 +574,8 @@ local function OnSummary(data, sender)
       local key = famOffers[i]
       local myTs = myFamilies[key]
       C_Timer.After(4 + math.random() * 6 + i * 0.3, function()
-        if SentSince(seenFamilies, key, myTs, since) then return end
-        SendFamily(key)
+        local function still() return not SentSince(seenFamilies, key, myTs, since) end
+        if still() then SendFamily(key, still) end
       end)
     end
   end
@@ -606,8 +617,8 @@ local function OnSummary(data, sender)
       local key = cdOffers[i]
       local myTs = myCooldowns[key]
       C_Timer.After(10 + math.random() * 8 + i * 0.5, function()
-        if SentSince(seenCooldowns, key, myTs, since) then return end
-        SendCooldowns(key)
+        local function still() return not SentSince(seenCooldowns, key, myTs, since) end
+        if still() then SendCooldowns(key, still) end
       end)
     end
   end
@@ -633,8 +644,10 @@ local function OnSummary(data, sender)
       local myTs, myTal = myGear[key], talentsWanted[key]
       gearOffered[key] = true
       C_Timer.After(12 + math.random() * 8 + i * 0.5, function()
-        if SentSince(seenGear, key, myTs, since) and (not myTal or SentSince(seenTalents, key, myTal, since)) then return end
-        SendGear(key)
+        local function still()
+          return not (SentSince(seenGear, key, myTs, since) and (not myTal or SentSince(seenTalents, key, myTal, since)))
+        end
+        if still() then SendGear(key, still) end
       end)
     end
   end
@@ -645,8 +658,8 @@ local function OnSummary(data, sender)
         n = n + 1
         local myTs = myTalents[key]
         C_Timer.After(14 + math.random() * 8 + n * 0.5, function()
-          if SentSince(seenTalents, key, myTs, since) then return end
-          SendGear(key)
+          local function still() return not SentSince(seenTalents, key, myTs, since) end
+          if still() then SendGear(key, still) end
         end)
       end
     end
@@ -685,8 +698,8 @@ local function OnSummary(data, sender)
     local key = statOffers[i]
     local myTs = myStats[key]
     C_Timer.After(8 + math.random() * 8 + i * 0.5, function()
-      if SentSince(seenStats, key, myTs, since) then return end
-      SendStats(key)
+      local function still() return not SentSince(seenStats, key, myTs, since) end
+      if still() then SendStats(key, still) end
     end)
   end
 end
