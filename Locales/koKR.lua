@@ -420,6 +420,7 @@ ns.LocaleTables.koKR = {
   COL_PROFS = "전문 기술",
   COL_LASTONLINE = "마지막 접속",
   COL_JOINED = "가입 기간",
+  COL_CLASS = "직업",
   MEMBER_SINCE = "가입일",
   SINCE_AT_LEAST = "최소 %s",
   SINCE_AT_LEAST_TODAY = "최소 오늘",

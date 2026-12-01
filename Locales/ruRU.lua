@@ -420,6 +420,7 @@ ns.LocaleTables.ruRU = {
   COL_PROFS = "Проф.",
   COL_LASTONLINE = "Был в сети",
   COL_JOINED = "В гильдии",
+  COL_CLASS = "Класс",
   MEMBER_SINCE = "В гильдии",
   SINCE_AT_LEAST = "как минимум с %s",
   SINCE_AT_LEAST_TODAY = "как минимум с сегодняшнего дня",

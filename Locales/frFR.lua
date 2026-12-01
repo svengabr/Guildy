@@ -419,6 +419,7 @@ ns.LocaleTables.frFR = {
   COL_PROFS = "Métiers",
   COL_LASTONLINE = "Connexion",
   COL_JOINED = "Ancienneté",
+  COL_CLASS = "Classe",
   MEMBER_SINCE = "Membre depuis",
   SINCE_AT_LEAST = "au moins le %s",
   SINCE_AT_LEAST_TODAY = "au moins aujourd'hui",
