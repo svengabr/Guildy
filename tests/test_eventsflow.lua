@@ -84,6 +84,7 @@ local function Setup(env)
     AddEvent = function() Count("AddEvent") end,
     EventCanEdit = function() return env.canEdit end,
     ContextMenuEventCanEdit = function() return env.canEdit end,
+    ContextMenuEventCanRemove = function() if env.canRemove ~= nil then return env.canRemove end return env.canEdit end,
     EventClearLocked = function() created.locked = false end,
     UpdateEvent = function()
       Count("UpdateEvent")
@@ -627,6 +628,25 @@ T.describe("Guild events", function()
     T.eq(events[1].title, "Bleibt")
     env.canEdit = nil
     T.eq(GE.CanEdit(GE.List()[1]), false)
+    T.eq(errors, {})
+  end)
+
+  T.it("shows Delete without Edit where the calendar lets the player remove but not edit (guild master)", function()
+    Reset()
+    env.canEdit, env.canRemove = false, true
+    Event("Spam", 20, 0)
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("events")
+    local view = ns.UI.TabView("events")
+    local item = view:PickedItem()
+    T.eq(GE.CanEdit(item), false)
+    T.eq(GE.CanRemove(item), true)
+    T.eq(view.Detail.Edit:IsShown(), false)
+    T.eq(view.Detail.Delete:IsShown(), true)
+    T.eq(GE.Delete(item), true)
+    T.eq(#events, 0)
+    env.canEdit, env.canRemove = nil, nil
+    ns.UI.SelectTab("chat")
     T.eq(errors, {})
   end)
 
