@@ -58,6 +58,7 @@ Core\Tenure.lua
 Core\Blacklist.lua
 Core\Events.lua
 Core\GuildLog.lua
+Core\News.lua
 Core\Anon.lua
 Core\Stress.lua
 Core\ShotRun.lua
