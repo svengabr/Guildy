@@ -295,3 +295,80 @@ function News.LinkInfo(link)
   local color = link:match("|c%x%x(%x%x%x%x%x%x)")
   return id, color and QUALITY[color:lower()], link:match("|h%[(.-)%]|h")
 end
+
+-- The feed -----------------------------------------------------------------------------------------------------
+
+News.FILTERS = { "all", "loot", "legacy", "level", "guild" }
+
+-- entries (News.Sorted) and guild log lines ({ kind, text, at }) -> { all, loot, legacy, level, guild }
+function News.Counts(entries, logLines)
+  local counts = { all = #entries + #logLines, loot = 0, legacy = 0, level = 0, guild = #logLines }
+  for _, entry in ipairs(entries) do counts[entry.k] = (counts[entry.k] or 0) + 1 end
+  return counts
+end
+
+-- Loot entries (newest first) in runs: two or more of the same instance, each less than BLOCK_GAP from the
+-- next, make a block; any other drop stands alone
+local function LootUnits(loot, units)
+  local n = 1
+  while n <= #loot do
+    local last = n
+    while loot[last + 1] and loot[n].z and loot[last + 1].z == loot[n].z
+      and loot[last].at - loot[last + 1].at < News.BLOCK_GAP do
+      last = last + 1
+    end
+    if last == n then
+      units[#units + 1] = { kind = "loot", at = loot[n].at, rows = { { row = "entry", e = loot[n] } } }
+    else
+      local head = { row = "block", z = loot[n].z, first = loot[last].at, last = loot[n].at, q4 = 0, q5 = 0, mounts = 0 }
+      local rows, seen = { head }, {}
+      for m = n, last do
+        local e = loot[m]
+        if e.m then head.mounts = head.mounts + 1 end
+        if e.q == 4 then head.q4 = head.q4 + 1 elseif e.q and e.q >= 5 then head.q5 = head.q5 + 1 end
+        rows[#rows + 1] = { row = "item", e = e }
+        Witnesses(e.w, seen)
+      end
+      rows[#rows + 1] = { row = "seen", w = seen }
+      units[#units + 1] = { kind = "loot", at = loot[n].at, rows = rows }
+    end
+    n = last + 1
+  end
+end
+
+-- The rows of the feed, newest first, a day header before each day's first row. filter: one of FILTERS.
+-- dayOf(at) -> a value that is equal for the same day (the UI's local date).
+--   { row = "day", day, at } | { row = "entry", e } | { row = "block", z, first, last, q4, q5, mounts }
+--   | { row = "item", e } | { row = "seen", w } | { row = "log", line }
+function News.Feed(entries, logLines, filter, dayOf)
+  filter = filter or "all"
+  local units, loot = {}, {}
+  for _, entry in ipairs(entries) do
+    if entry.k == "loot" then
+      loot[#loot + 1] = entry
+    else
+      units[#units + 1] = { kind = entry.k, at = entry.at, rows = { { row = "entry", e = entry } } }
+    end
+  end
+  LootUnits(loot, units)
+  for _, line in ipairs(logLines) do
+    units[#units + 1] = { kind = "guild", at = line.at or 0, rows = { { row = "log", line = line } } }
+  end
+  for n, unit in ipairs(units) do unit.order = n end
+  table.sort(units, function(a, b)
+    if a.at ~= b.at then return a.at > b.at end
+    return a.order < b.order
+  end)
+  local rows, day = {}, nil
+  for _, unit in ipairs(units) do
+    if filter == "all" or unit.kind == filter then
+      local d = dayOf(unit.at)
+      if d ~= day then
+        day = d
+        rows[#rows + 1] = { row = "day", day = d, at = unit.at }
+      end
+      for _, row in ipairs(unit.rows) do rows[#rows + 1] = row end
+    end
+  end
+  return rows
+end

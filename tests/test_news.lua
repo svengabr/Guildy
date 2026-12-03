@@ -186,3 +186,91 @@ T.describe("News loot lines", function()
     T.eq(News.LinkInfo(nil), nil)
   end)
 end)
+
+local function Day(at) return math.floor(at / DAY) end
+local EVENING = NOW + 20 * 3600 -- 20:00 of NOW's day (NOW is midnight UTC)
+
+local function Raid(book, start, qualities, witnesses)
+  for n, q in ipairs(qualities) do
+    News.Add(book, Loot({ i = 100 + n, q = q, at = start + (n - 1) * 1200, w = { witnesses[(n - 1) % #witnesses + 1] } }),
+      start + 6 * 3600)
+  end
+end
+
+local function Kinds(rows)
+  local list = {}
+  for n, row in ipairs(rows) do list[n] = row.row end
+  return list
+end
+
+T.describe("News feed", function()
+  T.it("folds a raid evening into one block", function()
+    local book = {}
+    Raid(book, EVENING, { 4, 4, 4, 4, 4, 5 }, { "Pell Quellgrund", "Ylva Sturmwind", "Hanno Glutpfad" })
+    local rows = News.Feed(News.Sorted(book), {}, "all", Day)
+    T.eq(Kinds(rows), { "day", "block", "item", "item", "item", "item", "item", "item", "seen" })
+    T.eq(rows[2].z, "Geschmolzener Kern")
+    T.eq({ rows[2].q4, rows[2].q5, rows[2].mounts }, { 5, 1, 0 })
+    T.eq({ rows[2].first, rows[2].last }, { EVENING, EVENING + 5 * 1200 })
+    T.eq(rows[3].e.q, 5)
+    T.eq(rows[9].w, { "Hanno Glutpfad", "Ylva Sturmwind", "Pell Quellgrund" })
+  end)
+
+  T.it("starts a new block after two hours", function()
+    local book = {}
+    Raid(book, EVENING, { 4, 4 }, { "Pell Quellgrund" })
+    Raid(book, EVENING + 1200 + 7260, { 4, 4 }, { "Pell Quellgrund" })
+    local blocks = 0
+    for _, row in ipairs(News.Feed(News.Sorted(book), {}, "all", Day)) do
+      if row.row == "block" then blocks = blocks + 1 end
+    end
+    T.eq(blocks, 2)
+  end)
+
+  T.it("keeps a single drop as its own row", function()
+    local book = {}
+    News.Add(book, Loot({ at = EVENING }), EVENING)
+    T.eq(Kinds(News.Feed(News.Sorted(book), {}, "all", Day)), { "day", "entry" })
+  end)
+
+  T.it("mixes guild log lines and news by time, with day headers", function()
+    local book = {}
+    News.Add(book, { k = "level", p = "Alva Abendrot", at = EVENING, i = 60 }, EVENING)
+    local log = { { kind = "join", text = "Pell Quellgrund ist der Gilde beigetreten.", at = EVENING - DAY } }
+    local rows = News.Feed(News.Sorted(book), log, "all", Day)
+    T.eq(Kinds(rows), { "day", "entry", "day", "log" })
+    T.eq(rows[1].day, Day(EVENING))
+    T.eq(rows[3].day, Day(EVENING - DAY))
+    T.eq(rows[4].line, log[1])
+  end)
+
+  T.it("filters, with day headers only above rows that remain", function()
+    local book = {}
+    Raid(book, EVENING, { 4, 5 }, { "Pell Quellgrund" })
+    News.Add(book, Loot({ i = 7, at = EVENING - 3 * DAY }), EVENING)
+    News.Add(book, { k = "legacy", p = "Alva Abendrot", at = EVENING - DAY, i = 61504 }, EVENING)
+    News.Add(book, { k = "level", p = "Alva Abendrot", at = EVENING - 2 * DAY, i = 60 }, EVENING)
+    local log = { { kind = "quit", text = "weg", at = EVENING - 4 * DAY } }
+    local entries = News.Sorted(book)
+    T.eq(Kinds(News.Feed(entries, log, "loot", Day)), { "day", "block", "item", "item", "seen", "day", "entry" })
+    T.eq(Kinds(News.Feed(entries, log, "guild", Day)), { "day", "log" })
+    local legacy = News.Feed(entries, log, "legacy", Day)
+    T.eq(Kinds(legacy), { "day", "entry" })
+    T.eq(legacy[2].e.k, "legacy")
+    T.eq(News.Feed(entries, log, "level", Day)[2].e.k, "level")
+  end)
+
+  T.it("counts per filter", function()
+    local book = {}
+    News.Add(book, Loot({ i = 1 }), NOW)
+    News.Add(book, Loot({ i = 2 }), NOW)
+    News.Add(book, { k = "legacy", p = "Alva Abendrot", at = NOW, i = 61504 }, NOW)
+    News.Add(book, { k = "level", p = "Alva Abendrot", at = NOW, i = 60 }, NOW)
+    local log = { { kind = "join", at = 1 }, { kind = "quit", at = 2 }, { kind = "promote", at = 3 } }
+    T.eq(News.Counts(News.Sorted(book), log), { all = 7, loot = 2, legacy = 1, level = 1, guild = 3 })
+  end)
+
+  T.it("gives no rows for nothing", function()
+    T.eq(News.Feed({}, {}, "all", Day), {})
+  end)
+end)
