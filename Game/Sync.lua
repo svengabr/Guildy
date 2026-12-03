@@ -53,6 +53,10 @@ ns.Sync = Sync
 -- and stays under the game's limit, and what the game still refuses stays in the queue.
 local SEND_BURST, SEND_PER_SECOND = 9, 0.9
 local EXPIRE_ROOM = 45 -- parts a message can still send at that rate before its receivers give it up
+-- receivers drop what they have of a message EXPIRE seconds after its last part (Protocol.AddPart): a message
+-- whose next part the game refused for nearly that long starts again from its first part under a new id,
+-- at most MAX_RESTARTS times (eggntoast, 2026-12-03: the rest alone never made a message, yet sent() ran)
+local RESTART_AFTER, MAX_RESTARTS = Proto.EXPIRE - 10, 2
 local queue, allowance, lastRefill, ticker = {}, SEND_BURST, nil, nil -- queue: { { parts, next = index } }
 local msgCounter = 0
 local assembler = Proto.NewAssembler()
@@ -141,6 +145,11 @@ local function RawSend(text)
     or (codes.AddOnMessageLockdown ~= nil and result == codes.AddOnMessageLockdown))
 end
 
+local function NewId()
+  msgCounter = msgCounter + 1
+  return string.format("%x", ns.Now() % 65536) .. msgCounter
+end
+
 local function Pump()
   local now = GetTime()
   allowance = math.min(SEND_BURST, allowance + (now - (lastRefill or now)) * SEND_PER_SECOND)
@@ -154,19 +163,34 @@ local function Pump()
       message = queue[1]
     end
     if not message then break end
-    -- a long message only starts once it can be through before its receivers drop what they have of it
-    if message.next == 1 and #message.parts - allowance > EXPIRE_ROOM then break end
-    if not RawSend(message.parts[message.next]) then
-      allowance = 0 -- the game's own count is lower than ours: wait
-      break
+    if message.next > 1 and now - message.lastAt > RESTART_AFTER then
+      message.restarts = (message.restarts or 0) + 1
+      if message.restarts > MAX_RESTARTS then
+        table.remove(queue, 1)
+        Debug("given up %s: the game refused its parts too long, %d messages still wait", message.kind, #queue)
+        message = nil
+      else
+        message.parts = Proto.Chunk(NewId(), message.payload)
+        message.next, message.began = 1, nil
+        Debug("starting %s again: the game refused its parts too long", message.kind)
+      end
     end
-    if message.next == 1 then message.began = GetTime() end -- (Saw: who logs in later missed it)
-    allowance = allowance - 1
-    message.next = message.next + 1
-    if message.next > #message.parts then
-      table.remove(queue, 1)
-      Debug("sent %s (%d parts), %d messages still wait", message.kind, #message.parts, #queue)
-      if message.sent then ns.SafeCall(message.sent, message.began) end
+    if message then
+      -- a long message only starts once it can be through before its receivers drop what they have of it
+      if message.next == 1 and #message.parts - allowance > EXPIRE_ROOM then break end
+      if not RawSend(message.parts[message.next]) then
+        allowance = 0 -- the game's own count is lower than ours: wait
+        break
+      end
+      if message.next == 1 then message.began = GetTime() end -- (Saw: who logs in later missed it)
+      message.lastAt = GetTime()
+      allowance = allowance - 1
+      message.next = message.next + 1
+      if message.next > #message.parts then
+        table.remove(queue, 1)
+        Debug("sent %s (%d parts), %d messages still wait", message.kind, #message.parts, #queue)
+        if message.sent then ns.SafeCall(message.sent, message.began) end
+      end
     end
   end
   if not queue[1] and ticker then
@@ -190,9 +214,7 @@ end
 -- while it waited: after a login the line can be minutes long, found in game 2026-11-30); sent(began) runs once
 -- its last part went out, with the GetTime() its first part went out at.
 local function Enqueue(kind, payload, opts)
-  msgCounter = msgCounter + 1
-  local msgId = string.format("%x", ns.Now() % 65536) .. msgCounter
-  local message = { parts = Proto.Chunk(msgId, payload), next = 1, kind = kind,
+  local message = { parts = Proto.Chunk(NewId(), payload), payload = payload, next = 1, kind = kind,
     still = opts and opts.still, sent = opts and opts.sent }
   -- receivers drop a message of more parts than that, and Pump never starts one beyond EXPIRE_ROOM: it
   -- would hold up everything behind it for good (a summary of a guild of a thousand, 2026-11-16)

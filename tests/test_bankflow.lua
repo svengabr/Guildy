@@ -813,6 +813,94 @@ T.describe("Guild bank", function()
     T.eq(errors, {})
   end)
 
+  -- receivers drop what they have of a message EXPIRE seconds after its last part (Protocol.AddPart): when
+  -- the game refuses parts for longer than that, the rest alone never makes a message (eggntoast, 2026-12-03)
+  T.it("starts a message again from its first part when the game refused its parts for longer than receivers wait", function()
+    SendAll()
+    clock = clock + 60
+    local guild = ns.GuildData()
+    local saved = guild.members
+    guild.members = {}
+    math.randomseed(11)
+    for i = 1, 600 do
+      local record = ns.Store.Member(guild, "Pause" .. i .. "-Realm")
+      record.profs[171] = { ts = 1760000000 + math.random(0, 9000000), src = "self", rank = 1, max = 300, recipes = {} }
+    end
+    local P = ns.Protocol
+    local raw = env.C_ChatInfo.SendAddonMessage
+    local out, refuse = {}, false
+    env.C_ChatInfo.SendAddonMessage = function(_, text)
+      if refuse then return 8 end -- Enum.SendAddonMessageResult.ChannelThrottle
+      out[#out + 1] = { text = text, at = clock }
+      return 0
+    end
+    -- the receiver sees the parts at the time they went out
+    local function Received()
+      local assembler, found = P.NewAssembler(), 0
+      for _, part in ipairs(out) do
+        local payload = P.AddPart(assembler, "Makira-Farron", part.text, part.at)
+        local envelope = payload and P.Decode(payload)
+        if envelope and envelope.t == "SUM" then found = found + 1 end
+      end
+      return found
+    end
+    ns.Sync.SendSummary()
+    RunTimers()
+    local total = tonumber(out[1] and out[1].text:match("^~%w+:%d+/(%d+):"))
+    T.truthy(total and total > 9, "the summary takes more parts than go out at once: " .. tostring(total))
+    T.eq(#out, 9)
+    -- the game refuses everything for 70 seconds, then lets it through again
+    refuse = true
+    for _ = 1, 70 do
+      clock = clock + 1
+      ns.Sync.Pump()
+    end
+    refuse = false
+    for _ = 1, 200 do
+      if ns.Sync.Waiting() == 0 then break end
+      clock = clock + 1
+      ns.Sync.Pump()
+    end
+    T.eq(ns.Sync.Waiting(), 0)
+    T.truthy(Received() >= 1, "the receiver puts the summary together")
+    T.eq(#out, 9 + total) -- once the nine before the pause, then all of it under a new id
+    -- a message the game keeps refusing is given up after two new starts, and what waits behind it goes out
+    out = {}
+    clock = clock + 20 -- (the game's allowance full again)
+    ns.Sync.SendSummary()
+    RunTimers()
+    T.eq(#out, 9)
+    for _ = 1, 3 do
+      refuse = true
+      for _ = 1, 70 do
+        clock = clock + 1
+        ns.Sync.Pump()
+      end
+      refuse = false
+      clock = clock + 10
+      ns.Sync.Pump()
+    end
+    ns.Sync.SendHello()
+    for _ = 1, 200 do
+      if ns.Sync.Waiting() == 0 then break end
+      clock = clock + 1
+      ns.Sync.Pump()
+    end
+    T.eq(ns.Sync.Waiting(), 0)
+    T.eq(Received(), 0)
+    local hello = false
+    local assembler = P.NewAssembler()
+    for _, part in ipairs(out) do
+      local payload = P.AddPart(assembler, "x", part.text, part.at)
+      local envelope = payload and P.Decode(payload)
+      if envelope and envelope.t == "HI" then hello = true end
+    end
+    T.eq(hello, true)
+    env.C_ChatInfo.SendAddonMessage = raw
+    guild.members = saved
+    T.eq(errors, {})
+  end)
+
   T.it("shows no real name while names are made up for pictures", function()
     env.SlashCmdList.GUILDY("shots anon")
     world.calls.texts = {}
