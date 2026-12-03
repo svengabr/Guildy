@@ -398,6 +398,16 @@ local function Build(panel)
   view.LogFilter = W.Segmented(log, filterOptions, function(value) view:SetFilter(value) end)
   view.LogFilter:SetPoint("TOPLEFT", 8, -28)
   view.LogFilter:SetValue("all")
+  -- under "Gilde" the guild log's own kinds, as the log had them (Core/GuildLog.lua)
+  view.logKind = "all"
+  local kindNames = { all = L.LOG_ALL, join = L.LOG_JOIN, left = L.LOG_LEFT, invite = L.LOG_INVITE, rank = L.LOG_RANK }
+  view.kindNames = kindNames
+  local kindOptions = {}
+  for i, group in ipairs(ns.GuildLog.GROUPS) do kindOptions[i] = { value = group, text = kindNames[group] } end
+  view.LogKinds = W.Segmented(log, kindOptions, function(value) view:SetLogKind(value) end)
+  view.LogKinds:SetPoint("TOPLEFT", 8, -54)
+  view.LogKinds:SetValue("all")
+  view.LogKinds:Hide()
   view.LogEmpty = W.Text(log, "GameFontDisableSmall", L.NEWS_NONE)
   view.LogEmpty:SetPoint("TOPLEFT", 14, -62)
   view.LogEmpty:Hide()
@@ -496,6 +506,11 @@ local function Build(panel)
     self:RefreshLog()
   end
 
+  function view:SetLogKind(value)
+    self.logKind = value
+    self:RefreshLog()
+  end
+
   function view:RefreshLog()
     local book = ns.GameNews.Fresh() or {}
     local entries, lines = ns.News.Sorted(book), self.logLines or EventLines()
@@ -507,6 +522,24 @@ local function Build(panel)
     self.LogFilter:SetValue(self.newsFilter)
     local shared = ns.News.SharedBy(book)
     self.LogCount:SetText(shared > 0 and string.format(L.NEWS_SHARED_BY, shared) or "")
+    -- the second row of filters, under "Gilde" only: the list moves down to make room for it
+    local guildOnly = self.newsFilter == "guild"
+    self.LogKinds:SetShown(guildOnly)
+    if guildOnly then
+      local kinds = ns.GuildLog.Counts(lines)
+      for _, group in ipairs(ns.GuildLog.GROUPS) do
+        local name = self.kindNames[group]
+        self.LogKinds:SetLabel(group, group == "all" and name or string.format(L.LOG_FILTER_COUNT, name, kinds[group]))
+      end
+      self.LogKinds:SetValue(self.logKind)
+      lines = ns.GuildLog.Filter(lines, self.logKind)
+    end
+    local top = guildOnly and -82 or -56
+    self.Log:ClearAllPoints()
+    self.Log:SetPoint("TOPLEFT", 8, top)
+    self.Log:SetPoint("BOTTOMRIGHT", -28, 8)
+    self.LogEmpty:ClearAllPoints()
+    self.LogEmpty:SetPoint("TOPLEFT", 14, top - 6)
     local rows = ns.News.Feed(entries, lines, self.newsFilter, DayOf)
     -- without any news yet, one line says where it comes from (the guild log alone must not look broken)
     if #entries == 0 and self.newsFilter ~= "guild" and (#rows > 0 or self.newsFilter == "all") then

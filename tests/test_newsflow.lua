@@ -319,6 +319,34 @@ T.describe("Guild news between Guildy users", function()
     T.eq(errors, {})
   end)
 
+  T.it("filters the guild log by kind under Gilde, as the log did", function()
+    local events = { { "invite", "Makira-Farron", "Au-Tsch", nil, 0, 0, 1, 0 },
+      { "remove", "Makira-Farron", "Fremder-Name", nil, 0, 0, 0, 5 }, { "join", "Au-Tsch", nil, nil, 0, 0, 0, 2 } }
+    env.GetNumGuildEvents = function() return #events end
+    env.GetGuildEventInfo = function(i) return unpack(events[i], 1, 8) end
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("info")
+    local view = ns.UI.TabView("info")
+    view:Refresh()
+    T.eq(view.LogKinds:IsShown(), false)
+    view:SetFilter("guild")
+    T.eq(view.LogKinds:IsShown(), true)
+    local function Kinds()
+      local list = {}
+      for _, row in ipairs(view.feedRows) do if row.row == "log" then list[#list + 1] = row.line.kind end end
+      return list
+    end
+    T.eq(#Kinds(), 3)
+    view:SetLogKind("left")
+    T.eq(Kinds(), { "remove" })
+    view:SetLogKind("invite")
+    T.eq(Kinds(), { "invite" })
+    view:SetFilter("all")
+    T.eq(view.LogKinds:IsShown(), false)
+    view:SetLogKind("all")
+    T.eq(errors, {})
+  end)
+
   T.it("sends no news to an older Guildy's summary without n", function()
     Receive("SUM", { d = {} }, "Makira Farron")
     RunTimers()
