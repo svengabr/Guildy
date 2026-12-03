@@ -88,3 +88,39 @@ function GameNews.OnLevel(m)
   Record({ k = "level", p = p, at = ns.Now(), i = ns.Census.MAX_LEVEL, w = Witness() },
     ns.Names.Same(p, ns.PlayerName()))
 end
+
+-- Names and icons for the feed ---------------------------------------------------------------------------
+
+local wanted = {} -- itemID -> true: asked the client for it, the feed waits for its name
+
+-- An item's name, nil until the client has it (asked for once; its answer redraws the feed)
+function GameNews.ItemName(itemID)
+  local item = rawget(_G, "C_Item")
+  local name = item and item.GetItemNameByID and ns.Try(item.GetItemNameByID, itemID)
+  if not (type(name) == "string" and name ~= "") then name = ns.Try(rawget(_G, "GetItemInfo"), itemID) end
+  if type(name) == "string" and name ~= "" and not ns.AnySecret(name) then return name end
+  if not wanted[itemID] then
+    wanted[itemID] = true
+    if item and item.RequestLoadItemDataByID then ns.Try(item.RequestLoadItemDataByID, itemID) end
+  end
+  return nil
+end
+
+function GameNews.ItemIcon(itemID)
+  local item = rawget(_G, "C_Item")
+  local icon = item and item.GetItemIconByID and ns.Try(item.GetItemIconByID, itemID)
+  if icon == nil then icon = ns.Try(rawget(_G, "GetItemIcon"), itemID) end
+  return not ns.AnySecret(icon) and icon or nil
+end
+
+function GameNews.ChallengeName(id)
+  local _, name = ns.Try(rawget(_G, "GetAchievementInfo"), id)
+  return type(name) == "string" and not ns.AnySecret(name) and name or nil
+end
+
+-- GET_ITEM_INFO_RECEIVED / ITEM_DATA_LOAD_RESULT: an item the feed waited for has its name now
+function GameNews.OnItemInfo(itemID)
+  if not wanted[itemID] then return end
+  wanted[itemID] = nil
+  ns.Fire("NEWS")
+end

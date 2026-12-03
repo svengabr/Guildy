@@ -204,6 +204,34 @@ T.describe("Guild news between Guildy users", function()
     T.eq(#Messages("NEWS"), 0)
   end)
 
+  T.it("shows the feed in Info & Log", function()
+    Clear()
+    local L = ns.L
+    for n, q in ipairs({ 4, 5 }) do
+      Receive("NEWS", { e = { { k = "loot", p = "Au Tsch", at = now - 3600 + n * 600, i = 19018 + n, q = q,
+        z = "Geschmolzener Kern", w = { "Au Tsch" } } } }, "Au Tsch")
+    end
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("info")
+    local view = ns.UI.TabView("info")
+    T.eq(view.Title:GetText(), L.NEWS_TITLE)
+    local rows = view.feedRows
+    T.eq(rows[1].row, "day")
+    T.eq(rows[2].row, "block")
+    T.eq(rows[2].z, "Geschmolzener Kern")
+    local before = #rows
+    Receive("NEWS", { e = { { k = "level", p = "Au Tsch", at = now - 10, i = 60, w = { "Au Tsch" } } } }, "Au Tsch")
+    ns.UI.FlushRefresh()
+    T.eq(#view.feedRows, before + 1)
+    view:SetFilter("guild")
+    for _, row in ipairs(view.feedRows) do T.truthy(row.row == "day" or row.row == "log", "only log rows: " .. row.row) end
+    view:SetFilter("all")
+    -- an item the client does not know yet: its ID in brackets, no error (Review Focus 2)
+    local text = view.RowText({ row = "item", e = { k = "loot", p = "Au Tsch", at = now, i = 19019, q = 4 } })
+    T.truthy(text:find("[item:19019]", 1, true), "placeholder for an unknown item: " .. tostring(text))
+    T.eq(errors, {})
+  end)
+
   T.it("sends no news to an older Guildy's summary without n", function()
     Receive("SUM", { d = {} }, "Makira Farron")
     RunTimers()
