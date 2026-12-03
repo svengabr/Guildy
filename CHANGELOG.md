@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New: officers can set a guild standard for the Hall of Fame. In Customize, "Set as guild standard"
+  publishes all five pages as you see them (boxes, totals and title cards), and every Guildy user in the
+  guild gets them in place of what Guildy ships. Members stay free to change their own: whatever they
+  changed still wins, page by page and part by part. Someone who already changed something sees a line
+  in the tab bar when a new standard arrives, with "Adopt" or x to keep their own. "Guild standard" in the
+  Customize menu goes back to it, "As Guildy ships it" to the original look. Only standards from members
+  holding an officer rank count, the newest one wins, and "Remove guild standard" takes it away again.
+  Older Guildy versions ignore it. Thanks to the CurseForge comment that asked for it!
+
 - New: guild news in the Info & Log tab, in the place of the guild log, like Retail's guild news. It lists
   epic and legendary loot and mounts that guild members looted, legacy challenges completed, members
   reaching level 60, and the guild log's own entries, newest first and grouped by day. A raid evening's

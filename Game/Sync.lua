@@ -35,6 +35,9 @@
 --   SUM also carries n = {n, m, s} (Core/News.lua: entries, newest, a checksum of times and witnesses), with
 --   the first slice only; NEWS {e = {entry, ...}}: the guild's news, one new entry right away or the whole
 --   store (20 entries a message), offered the blacklist's way. Queued behind everything else.
+--   SUM also carries h = ts (Core/FameStandard.lua: when the guild standard of the Hall of Fame was published,
+--   0 for none), with the first slice only; FAME {h = record}: the whole standard, sent when an officer publishes
+--   or removes it and offered to a summary with an older h. Taken from an officer of the receiver's roster only.
 --   EVR  {k = key}: "I post the guild chat reminder of this event" (Game/Events.lua, Core/Events.lua: title@start);
 --   goes first in line, older Guildy versions have no handler and drop it.
 --   HI   {q = true}                         "I use Guildy" (q: please answer); every envelope since 0.3
@@ -100,6 +103,8 @@ local blacklistMessages = 0 -- BL messages seen on the channel
 local blacklistOffered = {} -- nameKey of a member -> "mine|theirs" fingerprints I offered the list on
 local newsMessages = 0      -- NEWS messages seen on the channel
 local newsOffered = {}      -- nameKey of a member -> "mine|theirs" fingerprints I offered the news on
+local fameMessages = 0      -- FAME messages seen on the channel
+local fameOffered = {}      -- nameKey of a member -> "mine|theirs" times I offered the Hall of Fame standard on
 local MAX_BYTES = 14000  -- a message of more parts than Protocol.MAX_PARTS is dropped by its receivers
 local warnedNewer = false
 local ownTimer
@@ -328,7 +333,7 @@ local function SendSummarySlice(full, i, n)
   if not IsInGuild() then return end
   local slice = n > 1 and { i, n } or nil
   local data = { b = full.b, j = full.j, x = (not slice or i == 0) and full.x or nil,
-    n = (not slice or i == 0) and full.n or nil, r = slice }
+    n = (not slice or i == 0) and full.n or nil, h = (not slice or i == 0) and full.h or nil, r = slice }
   for _, field in ipairs(SUMMARY_MAPS) do data[field] = Proto.SliceMap(full[field], slice) end
   local payload = Proto.Encode("SUM", data, ns.Version())
   if Proto.PartCount(payload) > SUMMARY_PARTS and n < Proto.MAX_SLICES then
@@ -347,7 +352,7 @@ function Sync.SendSummary()
     b = ns.Bank.Digest(guild.bank) or { at = 0, ts = 0, n = 0 }, j = ns.Tenure.Digest(guild.joined),
     c = ns.Cooldowns.Digest(guild.cooldowns, ns.Now()), g = ns.Gear.Digest(guild.gear, ns.Now()),
     k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist),
-    n = ns.News.Digest(ns.GameNews.Fresh()) }
+    n = ns.News.Digest(ns.GameNews.Fresh()), h = ns.FameStandard.Digest(guild) }
   local entries = 0
   for _, field in ipairs(SUMMARY_MAPS) do
     for _ in pairs(type(full[field]) == "table" and full[field] or {}) do entries = entries + 1 end
@@ -408,6 +413,52 @@ local function OnNews(data)
   newsMessages = newsMessages + 1
   if ns.News.Apply(ns.News.Book(guild), data.e, ns.Now()) then ns.Fire("NEWS") end
 end
+
+-- The guild standard of the Hall of Fame as this client knows it (one message, it is small)
+function Sync.ShareFame()
+  local guild = ns.GuildData()
+  if not guild or type(guild.fameStandard) ~= "table" then return end
+  Send("FAME", { h = guild.fameStandard })
+end
+
+-- An officer published (or removed: a record without pages) the guild standard: it counts here at once
+-- and goes out to the guild
+function Sync.PublishFame(rec)
+  local guild = ns.GuildData()
+  if not guild or type(rec) ~= "table" then return false end
+  guild.fameStandard = rec
+  guild.fameSeen = rec.ts -- (what the player sees is what they published)
+  ns.Fire("FAME")
+  Sync.ShareFame()
+  return true
+end
+
+-- Before the roster is there nobody counts as officer: standards wait for it (at most 10)
+local fameWaiting = {}
+
+local function ApplyFame(rec)
+  local guild = ns.GuildData()
+  if not guild then return end
+  if ns.FameStandard.Apply(guild, rec, ns.Now(), ns.Roster.IsOfficer) then ns.Fire("FAME") end
+end
+
+local function OnFame(data)
+  local guild = ns.GuildData()
+  if not guild or (ns.Anon and ns.Anon.on) or type(data) ~= "table" then return end
+  fameMessages = fameMessages + 1
+  if #ns.Roster.Members() == 0 then
+    if #fameWaiting < 10 then fameWaiting[#fameWaiting + 1] = data.h end
+    return
+  end
+  ApplyFame(data.h)
+end
+
+ns.On("ROSTER", function()
+  if #fameWaiting == 0 or #ns.Roster.Members() == 0 then return end
+  local waiting = fameWaiting
+  fameWaiting = {}
+  for _, rec in ipairs(waiting) do ns.SafeCall(ApplyFame, rec) end
+end)
 
 -- Claims the guild chat reminder of an event (Game/Events.lua)
 function Sync.SendClaim(key)
@@ -685,6 +736,20 @@ local function OnSummary(data, sender)
       C_Timer.After(12 + math.random() * 8, function()
         if newsMessages > before then return end -- someone else sent theirs meanwhile
         Sync.ShareNews()
+      end)
+    end
+  end
+  -- the guild standard of the Hall of Fame: offered to a summary that names an older one (a Guildy before it
+  -- sends no h and could not use it), once per pair of times
+  if whole and type(data.h) == "number" then
+    local mine = ns.FameStandard.Digest(guild)
+    local pair = mine .. "|" .. data.h
+    if mine > data.h and fameOffered[senderKey] ~= pair then
+      fameOffered[senderKey] = pair
+      local before = fameMessages
+      C_Timer.After(9 + math.random() * 8, function()
+        if fameMessages > before then return end -- someone else sent theirs meanwhile
+        Sync.ShareFame()
       end)
     end
   end
@@ -993,7 +1058,8 @@ local function OnHello(data)
 end
 
 local HANDLERS = { SUM = OnSummary, PROF = OnProfessions, STAT = OnStats, FAM = OnFamily, BANK = OnBank, JOIN = OnJoined, CD = OnCooldowns,
-  GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim, NEWS = OnNews }
+  GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim, NEWS = OnNews,
+  FAME = OnFame }
 
 -- CHAT_MSG_ADDON: prefix, text, channel, sender
 function Sync.OnAddonMessage(prefix, text, channel, sender)
