@@ -240,3 +240,58 @@ end
 
 News.Differs = function(mine, theirs) return ns.Blacklist.Differs(mine, theirs) end
 News.Ahead = function(mine, theirs) return ns.Blacklist.Ahead(mine, theirs) end
+
+-- Loot lines -------------------------------------------------------------------------------------------------
+
+local QUALITY = { ["9d9d9d"] = 0, ffffff = 1, ["1eff00"] = 2, ["0070dd"] = 3, a335ee = 4, ff8000 = 5, e6cc80 = 6 }
+
+local function NoDot(text)
+  return (text:gsub("%.$", ""))
+end
+
+-- The arguments of line written with fmt by their number, nil when it was not
+local function Read(fmt, line)
+  if type(fmt) ~= "string" or fmt == "" then return nil end
+  local pattern, order = ns.Upgrades.Pattern(NoDot(fmt))
+  if not pattern then return nil end
+  local found = { line:match(pattern) }
+  if found[1] == nil then return nil end
+  local args = {}
+  for n, arg in ipairs(order) do args[arg] = found[n] end
+  return args
+end
+
+-- A loot line read with the client's formats (LOOT_ITEM, LOOT_ITEM_MULTIPLE, LOOT_ITEM_SELF,
+-- LOOT_ITEM_SELF_MULTIPLE as formats.item, multiple, self, selfMultiple). The final period counts either
+-- way: Forever's German client printed own loot without one (2026-12-03). Stacks are tried first, a single
+-- item's "%s" would swallow the "x4". -> { self, name (nil for self), link, count } or nil
+function News.ParseLoot(text, formats)
+  if type(text) ~= "string" or type(formats) ~= "table" then return nil end
+  local line = NoDot(text)
+  local ways = {
+    { formats.selfMultiple, true, true }, { formats.multiple, false, true },
+    { formats.self, true, false }, { formats.item, false, false },
+  }
+  for _, way in ipairs(ways) do
+    local args = Read(way[1], line)
+    if args then
+      local own, stack = way[2], way[3]
+      local name, link = nil, args[1]
+      if not own then name, link = args[1], args[2] end
+      local count = stack and tonumber(args[own and 2 or 3]) or 1
+      if type(link) == "string" and link:find("|Hitem:", 1, true) and (own or name) then
+        return { self = own, name = name, link = link, count = count }
+      end
+    end
+  end
+  return nil
+end
+
+-- itemID, quality (from the link's color; nil without one), name of an item link
+function News.LinkInfo(link)
+  if type(link) ~= "string" then return nil end
+  local id = tonumber(link:match("|Hitem:(%d+)"))
+  if not id then return nil end
+  local color = link:match("|c%x%x(%x%x%x%x%x%x)")
+  return id, color and QUALITY[color:lower()], link:match("|h%[(.-)%]|h")
+end

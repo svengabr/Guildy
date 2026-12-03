@@ -139,3 +139,50 @@ T.describe("News store", function()
     T.eq({ list[1].i, list[2].i }, { 2, 1 })
   end)
 end)
+
+local F = { item = "%s bekommt Beute: %s.", multiple = "%s erhält Beute: %sx%d.", self = "Ihr erhaltet Beute: %s.",
+  selfMultiple = "Ihr erhaltet Beute: %sx%d." }
+local EPIC = "|cffa335ee|Hitem:19019::::::::60:::::|h[Donnerzorn]|h|r"
+
+T.describe("News loot lines", function()
+  T.it("reads another member's loot", function()
+    T.eq(News.ParseLoot("Alva Abendrot bekommt Beute: " .. EPIC .. ".", F),
+      { self = false, name = "Alva Abendrot", link = EPIC, count = 1 })
+  end)
+
+  T.it("reads a stack", function()
+    local loot = News.ParseLoot("Alva Abendrot erhält Beute: " .. EPIC .. "x4.", F)
+    T.eq(loot.count, 4)
+    T.eq(loot.link, EPIC)
+    T.eq(loot.name, "Alva Abendrot")
+  end)
+
+  T.it("reads own loot with and without the final period", function()
+    local want = { self = true, link = EPIC, count = 1 }
+    T.eq(News.ParseLoot("Ihr erhaltet Beute: " .. EPIC, F), want)
+    T.eq(News.ParseLoot("Ihr erhaltet Beute: " .. EPIC .. ".", F), want)
+    local bare = { self = "Ihr erhaltet Beute: %s", selfMultiple = "Ihr erhaltet Beute: %sx%d" }
+    T.eq(News.ParseLoot("Ihr erhaltet Beute: " .. EPIC .. ".", bare), want)
+    T.eq(News.ParseLoot("Ihr erhaltet Beute: " .. EPIC .. "x2", bare).count, 2)
+  end)
+
+  T.it("takes a format with numbered arguments", function()
+    local loot = News.ParseLoot(EPIC .. " für Alva Abendrot.", { item = "%2$s für %1$s." })
+    T.eq(loot.name, "Alva Abendrot")
+    T.eq(loot.link, EPIC)
+  end)
+
+  T.it("ignores other lines", function()
+    T.eq(News.ParseLoot("Euer Anteil an der Beute ist 2 Silber.", F), nil)
+    T.eq(News.ParseLoot(nil, F), nil)
+    T.eq(News.ParseLoot("Alva Abendrot bekommt Beute: " .. EPIC .. ".", {}), nil)
+  end)
+
+  T.it("reads item ID, quality and name from the link", function()
+    T.eq({ News.LinkInfo(EPIC) }, { 19019, 4, "Donnerzorn" })
+    T.eq(select(2, News.LinkInfo("|cFFFF8000|Hitem:17182::::::::60:::::|h[Sulfuras]|h|r")), 5)
+    T.eq({ News.LinkInfo("|Hitem:2589::::|h[Leinenstoff]|h") }, { 2589, nil, "Leinenstoff" })
+    T.eq(News.LinkInfo("x"), nil)
+    T.eq(News.LinkInfo(nil), nil)
+  end)
+end)
