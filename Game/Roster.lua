@@ -23,10 +23,9 @@ function Roster.Request(force, rosterOnly)
   if not force and now - lastRequest < 10 then return end
   lastRequest = now
   local request = (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster")
-  if request then pcall(request) end
+  ns.Ask("GuildRoster", request)
   if rosterOnly then return end
-  local queryLog = rawget(_G, "QueryGuildEventLog")
-  if queryLog then pcall(queryLog) end
+  ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
 end
 
 -- Online and offline lines in the chat ask for the roster (Game/Chat.lua). A guild of a thousand has

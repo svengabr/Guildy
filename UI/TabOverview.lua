@@ -473,8 +473,7 @@ local function Build(panel)
   end
 
   function view:OnShow()
-    local query = rawget(_G, "QueryGuildEventLog")
-    if query then pcall(query) end
+    ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
   end
 
   function view:OnResize() self:Refresh() end
