@@ -83,6 +83,7 @@ Game\ModelPool.lua
 Game\CpuProbe.lua
 Game\Activity.lua
 Game\Ding.lua
+Game\News.lua
 Game\Creator.lua
 UI\Skin.lua
 UI\Gamepad.lua

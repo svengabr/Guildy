@@ -1,0 +1,213 @@
+-- Guild news between Guildy users in the stubbed client (tests/wow.lua): loot lines, legacy challenges and
+-- level 60 become entries and go out as NEWS; received ones merge; a summary that knows less gets the list.
+-- Roster: Ran Fred (the player), Makira Farron (level 59) and Au Tsch.
+local T = ...
+
+local clock = 1000
+local now = 1800000000
+local sent = {}
+local roster = {
+  { "Ran-Fred", "Offizier", 1, 60, "Druide", "Sturmwind", "", "", true, 0, "DRUID", nil, nil, false, nil, nil, "Player-1-01" },
+  { "Makira-Farron", "Offizier", 1, 59, "Paladin", "Eisenschmiede", "", "", true, 0, "PALADIN", nil, nil, false, nil, nil, "Player-1-02" },
+  { "Au-Tsch", "Haifutter", 2, 21, "Schurke", "Dämmerwald", "", "", true, 0, "ROGUE", nil, nil, false, nil, nil, "Player-1-03" },
+}
+
+local EPIC = "|cffa335ee|Hitem:19019::::::::60:::::|h[Donnerzorn]|h|r"
+local BLUE = "|cff0070dd|Hitem:13340::::::::60:::::|h[Umhang]|h|r"
+local MOUNT = "|cff1eff00|Hitem:13335::::::::60:::::|h[Zügel]|h|r"
+
+local function Setup(env)
+  env.GetTime = function() return clock end
+  env.GetServerTime = function() return now end
+  env.C_ChatInfo.SendAddonMessage = function(_, text) sent[#sent + 1] = text end
+  env.LOOT_ITEM = "%s bekommt Beute: %s."
+  env.LOOT_ITEM_MULTIPLE = "%s erhält Beute: %sx%d."
+  env.LOOT_ITEM_SELF = "Ihr erhaltet Beute: %s."
+  env.LOOT_ITEM_SELF_MULTIPLE = "Ihr erhaltet Beute: %sx%d."
+  env.LOOT_ITEM_PUSHED_SELF = "Ihr bekommt einen Gegenstand: %s."
+  env.GetInstanceInfo = function() return "Geschmolzener Kern", "raid" end
+  env.C_MountJournal = { GetMountFromItem = function(id) return id == 13335 and 7 or nil end }
+  env.GetAchievementInfo = function(id) return id, "Meister: Druide", 10, true end
+  env.C_Timer.NewTicker = function() return { Cancel = function() end } end
+end
+local world = dofile(T.testsDir .. "/wow.lua")(T, { roster = roster, setup = Setup })
+local env, ns, errors = world.env, world.ns, world.errors
+local Fire, RunTimers = world.Fire, world.RunTimers
+local P = ns.Protocol
+
+local function SendAll()
+  for _ = 1, 200 do
+    if ns.Sync.Waiting() == 0 then return end
+    clock = clock + 20
+    ns.Sync.Pump()
+  end
+end
+
+local function Messages(kind)
+  SendAll()
+  local assembler, found = P.NewAssembler(), {}
+  for _, part in ipairs(sent) do
+    local payload = P.AddPart(assembler, "x", part, 0)
+    local envelope = payload and P.Decode(payload)
+    if envelope and envelope.t == kind then found[#found + 1] = envelope.d end
+  end
+  sent = {}
+  return found
+end
+
+local msg = 0
+local function Receive(kind, data, sender)
+  msg = msg + 1
+  for _, part in ipairs(P.Chunk("n" .. msg, P.Encode(kind, data, "1.24.0"))) do
+    Fire("CHAT_MSG_ADDON", "GUILDY", part, "GUILD", sender)
+  end
+end
+
+local function Entries(kind)
+  local list = {}
+  for _, entry in pairs(ns.GuildData().news or {}) do
+    if not kind or entry.k == kind then list[#list + 1] = entry end
+  end
+  return list
+end
+
+local function Clear()
+  ns.GuildData().news = {}
+end
+
+local function Loot(text, sender)
+  Fire("CHAT_MSG_LOOT", text, sender or "", "", "", "", "", 0, 0, "", 0, 0, "Player-1-02")
+end
+
+T.describe("Guild news between Guildy users", function()
+  Fire("ADDON_LOADED", "Guildy")
+  Fire("PLAYER_LOGIN")
+  Fire("GUILD_ROSTER_UPDATE")
+  RunTimers()
+  Messages("NEWS")
+
+  T.it("adds no challenge at login", function()
+    T.eq(#Entries("legacy"), 0)
+  end)
+
+  T.it("records an epic another member looted and sends one NEWS", function()
+    local fired = 0
+    ns.On("NEWS", function() fired = fired + 1 end)
+    Loot("Makira Farron bekommt Beute: " .. EPIC .. ".", "Makira Farron")
+    local list = Entries("loot")
+    T.eq(#list, 1)
+    T.eq({ list[1].p, list[1].q, list[1].i, list[1].z }, { "Makira Farron", 4, 19019, "Geschmolzener Kern" })
+    T.eq(list[1].w, { "Ran Fred" })
+    T.eq(fired, 1)
+    local messages = Messages("NEWS")
+    T.eq(#messages, 1)
+    T.eq(messages[1].e[1].p, "Makira Farron")
+    T.eq(errors, {})
+  end)
+
+  T.it("ignores rare items, non-members and pushed items", function()
+    Clear()
+    Loot("Makira Farron bekommt Beute: " .. BLUE .. ".")
+    Loot("Fremder Name bekommt Beute: " .. EPIC .. ".")
+    Loot("Ihr bekommt einen Gegenstand: " .. EPIC .. ".")
+    T.eq(#Entries(), 0)
+    T.eq(#Messages("NEWS"), 0)
+  end)
+
+  T.it("counts a mount whatever its quality", function()
+    Clear()
+    Loot("Makira Farron bekommt Beute: " .. MOUNT .. ".")
+    local list = Entries("loot")
+    T.eq(#list, 1)
+    T.eq(list[1].m, true)
+    Messages("NEWS")
+  end)
+
+  T.it("records own loot without the final period", function()
+    Clear()
+    Loot("Ihr erhaltet Beute: " .. EPIC)
+    local list = Entries("loot")
+    T.eq(#list, 1)
+    T.eq(list[1].p, "Ran Fred")
+    T.eq(#Messages("NEWS"), 1)
+  end)
+
+  T.it("keeps own loot and own challenges at home with sharing off", function()
+    Clear()
+    ns.Settings().share = false
+    Loot("Ihr erhaltet Beute: " .. EPIC .. ".")
+    Fire("ACHIEVEMENT_EARNED", 61504)
+    T.eq(#Entries("loot"), 1)
+    T.eq(#Entries("legacy"), 1)
+    T.eq(Entries("legacy")[1].w, {})
+    T.eq(#Messages("NEWS"), 0)
+    Loot("Makira Farron bekommt Beute: " .. EPIC .. ".")
+    local messages = Messages("NEWS")
+    T.eq(#messages, 1)
+    T.eq(messages[1].e[1].p, "Makira Farron")
+    T.eq(messages[1].e[1].w, {})
+    ns.Settings().share = true
+  end)
+
+  T.it("shares an own challenge with sharing on", function()
+    Clear()
+    Fire("ACHIEVEMENT_EARNED", 61505)
+    local list = Entries("legacy")
+    T.eq(#list, 1)
+    T.eq({ list[1].p, list[1].i }, { "Ran Fred", 61505 })
+    T.eq(#Messages("NEWS"), 1)
+  end)
+
+  T.it("adds level 60 where the banner comes", function()
+    Clear()
+    roster[2][4] = 60
+    Fire("GUILD_ROSTER_UPDATE")
+    RunTimers()
+    local list = Entries("level")
+    T.eq(#list, 1)
+    T.eq({ list[1].p, list[1].i }, { "Makira Farron", 60 })
+    T.eq(#Messages("NEWS"), 1)
+    Fire("GUILD_ROSTER_UPDATE")
+    RunTimers()
+    T.eq(#Entries("level"), 1)
+    T.eq(#Messages("NEWS"), 0)
+  end)
+
+  T.it("takes in received news and merges a second witness", function()
+    Clear()
+    local fired = 0
+    ns.On("NEWS", function() fired = fired + 1 end)
+    local item = { k = "loot", p = "Au Tsch", at = now - 60, i = 19019, q = 4, z = "Geschmolzener Kern", w = { "Au Tsch" } }
+    Receive("NEWS", { e = { item } }, "Au Tsch")
+    T.eq(#Entries(), 1)
+    T.truthy(fired >= 1, "fired NEWS")
+    local second = { k = "loot", p = "Au Tsch", at = now - 57, i = 19019, q = 4, z = "Geschmolzener Kern",
+      w = { "Makira Farron" } }
+    Receive("NEWS", { e = { second } }, "Makira Farron")
+    T.eq(#Entries(), 1)
+    T.eq(Entries()[1].w, { "Au Tsch", "Makira Farron" })
+    T.eq(errors, {})
+  end)
+
+  T.it("carries a digest in the summary and offers the list once to one who knows less", function()
+    Messages("SUM")
+    ns.Sync.SendSummary()
+    RunTimers()
+    local sums = Messages("SUM")
+    T.truthy(#sums >= 1, "a summary went out")
+    T.eq(sums[1].n.n, #Entries())
+    Receive("SUM", { n = { n = 0, m = 0, s = 0 } }, "Au Tsch")
+    RunTimers()
+    T.eq(#Messages("NEWS"), 1)
+    Receive("SUM", { n = { n = 0, m = 0, s = 0 } }, "Au Tsch")
+    RunTimers()
+    T.eq(#Messages("NEWS"), 0)
+  end)
+
+  T.it("sends no news to an older Guildy's summary without n", function()
+    Receive("SUM", { d = {} }, "Makira Farron")
+    RunTimers()
+    T.eq(#Messages("NEWS"), 0)
+    T.eq(errors, {})
+  end)
+end)

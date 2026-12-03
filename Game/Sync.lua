@@ -32,6 +32,9 @@
 --   checksum of times), with the first slice only; BL {e = {entry, ...}}: entries of the guild's blacklist,
 --   one change right away or the whole list (40 entries a message). Whoever sees a summary that knows less
 --   offers the whole list once per pair of fingerprints.
+--   SUM also carries n = {n, m, s} (Core/News.lua: entries, newest, a checksum of times and witnesses), with
+--   the first slice only; NEWS {e = {entry, ...}}: the guild's news, one new entry right away or the whole
+--   store (20 entries a message), offered the blacklist's way. Queued behind everything else.
 --   EVR  {k = key}: "I post the guild chat reminder of this event" (Game/Events.lua, Core/Events.lua: title@start);
 --   goes first in line, older Guildy versions have no handler and drop it.
 --   HI   {q = true}                         "I use Guildy" (q: please answer); every envelope since 0.3
@@ -95,6 +98,8 @@ local joinMessages = 0   -- JOIN messages seen on the channel
 local joinOffered = {}   -- nameKey of a member -> the state of my dates I offered on their summary
 local blacklistMessages = 0 -- BL messages seen on the channel
 local blacklistOffered = {} -- nameKey of a member -> "mine|theirs" fingerprints I offered the list on
+local newsMessages = 0      -- NEWS messages seen on the channel
+local newsOffered = {}      -- nameKey of a member -> "mine|theirs" fingerprints I offered the news on
 local MAX_BYTES = 14000  -- a message of more parts than Protocol.MAX_PARTS is dropped by its receivers
 local warnedNewer = false
 local ownTimer
@@ -317,7 +322,8 @@ local SUMMARY_MAPS = { "d", "s", "f", "c", "g", "k" }
 local function SendSummarySlice(full, i, n)
   if not IsInGuild() then return end
   local slice = n > 1 and { i, n } or nil
-  local data = { b = full.b, j = full.j, x = (not slice or i == 0) and full.x or nil, r = slice }
+  local data = { b = full.b, j = full.j, x = (not slice or i == 0) and full.x or nil,
+    n = (not slice or i == 0) and full.n or nil, r = slice }
   for _, field in ipairs(SUMMARY_MAPS) do data[field] = Proto.SliceMap(full[field], slice) end
   local payload = Proto.Encode("SUM", data, ns.Version())
   if Proto.PartCount(payload) > SUMMARY_PARTS and n < Proto.MAX_SLICES then
@@ -335,7 +341,8 @@ function Sync.SendSummary()
   local full = { d = P.Digest(guild), s = ns.Stats.Digest(guild), f = ns.Family.Digest(guild),
     b = ns.Bank.Digest(guild.bank) or { at = 0, ts = 0, n = 0 }, j = ns.Tenure.Digest(guild.joined),
     c = ns.Cooldowns.Digest(guild.cooldowns, ns.Now()), g = ns.Gear.Digest(guild.gear, ns.Now()),
-    k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist) }
+    k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist),
+    n = ns.News.Digest(guild.news) }
   local entries = 0
   for _, field in ipairs(SUMMARY_MAPS) do
     for _ in pairs(type(full[field]) == "table" and full[field] or {}) do entries = entries + 1 end
@@ -372,6 +379,26 @@ function Sync.ShareBlacklist(entries)
   local guild = ns.GuildData()
   if not guild then return end
   for _, list in ipairs(ns.Blacklist.Wire(guild.blacklist)) do Send("BL", { e = list }) end
+end
+
+-- The guild news: the given entries (new ones) or, without them, the whole store in messages of 20
+function Sync.ShareNews(entries)
+  if entries then
+    local items = {}
+    for i, entry in ipairs(entries) do items[i] = ns.News.Item(entry) end
+    Send("NEWS", { e = items })
+    return
+  end
+  local guild = ns.GuildData()
+  if not guild then return end
+  for _, list in ipairs(ns.News.Wire(guild.news)) do Send("NEWS", { e = list }) end
+end
+
+local function OnNews(data)
+  local guild = ns.GuildData()
+  if not guild or (ns.Anon and ns.Anon.on) or type(data) ~= "table" then return end
+  newsMessages = newsMessages + 1
+  if ns.News.Apply(ns.News.Book(guild), data.e, ns.Now()) then ns.Fire("NEWS") end
 end
 
 -- Claims the guild chat reminder of an event (Game/Events.lua)
@@ -636,6 +663,20 @@ local function OnSummary(data, sender)
       C_Timer.After(7 + math.random() * 8, function()
         if blacklistMessages > before then return end -- someone else sent theirs meanwhile
         Sync.ShareBlacklist()
+      end)
+    end
+  end
+  -- the news the same way (a Guildy before them sends no n and could not use them)
+  if whole and type(data.n) == "table" then
+    local myNews = ns.News.Digest(guild.news)
+    local pair = myNews.n .. "/" .. myNews.m .. "/" .. myNews.s .. "|" .. tostring(data.n.n) .. "/" .. tostring(data.n.m)
+      .. "/" .. tostring(data.n.s)
+    if ns.News.Differs(myNews, data.n) and ns.News.Ahead(myNews, data.n) and newsOffered[senderKey] ~= pair then
+      newsOffered[senderKey] = pair
+      local before = newsMessages
+      C_Timer.After(12 + math.random() * 8, function()
+        if newsMessages > before then return end -- someone else sent theirs meanwhile
+        Sync.ShareNews()
       end)
     end
   end
@@ -944,7 +985,7 @@ local function OnHello(data)
 end
 
 local HANDLERS = { SUM = OnSummary, PROF = OnProfessions, STAT = OnStats, FAM = OnFamily, BANK = OnBank, JOIN = OnJoined, CD = OnCooldowns,
-  GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim }
+  GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim, NEWS = OnNews }
 
 -- CHAT_MSG_ADDON: prefix, text, channel, sender
 function Sync.OnAddonMessage(prefix, text, channel, sender)

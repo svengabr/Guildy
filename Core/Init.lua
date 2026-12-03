@@ -126,6 +126,9 @@ local HANDLERS = {
   CHAT_MSG_SAY = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
   CHAT_MSG_PARTY = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
   CHAT_MSG_ADDON = function(...) ns.Sync.OnAddonMessage(...) end,
+  -- the guild news (Game/News.lua): loot of guild members, legacy challenges completed while playing
+  CHAT_MSG_LOOT = function(text) ns.GameNews.OnLoot(text) end,
+  ACHIEVEMENT_EARNED = function(id) ns.GameNews.OnAchievement(id) end,
   -- "Interface action failed because of an AddOn": which addon and which function (shown by /guildy sync)
   ADDON_ACTION_BLOCKED = function(addon, func) ns.Sync.OnBlocked("blocked", addon, func) end,
   ADDON_ACTION_FORBIDDEN = function(addon, func) ns.Sync.OnBlocked("forbidden", addon, func) end,
