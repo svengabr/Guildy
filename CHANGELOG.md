@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.2
+
+- Fixed: a member who logged in while a longer record was still going out to the guild (gear, statistics,
+  professions) could miss it for the whole session. They only heard its later parts, yet everyone counted
+  it as already sent to them and left out the copy offered after their login. Now a record only counts as
+  sent to members who were online when its first part went out. Thanks to the CurseForge comment that
+  looked into the sync code!
+
 ## 1.23.1
 
 - Fixed: a guild master didn't see Delete in the Events tab for other people's events. Blizzard's calendar
