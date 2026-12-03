@@ -64,17 +64,24 @@ local seenCooldowns = {} -- same for cooldowns
 local seenGear = {}      -- same for gear
 local seenTalents = {}   -- same for talents (they ride in GEAR)
 
--- A record of member key, dated ts, went over the channel now (sent or received)
-local function Saw(book, key, ts)
+-- GetTime() the message being handled began to arrive at (OnAddonMessage), nil outside a handler
+local arriving
+
+-- A record of member key, dated ts, went over the channel, its first part at `at` (GetTime(); default: the
+-- message being received, else now). A member who logged in after the first part went out never got it.
+local function Saw(book, key, ts, at)
+  at = at or arriving or GetTime()
   local e = book[key]
-  if e and e.ts > ts then return end
-  book[key] = { ts = ts, at = GetTime() }
+  if e and (e.ts > ts or (e.ts == ts and e.at > at)) then return end
+  book[key] = { ts = ts, at = at }
 end
 
 -- True when a record of key at least as new as ts went over the channel since `since` (GetTime()). Only
--- what went out after a summary arrived reached its sender: up to 1.22.1 any send earlier in the session
--- counted, so a record shared once was never offered to a member who logged in afterwards (found in game
--- 2026-11-30: "no one can see my gear", a guild master's gear went out at a change and never again)
+-- what began to go out after a summary arrived reached its sender: up to 1.22.1 any send earlier in the
+-- session counted, so a record shared once was never offered to a member who logged in afterwards (found in
+-- game 2026-11-30: "no one can see my gear", a guild master's gear went out at a change and never again).
+-- 1.23.0 and 1.23.1 dated a send by its last part, so a long record on its way when a member logged in
+-- counted as theirs although they missed its first parts (found by review 2026-12-03).
 local function SentSince(book, key, ts, since)
   local e = book[key]
   return e ~= nil and e.ts >= ts and e.at >= since
@@ -153,12 +160,13 @@ local function Pump()
       allowance = 0 -- the game's own count is lower than ours: wait
       break
     end
+    if message.next == 1 then message.began = GetTime() end -- (Saw: who logs in later missed it)
     allowance = allowance - 1
     message.next = message.next + 1
     if message.next > #message.parts then
       table.remove(queue, 1)
       Debug("sent %s (%d parts), %d messages still wait", message.kind, #message.parts, #queue)
-      if message.sent then ns.SafeCall(message.sent) end
+      if message.sent then ns.SafeCall(message.sent, message.began) end
     end
   end
   if not queue[1] and ticker then
@@ -179,8 +187,8 @@ end
 
 -- Puts an encoded message in line (nothing when it is too long for its receivers). opts (optional):
 -- still() is asked right before its first part goes out, false leaves it out (an offer someone else answered
--- while it waited: after a login the line can be minutes long, found in game 2026-11-30); sent() runs once
--- its last part went out.
+-- while it waited: after a login the line can be minutes long, found in game 2026-11-30); sent(began) runs once
+-- its last part went out, with the GetTime() its first part went out at.
 local function Enqueue(kind, payload, opts)
   msgCounter = msgCounter + 1
   local msgId = string.format("%x", ns.Now() % 65536) .. msgCounter
@@ -271,7 +279,7 @@ local function SendMember(key, still)
   end
   if not any then return end
   local digest = P.Digest({ members = { [key] = record } })
-  Send("PROF", { m = record.name, p = profs }, { still = still, sent = function() Saw(seen, key, digest[key] or 0) end })
+  Send("PROF", { m = record.name, p = profs }, { still = still, sent = function(at) Saw(seen, key, digest[key] or 0, at) end })
 end
 
 -- The summary in slices (Protocol.SliceOf) once it is too long for one message: from a few hundred
@@ -430,7 +438,7 @@ local function SendFamily(ownerKey, still)
   if IsOwnKey(ownerKey) and not ns.Settings().share then return end
   local owner = guild.members[ownerKey] and guild.members[ownerKey].name or ownerKey
   Send("FAM", { m = owner, f = ns.Family.Wire(rec) },
-    { still = still, sent = function() Saw(seenFamilies, ownerKey, rec.ts) end })
+    { still = still, sent = function(at) Saw(seenFamilies, ownerKey, rec.ts, at) end })
 end
 
 -- A character's profession cooldowns (own ones only with settings.share)
@@ -442,7 +450,7 @@ local function SendCooldowns(key, still)
   if IsOwnKey(key) and not ns.Settings().share then return end
   local member, m = guild.members[key], ns.Roster.Find(key)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
-  Send("CD", { m = name, c = ns.Cooldowns.Wire(rec) }, { still = still, sent = function() Saw(seenCooldowns, key, rec.ts) end })
+  Send("CD", { m = name, c = ns.Cooldowns.Wire(rec) }, { still = still, sent = function(at) Saw(seenCooldowns, key, rec.ts, at) end })
 end
 
 -- Cooldowns of a character changed (the own ones, read in the game): share them
@@ -466,9 +474,9 @@ local function SendGear(key, still)
   local member, m = guild.members[key], ns.Roster.Find(key)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
   Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec) or nil, k = tal and ns.Talents.Wire(tal) or nil },
-    { still = still, sent = function()
-      if rec then Saw(seenGear, key, rec.ts) end
-      if tal then Saw(seenTalents, key, tal.ts) end
+    { still = still, sent = function(at)
+      if rec then Saw(seenGear, key, rec.ts, at) end
+      if tal then Saw(seenTalents, key, tal.ts, at) end
     end })
 end
 
@@ -483,7 +491,7 @@ local function SendStats(key, still)
   local stats = record and record.stats
   if type(stats) ~= "table" or not stats.ts or not stats.v then return end
   if IsOwnKey(key) and not ns.Settings().share then return end
-  Send("STAT", { m = record.name, s = ns.Stats.Wire(stats) }, { still = still, sent = function() Saw(seenStats, key, stats.ts) end })
+  Send("STAT", { m = record.name, s = ns.Stats.Wire(stats) }, { still = still, sent = function(at) Saw(seenStats, key, stats.ts, at) end })
 end
 
 -- Statistics of a member changed (own or read nearby): share them
@@ -921,7 +929,8 @@ function Sync.OnAddonMessage(prefix, text, channel, sender)
   if ns.AnySecret(prefix, text, channel, sender) then return end
   if prefix ~= Proto.PREFIX or channel ~= "GUILD" or not Proto.IsPart(text) then return end
   if ns.Names.Same(sender, ns.PlayerName()) then return end
-  local payload = Proto.AddPart(assembler, sender, text, ns.Now())
+  -- (GetTime: when its first part came is compared with GetTime() in SentSince)
+  local payload, began = Proto.AddPart(assembler, sender, text, GetTime())
   if not payload then return end
   -- the limit before decoding: unpacking is the expensive part, a sender over the limit costs nothing more
   if not Proto.Allow(limiter, sender, ns.Now()) then return end
@@ -936,10 +945,12 @@ function Sync.OnAddonMessage(prefix, text, channel, sender)
   local name = ns.Names.Normalize(sender)
   -- what the handlers fire while this is set redraws the open tab once a second, not per message (UI/Main.lua)
   Sync.receiving = true
+  arriving = began
   ns.SafeCall(MarkUser, name, envelope.v)
   local handler = HANDLERS[envelope.t]
   if envelope.t ~= "SUM" and envelope.t ~= "BANK" then Debug("received %s from %s", tostring(envelope.t), name) end
   if handler then ns.SafeCall(handler, envelope.d, name) end
+  arriving = nil
   Sync.receiving = false
 end
 

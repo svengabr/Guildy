@@ -303,6 +303,61 @@ T.describe("Talent specs in the game", function()
     T.eq(w.errors, {})
   end)
 
+  -- many stats per item: a record of several parts, which takes a while at under one part a second
+  local function MakeLong(rec)
+    for _, item in pairs(rec.items) do
+      item.st = {}
+      for k = 1, 16 do item.st["ITEM_MOD_STAT" .. k .. "X" .. (k * 7919 + item.id) .. "_SHORT"] = k * 1000 + item.id end
+    end
+  end
+
+  -- found by review 2026-12-03: a record that was on its way when a member logged in counted as sent to
+  -- them once its last part went out, but they missed its first parts and never got it
+  T.it("offers a record to a member whose summary came while it was still going out", function()
+    local w = World()
+    local guild = w.ns.GuildData()
+    local now = w.ns.Now()
+    guild.gear["au tsch"].ts = now
+    MakeLong(guild.gear["au tsch"])
+    w.Messages("GEAR")
+    w.sent = {}
+    local send, passed = w.env.C_ChatInfo.SendAddonMessage, 0
+    w.env.C_ChatInfo.SendAddonMessage = function(_, text) -- the first part goes out, then the game's limit
+      if passed >= 1 then return 3 end
+      passed = passed + 1
+      w.sent[#w.sent + 1] = text
+    end
+    w.ns.Sync.ShareGear("au tsch")
+    T.eq({ passed, w.ns.Sync.Waiting() }, { 1, 1 }, "on its way: the first part went out")
+    w.Receive("SUM", { d = {}, g = { ["au tsch"] = now - 10 } }, "Makira-Farron")
+    w.env.C_ChatInfo.SendAddonMessage = send
+    w.RunTimers(10)
+    T.eq(#w.Messages("GEAR"), 2, "sent once more for Makira, who missed the first part")
+    T.eq(w.errors, {})
+  end)
+
+  -- the same for a record another member sent: it began before the summary, so it did not reach its sender
+  T.it("offers a record whose first part came from someone else before the summary", function()
+    local w = World()
+    local guild = w.ns.GuildData()
+    local now = w.ns.Now()
+    guild.gear["au tsch"].ts = now
+    MakeLong(guild.gear["au tsch"])
+    w.Messages("GEAR")
+    w.sent = {}
+    local P = w.ns.Protocol
+    local parts = P.Chunk("cd1", P.Encode("GEAR", { m = "Au Tsch", g = w.ns.Gear.Wire(guild.gear["au tsch"]) }, "1.8.0"))
+    T.truthy(#parts > 2, "a record of several parts")
+    w.ns.Sync.OnAddonMessage(P.PREFIX, parts[1], "GUILD", "Au-Tsch")
+    w.clock = w.clock + 5
+    w.Receive("SUM", { d = {}, g = { ["au tsch"] = now - 10 } }, "Makira-Farron")
+    w.clock = w.clock + 5
+    for i = 2, #parts do w.ns.Sync.OnAddonMessage(P.PREFIX, parts[i], "GUILD", "Au-Tsch") end
+    w.RunTimers(10)
+    T.eq(#w.Messages("GEAR"), 1, "offered to Makira, who missed the first part")
+    T.eq(w.errors, {})
+  end)
+
   T.it("says what it knows of talents in its summary", function()
     local w = World()
     local guild = w.ns.GuildData()
