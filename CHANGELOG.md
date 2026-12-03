@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.23.3
+
+- Fixed: a longer record (gear, statistics, professions) could be lost when the game held back Guildy's
+  messages for more than about a minute in the middle of sending it, for example while other addons
+  filled the guild channel. Members drop a half-received record after a minute without a new part, so the
+  rest that came later never added up to anything, and the sender still counted it as sent. Now such a
+  record starts over from the beginning (up to twice). Thanks again to the CurseForge comment that found
+  this!
+
 ## 1.23.2
 
 - Fixed: a member who logged in while a longer record was still going out to the guild (gear, statistics,
