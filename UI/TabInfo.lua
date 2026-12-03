@@ -475,14 +475,15 @@ local function Build(panel)
   view.Log:SetPoint("TOPLEFT", 8, -56)
   view.Log:SetPoint("BOTTOMRIGHT", -28, 8)
 
-  function view:Refresh()
+  function view:Refresh(event)
+    -- news (a drop, an item's name) changes the list alone; the rest may be redrawn in combat for nothing
+    if event == "NEWS" then return self:RefreshLog() end
     local can = ns.Roster.Can()
     -- never C_GuildInfo.GetMOTD: protected on Forever (Game/Roster.lua)
     local motdText = ns.Anon.Motd(ns.Roster.Motd())
     self.Motd:SetText(motdText ~= "" and motdText or ("|cff999999" .. L.EMPTY .. "|r"))
     self.MotdEditor:Update(motdText, can.editMotd)
-    local get = (C_GuildInfo and C_GuildInfo.GetInfoText) or rawget(_G, "GetGuildInfoText")
-    local infoText = ns.Anon.Info(ns.Try(get) or "")
+    local infoText = ns.Anon.Info(ns.Roster.InfoText())
     self.Info:SetText(infoText ~= "" and infoText or ("|cff999999" .. L.EMPTY .. "|r"))
     self.InfoEditor:Update(infoText, can.editInfo)
     self:RefreshPlay()

@@ -301,6 +301,24 @@ T.describe("Guild news between Guildy users", function()
     ns.UI.SelectTab("info")
   end)
 
+  T.it("reads no guild info in combat: Forever blocks it there", function()
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("info")
+    local view = ns.UI.TabView("info")
+    local shown = view.Info:GetText()
+    local calls = 0
+    local get = env.C_GuildInfo.GetInfoText
+    env.C_GuildInfo.GetInfoText = function() calls = calls + 1 return "Discord" end
+    env.InCombatLockdown = function() return true end
+    ns.Fire("NEWS")
+    view:Refresh()
+    T.eq(calls, 0)
+    T.eq(view.Info:GetText(), shown)
+    env.InCombatLockdown = function() return false end
+    env.C_GuildInfo.GetInfoText = get
+    T.eq(errors, {})
+  end)
+
   T.it("sends no news to an older Guildy's summary without n", function()
     Receive("SUM", { d = {} }, "Makira Farron")
     RunTimers()
