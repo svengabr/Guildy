@@ -232,6 +232,75 @@ T.describe("Guild news between Guildy users", function()
     T.eq(errors, {})
   end)
 
+  T.it("puts a later gear-like message ahead of news not yet on its way", function()
+    Clear()
+    for n = 1, 200 do
+      ns.News.Add(ns.GuildData().news, { k = "loot", p = "Au Tsch", at = now - n * 700, i = 1000 + n, q = 4,
+        z = "Geschmolzener Kern", w = { "Au Tsch" } }, now)
+    end
+    Messages("NEWS")
+    ns.Sync.ShareNews()
+    ns.GameBlacklist.Add("Krag Eisenzahn", "kos", "campt")
+    SendAll()
+    local assembler, kinds = P.NewAssembler(), {}
+    for _, part in ipairs(sent) do
+      local payload = P.AddPart(assembler, "x", part, 0)
+      local envelope = payload and P.Decode(payload)
+      if envelope then kinds[#kinds + 1] = envelope.t end
+    end
+    sent = {}
+    local bl, lastNews
+    for n, kind in ipairs(kinds) do
+      if kind == "BL" then bl = n end
+      if kind == "NEWS" then lastNews = n end
+    end
+    T.truthy(bl and lastNews and bl < lastNews, "BL went before the news still waiting: " .. table.concat(kinds, ","))
+  end)
+
+  T.it("stops sending its whole store once someone else's news arrived", function()
+    Messages("NEWS")
+    Receive("SUM", { n = { n = 0, m = 0, s = 1 } }, "Makira Farron")
+    local whole = #ns.News.Wire(ns.GuildData().news)
+    RunTimers() -- the offer: the whole store goes in line, the first parts out at once
+    Receive("NEWS", { e = { { k = "level", p = "Au Tsch", at = now - 5, i = 60, w = { "Au Tsch" } } } }, "Au Tsch")
+    local messages = Messages("NEWS")
+    T.truthy(#messages >= 1 and #messages < whole, "the rest was left out: " .. #messages)
+  end)
+
+  T.it("drops entries older than 30 days before it sums up", function()
+    Clear()
+    ns.GuildData().news["old"] = { k = "level", p = "Au Tsch", at = now - 31 * 86400, i = 60, w = {} }
+    Messages("SUM")
+    ns.Sync.SendSummary()
+    RunTimers()
+    local sums = Messages("SUM")
+    T.eq(sums[1].n.n, 0)
+    T.eq(ns.GuildData().news["old"], nil)
+  end)
+
+  T.it("asks once for an item the game does not have and does not redraw for it", function()
+    local asked, fired = 0, 0
+    env.C_Item = env.C_Item or {}
+    env.C_Item.RequestLoadItemDataByID = function() asked = asked + 1 end
+    ns.On("NEWS", function() fired = fired + 1 end)
+    T.eq(ns.GameNews.ItemName(9999999), nil)
+    Fire("ITEM_DATA_LOAD_RESULT", 9999999, false)
+    T.eq(ns.GameNews.ItemName(9999999), nil)
+    T.eq({ asked, fired }, { 1, 0 })
+  end)
+
+  T.it("redraws only the Info & Log tab for news", function()
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("members")
+    local view, calls = ns.UI.TabView("members"), 0
+    local refresh = view.Refresh
+    view.Refresh = function(...) calls = calls + 1 return refresh(...) end
+    ns.Fire("NEWS")
+    view.Refresh = refresh
+    T.eq(calls, 0)
+    ns.UI.SelectTab("info")
+  end)
+
   T.it("sends no news to an older Guildy's summary without n", function()
     Receive("SUM", { d = {} }, "Makira Farron")
     RunTimers()

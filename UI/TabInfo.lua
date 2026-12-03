@@ -496,8 +496,7 @@ local function Build(panel)
   end
 
   function view:RefreshLog()
-    local guild = ns.GuildData()
-    local book = guild and guild.news or {}
+    local book = ns.GameNews.Fresh() or {}
     local entries, lines = ns.News.Sorted(book), self.logLines or EventLines()
     local counts = ns.News.Counts(entries, lines)
     for _, filter in ipairs(ns.News.FILTERS) do

@@ -293,7 +293,8 @@ function News.LinkInfo(link)
   local id = tonumber(link:match("|Hitem:(%d+)"))
   if not id then return nil end
   local color = link:match("|c%x%x(%x%x%x%x%x%x)")
-  return id, color and QUALITY[color:lower()], link:match("|h%[(.-)%]|h")
+  local quality = color and QUALITY[color:lower()] or tonumber(link:match("|cnIQ(%d):")) -- (named colors)
+  return id, quality, link:match("|h%[(.-)%]|h")
 end
 
 -- The feed -----------------------------------------------------------------------------------------------------
@@ -329,7 +330,7 @@ local function LootUnits(loot, units)
         rows[#rows + 1] = { row = "item", e = e }
         Witnesses(e.w, seen)
       end
-      rows[#rows + 1] = { row = "seen", w = seen }
+      if #seen > 0 then rows[#rows + 1] = { row = "seen", w = seen } end -- (all witnesses had sharing off)
       units[#units + 1] = { kind = "loot", at = loot[n].at, rows = rows }
     end
     n = last + 1

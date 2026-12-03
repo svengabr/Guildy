@@ -15,6 +15,13 @@ local function Book()
   return guild and Rules.Book(guild)
 end
 
+-- The store without what has grown older than News.KEEP (nothing else removes it: Prune runs on a change)
+function GameNews.Fresh()
+  local book = Book()
+  if book then Rules.Prune(book, ns.Now()) end
+  return book
+end
+
 -- The player as witness, only with settings.share (own data stays theirs)
 local function Witness()
   return ns.Settings().share and { ns.PlayerName() } or {}
@@ -91,7 +98,7 @@ end
 
 -- Names and icons for the feed ---------------------------------------------------------------------------
 
-local wanted = {} -- itemID -> true: asked the client for it, the feed waits for its name
+local wanted = {} -- itemID -> true: asked the client for it, the feed waits for its name; "failed": the game has none
 
 -- An item's name, nil until the client has it (asked for once; its answer redraws the feed)
 function GameNews.ItemName(itemID)
@@ -119,8 +126,14 @@ function GameNews.ChallengeName(id)
 end
 
 -- GET_ITEM_INFO_RECEIVED / ITEM_DATA_LOAD_RESULT: an item the feed waited for has its name now
-function GameNews.OnItemInfo(itemID)
-  if not wanted[itemID] then return end
+-- An item the game does not have stays a placeholder and is not asked for again: a redraw would ask anew,
+-- and its answer would redraw again, for as long as the row is in view
+function GameNews.OnItemInfo(itemID, success)
+  if wanted[itemID] ~= true then return end
+  if success == false then
+    wanted[itemID] = "failed"
+    return
+  end
   wanted[itemID] = nil
   ns.Fire("NEWS")
 end

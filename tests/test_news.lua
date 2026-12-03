@@ -274,3 +274,17 @@ T.describe("News feed", function()
     T.eq(News.Feed({}, {}, "all", Day), {})
   end)
 end)
+
+T.describe("News after review", function()
+  T.it("ends a block without a seen row when nobody shared their name", function()
+    local book = {}
+    News.Add(book, Loot({ i = 1, at = NOW, w = {} }), NOW)
+    News.Add(book, Loot({ i = 2, at = NOW + 60, w = {} }), NOW + 60)
+    local rows = News.Feed(News.Sorted(book), {}, "all", function(at) return math.floor(at / DAY) end)
+    T.eq(Kinds(rows), { "day", "block", "item", "item" })
+  end)
+
+  T.it("reads the quality of a link with a named color", function()
+    T.eq({ News.LinkInfo("|cnIQ4:|Hitem:19019::::|h[Donnerzorn]|h|r") }, { 19019, 4, "Donnerzorn" })
+  end)
+end)

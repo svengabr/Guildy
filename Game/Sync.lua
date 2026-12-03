@@ -230,6 +230,11 @@ local function Enqueue(kind, payload, opts)
   -- the bank is one small message a member waits for: ahead of the statistics and professions in line
   -- (behind a message that is already on its way)
   local at = #queue + 1
+  -- news is worth less than anything else in line: a later message goes ahead of news not yet on its way
+  -- (after a login a whole store is twenty messages, gear and statistics must not wait behind it)
+  if kind ~= "NEWS" then
+    while at > 1 and queue[at - 1].kind == "NEWS" and queue[at - 1].next == 1 do at = at - 1 end
+  end
   -- an event reminder claim (EVR) is only worth anything within seconds: first of all
   if kind == "EVR" then
     at = 1
@@ -342,7 +347,7 @@ function Sync.SendSummary()
     b = ns.Bank.Digest(guild.bank) or { at = 0, ts = 0, n = 0 }, j = ns.Tenure.Digest(guild.joined),
     c = ns.Cooldowns.Digest(guild.cooldowns, ns.Now()), g = ns.Gear.Digest(guild.gear, ns.Now()),
     k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist),
-    n = ns.News.Digest(guild.news) }
+    n = ns.News.Digest(ns.GameNews.Fresh()) }
   local entries = 0
   for _, field in ipairs(SUMMARY_MAPS) do
     for _ in pairs(type(full[field]) == "table" and full[field] or {}) do entries = entries + 1 end
@@ -389,9 +394,12 @@ function Sync.ShareNews(entries)
     Send("NEWS", { e = items })
     return
   end
-  local guild = ns.GuildData()
-  if not guild then return end
-  for _, list in ipairs(ns.News.Wire(guild.news)) do Send("NEWS", { e = list }) end
+  local book = ns.GameNews.Fresh()
+  if not book then return end
+  -- what is still in line is left out once someone else's news came (they answered the same summary)
+  local before = newsMessages
+  local function still() return newsMessages == before end
+  for _, list in ipairs(ns.News.Wire(book)) do Send("NEWS", { e = list }, { still = still }) end
 end
 
 local function OnNews(data)
@@ -668,7 +676,7 @@ local function OnSummary(data, sender)
   end
   -- the news the same way (a Guildy before them sends no n and could not use them)
   if whole and type(data.n) == "table" then
-    local myNews = ns.News.Digest(guild.news)
+    local myNews = ns.News.Digest(ns.GameNews.Fresh())
     local pair = myNews.n .. "/" .. myNews.m .. "/" .. myNews.s .. "|" .. tostring(data.n.n) .. "/" .. tostring(data.n.m)
       .. "/" .. tostring(data.n.s)
     if ns.News.Differs(myNews, data.n) and ns.News.Ahead(myNews, data.n) and newsOffered[senderKey] ~= pair then
