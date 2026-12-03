@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- New: guild news in the Info & Log tab, in the place of the guild log, like Retail's guild news. It lists
+  epic and legendary loot and mounts that guild members looted, legacy challenges completed, members
+  reaching level 60, and the guild log's own entries, newest first and grouped by day. A raid evening's
+  loot folds into one block with the instance, how many epics and legendaries dropped and who saw them.
+  Filters show one kind alone: Loot, Legacy, Level 60, Guild. Forever's server sends no guild news, so
+  Guildy users record what they see and share it with each other: loot of anyone in the guild, with or
+  without Guildy, as long as a Guildy user is in the same group, dungeon or raid. Legacy challenges count
+  from now on (the game marks them done for the whole account, so older ones can't be told apart). With
+  sharing switched off, your own loot and challenges stay with you. Older Guildy versions ignore the news.
+
 ## 1.23.3
 
 - Fixed: a longer record (gear, statistics, professions) could be lost when the game held back Guildy's
