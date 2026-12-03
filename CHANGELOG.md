@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.1
+
+- Fixed: a guild master didn't see Delete in the Events tab for other people's events. Blizzard's calendar
+  lets the guild master delete any guild event without being allowed to edit it, but Guildy only showed
+  Delete to those who may edit. Delete now shows wherever the calendar allows it, so spam events can be
+  removed straight from Guildy. Reported on CurseForge, thank you!
+
 ## 1.23.0
 
 - New: an event can be posted to guild chat again and again until it starts, not just once. "Announce
