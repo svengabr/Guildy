@@ -181,6 +181,9 @@ local function LinkOf(row)
   end
 end
 
+-- (the Overview's news box shows the same rows, UI/TabOverview.lua)
+UI.NewsRowText, UI.NewsLink = RowText, LinkOf
+
 -- In-place editor for the MOTD or guild info box: Edit sets Blizzard's editor up, Save hands it the text
 local function Editor(view, box, kind, label)
   local L = ns.L

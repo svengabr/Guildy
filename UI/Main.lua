@@ -1004,7 +1004,8 @@ UI.SYNC_REFRESH = 1
 local syncTimer
 local function Refresh(event, ...)
   if not UI.IsShown() or not current or not current.view or not current.view.Refresh then return end
-  if event == "NEWS" and current.key ~= "info" then return end -- (a drop in a raid redraws no other tab)
+  -- (a drop in a raid redraws no other tab)
+  if event == "NEWS" and current.key ~= "info" and current.key ~= "overview" then return end
   ns.Perf.Call("refresh", current.key, ns.SafeCall, current.view.Refresh, current.view, event, ...)
 end
 local function RefreshLater(event)

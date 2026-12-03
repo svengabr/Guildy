@@ -347,6 +347,23 @@ T.describe("Guild news between Guildy users", function()
     T.eq(errors, {})
   end)
 
+  T.it("mixes loot, challenges and level 60 into the Overview's comings and goings", function()
+    Clear()
+    local book = ns.GuildData().news
+    ns.News.Add(book, { k = "loot", p = "Au Tsch", at = now - 3600, i = 19019, q = 4, w = { "Au Tsch" } }, now)
+    ns.News.Add(book, { k = "legacy", p = "Makira Farron", at = now - 2 * 86400, i = 61504, w = {} }, now)
+    ns.News.Add(book, { k = "level", p = "Au Tsch", at = now - 40 * 86400 + 1, i = 60, w = {} }, now - 39 * 86400)
+    local events = { { "join", "Makira-Farron", nil, nil, 0, 0, 1, 0 } }
+    env.GetNumGuildEvents = function() return #events end
+    env.GetGuildEventInfo = function(i) return unpack(events[i], 1, 8) end
+    local box = ns.UI.OverviewChangesBox(ns.CreateFrame("Frame"))
+    box:Fill()
+    local kinds = {}
+    for n, item in ipairs(box.items) do kinds[n] = item.e and item.e.k or item.kind end
+    T.eq(kinds, { "loot", "join", "legacy" })
+    T.eq(errors, {})
+  end)
+
   T.it("sends no news to an older Guildy's summary without n", function()
     Receive("SUM", { d = {} }, "Makira Farron")
     RunTimers()
