@@ -419,6 +419,7 @@ ns.LocaleTables.ptBR = {
   COL_PROFS = "Prof.",
   COL_LASTONLINE = "Último acesso",
   COL_JOINED = "Antiguidade",
+  COL_CLASS = "Classe",
   MEMBER_SINCE = "Membro desde",
   SINCE_AT_LEAST = "pelo menos %s",
   SINCE_AT_LEAST_TODAY = "pelo menos hoje",

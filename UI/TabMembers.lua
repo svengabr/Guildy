@@ -16,6 +16,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "
 local COLUMNS = {
   { key = "level", width = 34, desc = true, fixed = true },
   { key = "name", width = 175, fixed = true },
+  { key = "class", width = 80 }, -- hidden until the player adds it
   { key = "rank", width = 100 },
   { key = "ilvl", width = 44, desc = true },
   { key = "score", width = 40, desc = true }, -- the activity score of the player (Core/Activity.lua)
@@ -30,9 +31,9 @@ local UNSORTED = { note = true, officerNote = true }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
-UI.MEMBER_COLUMNS = { "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
+UI.MEMBER_COLUMNS = { "class", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true)
-local OPTIONAL = { joined = true }
+local OPTIONAL = { joined = true, class = true }
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -643,6 +644,7 @@ local function Build(panel)
     c.name:SetText(name)
     c.zone:SetText(m.zone or "")
     c.rank:SetText(m.rank or "")
+    c.class:SetText(m.classFile and ClassLabel(m.classFile) or "")
     c.ilvl:SetText(m.ilvl and (string.format("%.1f", m.ilvl / 10):gsub("%.", L.DECIMAL_MARK)) or "")
     -- the score belongs to the player: on the main (or a character without family), not on its twinks
     local score = m.score and not (m.mainKey and m.mainKey ~= m.key)
