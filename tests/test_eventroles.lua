@@ -47,6 +47,18 @@ T.describe("Event roles", function()
     T.eq(guild.eventRoles, nil)
   end)
 
+  T.it("takes choices only for events not long over and not far ahead", function()
+    local guild, now = {}, 29424960
+    local function Try(stamp, name)
+      return R.Apply(guild, { k = "E@" .. stamp, n = name, r = "tank", ts = NOW, by = name }, NOW, Nobody, now)
+    end
+    T.eq(Try(now - R.KEEP - 1, "A"), false)
+    T.eq(Try(now + R.AHEAD + 1, "B"), false)
+    T.eq(Try(now + 60, "C"), true)
+    local long = ("Ж"):rep(31) .. "@" .. now
+    T.eq(R.Apply(guild, { k = long, n = "D", r = "dps", ts = NOW, by = "D" }, NOW, Nobody, now), true, "31 Cyrillic letters")
+  end)
+
   T.it("drops the choices of events long over", function()
     local guild = {}
     local old, soon = "Alt@1000", "Bald@" .. (1000 + 5 * 1440)

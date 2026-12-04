@@ -12,8 +12,9 @@ ns.EventRoles = EventRoles
 EventRoles.CHOICES = { "auto", "tank", "heal", "dps" }
 EventRoles.FUTURE = 3600   -- seconds a received time may lie after the own clock
 EventRoles.NAME_MAX = 64
-EventRoles.KEY_MAX = 64    -- title (31) @ stamp
+EventRoles.KEY_MAX = 140   -- title (31 letters, up to 4 bytes each) @ stamp
 EventRoles.KEEP = 2 * 1440 -- minutes after its start an event's choices are kept
+EventRoles.AHEAD = 90 * 1440 -- minutes before its start choices for an event are taken (the calendar plans ahead)
 EventRoles.MAX_EVENTS = 60
 EventRoles.MAX_WIRE = 40   -- choices in one message
 
@@ -28,11 +29,15 @@ function EventRoles.StampOf(eventKey)
   return tonumber(type(eventKey) == "string" and eventKey:match("@(%-?%d+)$") or nil)
 end
 
--- A clean copy of one choice ({ k = eventKey, n, r, ts, by }), nil for what is none
-function EventRoles.Validate(entry, now)
+-- A clean copy of one choice ({ k = eventKey, n, r, ts, by }), nil for what is none. nowStamp (calendar
+-- minutes, optional): the event must not be long over nor far ahead.
+function EventRoles.Validate(entry, now, nowStamp)
   if type(entry) ~= "table" then return nil end
   local key = entry.k
-  if type(key) ~= "string" or #key > EventRoles.KEY_MAX or not EventRoles.StampOf(key) then return nil end
+  if type(key) ~= "string" or #key > EventRoles.KEY_MAX then return nil end
+  local stamp = EventRoles.StampOf(key)
+  if not stamp then return nil end
+  if nowStamp and (stamp < nowStamp - EventRoles.KEEP or stamp > nowStamp + EventRoles.AHEAD) then return nil end
   if not (VALID[entry.r] and Name(entry.n) and Name(entry.by)) then return nil end
   if type(entry.ts) ~= "number" or entry.ts ~= entry.ts or entry.ts <= 0 then return nil end
   if now and entry.ts > now + EventRoles.FUTURE then return nil end
@@ -46,9 +51,9 @@ local function Newer(a, b)
 end
 
 -- Takes one choice when it is valid, newer than the one known and allowed (allowed(by, member, eventKey):
--- the member themselves or someone who may edit the event). True when taken.
-function EventRoles.Apply(guild, entry, now, allowed)
-  local clean = EventRoles.Validate(entry, now)
+-- the member themselves or someone who may edit the event; nowStamp as in Validate). True when taken.
+function EventRoles.Apply(guild, entry, now, allowed, nowStamp)
+  local clean = EventRoles.Validate(entry, now, nowStamp)
   if not clean then return false end
   if not ns.Names.Same(clean.by, clean.n) and not allowed(clean.by, clean.n, clean.k) then return false end
   if type(guild.eventRoles) ~= "table" then guild.eventRoles = {} end

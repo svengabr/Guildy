@@ -58,7 +58,6 @@ local function CountsText(counts)
 end
 
 local function DateText(stamp)
-  local L = ns.L
   local _, _, _, h, mi = E.Civil(stamp)
   return E.ShortDate(stamp, GE.DayNames(), ns.DateStyle()), E.Clock(h, mi)
 end
@@ -206,6 +205,7 @@ local function BuildDetail(view, box)
     return item and RoleItems(item, ns.PlayerName()) or {}
   end, 150, 220)
   W.Tooltip(d.Role, L.EV_MENU_ROLE, L.EV_ROLE_TIP)
+  d.Role:SetPoint("TOPRIGHT", d, "TOPRIGHT", 0, 0) -- on the title's line, where the answers can't reach it
 
   -- the count: "25 angemeldet  3 vorläufig  2 abgelehnt", the classes of the signed-up on the right
   d.Total = W.Text(d, "GameFontNormalHuge")
@@ -986,8 +986,6 @@ local function Build(panel)
       local chosen = GE.Role(item.key, mine.name)
       local label = role and L["EV_PICK_" .. role:upper()] or L.EV_ROLE_NONE
       d.Role:SetText(RoleMark(role) .. (chosen and label or L.EV_ROLE_AUTO:format(label)))
-      d.Role:ClearAllPoints()
-      d.Role:SetPoint("LEFT", previous or d.State, "RIGHT", previous and 8 or 18, 0)
     end
 
     -- the count, the role columns and the lines under them; a message in their place while nothing is known

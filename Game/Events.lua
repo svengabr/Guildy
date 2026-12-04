@@ -430,9 +430,11 @@ end
 function GE.SetRole(item, name, role)
   local guild = ns.GuildData()
   if not (guild and item and GE.CanSetRole(item, name)) then return false end
-  local entry = { k = item.key, n = name, r = role, ts = math.max(ns.Now(), ((ns.EventRoles.Record(guild, item.key, name) or {}).ts or 0) + 1),
+  local now = ns.Now()
+  local before = (ns.EventRoles.Record(guild, item.key, name) or {}).ts or 0
+  local entry = { k = item.key, n = name, r = role, ts = math.min(math.max(now, before + 1), now + ns.EventRoles.FUTURE),
     by = ns.PlayerName() }
-  if not ns.EventRoles.Apply(guild, entry, ns.Now(), function() return true end) then return false end
+  if not ns.EventRoles.Apply(guild, entry, now, function() return true end, GE.Now()) then return false end
   Trace("role %s %s -> %s", item.key, name, role)
   ns.Fire("EVENTS", "role", item.key)
   if ns.Sync and ns.Sync.ShareEventRoles then ns.Sync.ShareEventRoles({ entry }) end
@@ -553,7 +555,6 @@ end
 
 -- the line for an event in guild chat: text is L.EV_ANNOUNCE (a new event) or L.EV_REPOST (once more)
 local function EventLine(text, title, stamp)
-  local L = ns.L
   local _, _, _, h, mi = E.Civil(stamp)
   return text:format(title, E.ShortDate(stamp, GE.DayNames(), ns.DateStyle()), E.Clock(h, mi))
 end

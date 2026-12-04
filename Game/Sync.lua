@@ -484,7 +484,7 @@ local function ApplyEventRoles(list)
   if not guild or type(list) ~= "table" then return end
   local taken = false
   for i = 1, math.min(#list, ns.EventRoles.MAX_WIRE) do
-    if ns.EventRoles.Apply(guild, list[i], ns.Now(), ns.GameEvents.RoleAllowed) then taken = true end
+    if ns.EventRoles.Apply(guild, list[i], ns.Now(), ns.GameEvents.RoleAllowed, ns.GameEvents.Now()) then taken = true end
   end
   if taken then ns.Fire("EVENTS", "role") end
 end
@@ -802,6 +802,7 @@ local function OnSummary(data, sender)
   end
   -- the event roles the same way (a Guildy before them sends no e and could not use them)
   if whole and type(data.e) == "table" then
+    ns.EventRoles.Prune(guild, ns.GameEvents.Now()) -- (counted as the sender counts them: without events long over)
     local myRoles = ns.EventRoles.Digest(guild)
     local pair = myRoles.n .. "/" .. myRoles.m .. "/" .. myRoles.s .. "|" .. tostring(data.e.n) .. "/" .. tostring(data.e.m)
       .. "/" .. tostring(data.e.s)
