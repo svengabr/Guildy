@@ -118,6 +118,8 @@ local function Reset()
   nowT.hour, nowT.minute = 19, 0
   GE.Reset()
   env.GuildyDB.eventReminded = nil
+  local guild = ns.GuildData()
+  if guild then guild.eventRoles = nil end
 end
 
 local function Find(list, pattern)
@@ -295,6 +297,88 @@ T.describe("Guild events", function()
     end
   end
   local function KeyPress() GE.FlushGuild() end
+
+  -- the EROL messages sent since the last call
+  local function RoleMessages()
+    for _ = 1, 50 do
+      if ns.Sync.Waiting() == 0 then break end
+      ns.Sync.Pump()
+    end
+    local assembler, found = P.NewAssembler(), {}
+    for _, part in ipairs(sent) do
+      local payload = P.AddPart(assembler, "x", part, 0)
+      local envelope = payload and P.Decode(payload)
+      if envelope and envelope.t == "EROL" then found[#found + 1] = envelope.d.e end
+    end
+    sent = {}
+    return found
+  end
+
+  T.it("lets a member pick their role for an event and shares it with the guild", function()
+    Reset()
+    Event("Kern", 20, 0, { invites = {
+      { name = "Ran Fred", classFilename = "DRUID", inviteStatus = 6, inviteIsMine = true },
+      { name = "Au Tsch", classFilename = "ROGUE", inviteStatus = 6 },
+      { name = "Makira Farron", classFilename = "PALADIN", inviteStatus = 6 },
+    } })
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("events")
+    Fire("CALENDAR_OPEN_EVENT", "GUILD_EVENT")
+    local view = ns.UI.TabView("events")
+    local d = view.Detail
+    local item = GE.List()[1]
+    sent = {}
+    T.eq(d.Role:IsShown(), true, "signed up: the role button")
+    T.truthy(d.Role:GetText():find("Auto", 1, true), d.Role:GetText())
+    local function InColumn(role, name)
+      for _, label in ipairs(d.Columns[role].Names) do
+        if label:IsShown() and label.invite and label.invite.name == name then return true end
+      end
+      return false
+    end
+    T.eq(InColumn("tank", "Ran Fred"), false)
+    -- the button's menu and the menu on a name: automatic and the three roles
+    local W, menus = ns.Widgets, {}
+    local openMenu = W.OpenMenu
+    W.OpenMenu = function(_, list) menus[#menus + 1] = list end
+    d.Role:GetScript("OnClick")(d.Role)
+    if #menus == 0 then d.Role:GetScript("OnClick")(d.Role) end -- (the first click closed a menu still open)
+    local au
+    for _, label in ipairs(d.Columns.dps.Names) do
+      if label:IsShown() and label.invite and label.invite.name == "Au Tsch" then au = label end
+    end
+    view:NameMenu(au, au.invite)
+    W.OpenMenu = openMenu
+    T.eq(#menus, 2)
+    T.eq(#menus[1], 4)
+    T.eq(menus[1][1].checked, true, "automatic")
+    local roleTitle
+    for _, entry in ipairs(menus[2]) do roleTitle = roleTitle or entry.text == ns.L.EV_MENU_ROLE end
+    T.eq(roleTitle, true, "an officer sets the role of others in the name menu")
+    menus[1][2].onClick() -- tank
+    T.eq(InColumn("tank", "Ran Fred"), true)
+    T.eq(GE.SetRole(item, "Ran Fred", "tank"), true, "again: a newer record")
+    T.truthy(d.Role:GetText():find(ns.L.EV_PICK_TANK, 1, true), d.Role:GetText())
+    local out = RoleMessages()
+    T.eq(#out, 2)
+    T.eq({ out[1][1].k, out[1][1].n, out[1][1].r, out[1][1].by }, { item.key, "Ran Fred", "tank", "Ran Fred" })
+    -- the player holds an officer rank: they may set someone else's role too
+    env.canEdit = false
+    T.eq(GE.CanSetRole(item, "Au Tsch"), true)
+    -- a member sets their own role, an officer someone else's, a member not someone else's
+    Receive("EROL", { e = { { k = item.key, n = "Au Tsch", r = "heal", ts = ns.Now(), by = "Au Tsch" } } }, "Au Tsch")
+    T.eq(GE.Role(item.key, "Au Tsch"), "heal")
+    T.eq(InColumn("heal", "Au Tsch"), true)
+    Receive("EROL", { e = { { k = item.key, n = "Makira Farron", r = "tank", ts = ns.Now(), by = "Au Tsch" } } }, "Au Tsch")
+    T.eq(GE.Role(item.key, "Makira Farron"), nil, "not their own, not an officer")
+    Receive("EROL", { e = { { k = item.key, n = "Au Tsch", r = "dps", ts = ns.Now() + 1, by = "Makira Farron" } } }, "Makira Farron")
+    T.eq(GE.Role(item.key, "Au Tsch"), "dps", "an officer")
+    -- the summary names them; one that lacks them gets them
+    T.eq(ns.EventRoles.Digest(ns.GuildData()).n, 2)
+    env.canEdit = nil
+    ns.UI.SelectTab("chat")
+    T.eq(errors, {})
+  end)
 
   T.it("has a frame that sees every key press and passes it on", function()
     T.eq(GE.MakeCatcher(), true)

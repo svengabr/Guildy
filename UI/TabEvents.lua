@@ -162,6 +162,8 @@ local NAME_ROW = 22
 local FOOTER = 40   -- the row of actions at the bottom
 local REST_ROW = 22 -- a line under the columns (role unknown, tentative, declined, not answered)
 
+local RoleItems -- (below: the role menu, which the detail's role button opens)
+
 local function BuildDetail(view, box)
   local L = ns.L
   local d = ns.CreateFrame("Frame", nil, box)
@@ -197,6 +199,13 @@ local function BuildDetail(view, box)
       if item and self.choice ~= nil then GE.Answer(item, self.choice) end
     end, 110, { small = true })
   end
+
+  -- the player's role for this event, beside the answers while they are signed up (Core/EventRoles.lua)
+  d.Role = W.MenuButton(d, "", function()
+    local item = view:PickedItem()
+    return item and RoleItems(item, ns.PlayerName()) or {}
+  end, 150, 220)
+  W.Tooltip(d.Role, L.EV_MENU_ROLE, L.EV_ROLE_TIP)
 
   -- the count: "25 angemeldet  3 vorläufig  2 abgelehnt", the classes of the signed-up on the right
   d.Total = W.Text(d, "GameFontNormalHuge")
@@ -318,8 +327,11 @@ function UI.SetEventOrder(order)
   if view and view.RenderDetail then view:RenderDetail() end
 end
 
--- The role of a member who answered (their talent spec as Guildy knows it, Core/Events.lua RoleOf)
-local function RoleOfInvite(invite)
+-- The role of a member who answered: the one they (or who may edit) chose for the event (Core/EventRoles.lua),
+-- else their talent spec as Guildy knows it (Core/Events.lua RoleOf)
+local function RoleOfInvite(invite, eventKey)
+  local chosen = eventKey and GE.Role(eventKey, invite.name)
+  if chosen then return chosen end
   local m = ns.Roster and ns.Roster.Find and ns.Roster.Find(invite.name)
   local spec
   if m and ns.GameGear and ns.GameGear.SpecFor then
@@ -338,6 +350,19 @@ local function RoleMark(role, size)
   if not (role and ROLE_COORDS[role] and W.TextureExists(ROLE_ICON)) then return "" end
   size = size or 14
   return ("|T%s:%d:%d:0:0:256:256:%s|t "):format(ROLE_ICON, size, size, ROLE_COORDS[role])
+end
+
+-- The menu entries that set name's role for the event: automatic (by talents) and the three roles
+function RoleItems(item, name, indent)
+  local L = ns.L
+  local record = ns.EventRoles.Record(ns.GuildData(), item.key, name)
+  local chosen = record and record.r or "auto"
+  local items = {}
+  for _, role in ipairs(ns.EventRoles.CHOICES) do
+    items[#items + 1] = { text = (indent or "") .. RoleMark(role ~= "auto" and role or nil) .. L["EV_PICK_" .. role:upper()],
+      checked = chosen == role, onClick = function() GE.SetRole(item, name, role) end }
+  end
+  return items
 end
 
 -- A name that opens the menu on a right-click (Blizzard's menu of an invite)
@@ -427,7 +452,7 @@ local function FillColumn(col, list, lists)
 end
 
 -- The signed-up by role and the rest of the answers; lays out the columns and the lines under them
-local function FillRoster(d, detail)
+local function FillRoster(d, detail, eventKey)
   local L = ns.L
   local byRole = { tank = {}, heal = {}, dps = {}, none = {} }
   local byAnswer = { yes = 0, maybe = {}, standby = {}, no = {}, out = {}, open = {} }
@@ -435,7 +460,7 @@ local function FillRoster(d, detail)
   for _, invite in ipairs(E.Sorted(detail.invites, UI.EventOrder(), ns.Names.Key)) do
     if invite.answer == "yes" then
       byAnswer.yes = byAnswer.yes + 1
-      local role = RoleOfInvite(invite) or "none"
+      local role = RoleOfInvite(invite, eventKey) or "none"
       byRole[role][#byRole[role] + 1] = invite
       if invite.classFile then
         if not byClass[invite.classFile] then classOrder[#classOrder + 1] = invite.classFile end
@@ -876,6 +901,10 @@ local function Build(panel)
             onClick = function() GE.SetStatus(item, current, option.status) end }
         end
       end
+      if (current.answer == "yes" or current.answer == "maybe") and GE.CanSetRole(item, current.name) then
+        items[#items + 1] = { text = L.EV_MENU_ROLE, isTitle = true }
+        for _, entry in ipairs(RoleItems(item, current.name, "   ")) do items[#items + 1] = entry end
+      end
       if not ns.Names.Same(current.name, ns.PlayerName()) then
         items[#items + 1] = { text = blizzard("CALENDAR_INVITELIST_INVITETORAID", L.EV_MENU_INVITE), onClick = function()
           local party = rawget(_G, "C_PartyInfo")
@@ -945,6 +974,22 @@ local function Build(panel)
       end
     end
 
+    -- the own role, while signed up (yes or tentative)
+    local mine
+    for _, invite in ipairs(detail and detail.invites or {}) do
+      if invite.mine or ns.Names.Same(invite.name, ns.PlayerName()) then mine = invite end
+    end
+    local roleShown = mine ~= nil and (mine.answer == "yes" or mine.answer == "maybe") and GE.CanSetRole(item, mine.name)
+    d.Role:SetShown(roleShown)
+    if roleShown then
+      local role = RoleOfInvite(mine, item.key)
+      local chosen = GE.Role(item.key, mine.name)
+      local label = role and L["EV_PICK_" .. role:upper()] or L.EV_ROLE_NONE
+      d.Role:SetText(RoleMark(role) .. (chosen and label or L.EV_ROLE_AUTO:format(label)))
+      d.Role:ClearAllPoints()
+      d.Role:SetPoint("LEFT", previous or d.State, "RIGHT", previous and 8 or 18, 0)
+    end
+
     -- the count, the role columns and the lines under them; a message in their place while nothing is known
     local message
     if not item.answerable then
@@ -961,7 +1006,7 @@ local function Build(panel)
     for _, part in ipairs({ d.Total, d.TotalLabel, d.TotalMaybe, d.TotalNo, d.Classes }) do part:SetShown(roster) end
     for _, col in pairs(d.Columns) do col:SetShown(roster) end
     if roster then
-      FillRoster(d, detail)
+      FillRoster(d, detail, item.key)
     else
       for _, line in ipairs(d.Rest) do line:Hide() end
     end

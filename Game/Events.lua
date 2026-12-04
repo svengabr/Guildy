@@ -403,6 +403,47 @@ function GE.Answer(item, answer)
   return ok == true
 end
 
+-- Roles for an event (Core/EventRoles.lua) ------------------------------------------------------------------
+
+-- Whether by may set the role of someone else for an event: an officer, or the event's creator or a
+-- moderator as the opened event names them
+function GE.RoleAllowed(by, _, eventKey)
+  if ns.Roster.IsOfficer(by) then return true end
+  local detail = cache[eventKey]
+  if not detail then return false end
+  if detail.creator and ns.Names.Same(detail.creator, by) then return true end
+  for _, invite in ipairs(detail.invites or {}) do
+    if ns.Names.Same(invite.name, by) and (invite.mod == "MODERATOR" or invite.mod == "CREATOR") then return true end
+  end
+  return false
+end
+
+-- Whether the player may set name's role for the event: their own always, others' where they may edit it
+function GE.CanSetRole(item, name)
+  if not item or item.started then return false end
+  if ns.Names.Same(name, ns.PlayerName()) then return true end
+  local detail = cache[item.key]
+  return (detail and detail.canEdit) == true or GE.RoleAllowed(ns.PlayerName(), name, item.key)
+end
+
+-- Sets the role of name for the event ("auto", "tank", "heal", "dps"): here at once, then to the guild
+function GE.SetRole(item, name, role)
+  local guild = ns.GuildData()
+  if not (guild and item and GE.CanSetRole(item, name)) then return false end
+  local entry = { k = item.key, n = name, r = role, ts = math.max(ns.Now(), ((ns.EventRoles.Record(guild, item.key, name) or {}).ts or 0) + 1),
+    by = ns.PlayerName() }
+  if not ns.EventRoles.Apply(guild, entry, ns.Now(), function() return true end) then return false end
+  Trace("role %s %s -> %s", item.key, name, role)
+  ns.Fire("EVENTS", "role", item.key)
+  if ns.Sync and ns.Sync.ShareEventRoles then ns.Sync.ShareEventRoles({ entry }) end
+  return true
+end
+
+-- The role chosen for name ("tank" | "heal" | "dps"), nil without one
+function GE.Role(eventKey, name)
+  return ns.EventRoles.Get(ns.GuildData(), eventKey, name)
+end
+
 -- Who may edit the event manages its invites (Blizzard's menu on a name): their status, moderator, removal.
 -- The event must be open; when it is not, it is opened and run(true) comes once it is.
 function GE.WithOpen(item, run)

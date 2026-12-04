@@ -104,6 +104,8 @@ local blacklistOffered = {} -- nameKey of a member -> "mine|theirs" fingerprints
 local newsMessages = 0      -- NEWS messages seen on the channel
 local newsOffered = {}      -- nameKey of a member -> "mine|theirs" fingerprints I offered the news on
 local fameMessages = 0      -- FAME messages seen on the channel
+local rolesMessages = 0     -- EROL messages seen on the channel
+local rolesOffered = {}     -- nameKey of a member -> the pair of digests I offered the event roles on
 local fameOffered = {}      -- nameKey of a member -> "mine|theirs" times I offered the Hall of Fame standard on
 local MAX_BYTES = 14000  -- a message of more parts than Protocol.MAX_PARTS is dropped by its receivers
 local warnedNewer = false
@@ -347,12 +349,13 @@ end
 function Sync.SendSummary()
   local guild = ns.GuildData()
   if not guild then return end
+  ns.EventRoles.Prune(guild, ns.GameEvents.Now()) -- (the roles of events long over go before they are counted)
   -- (b also when nothing of the bank is known yet: "I can take it", so someone offers it)
   local full = { d = P.Digest(guild), s = ns.Stats.Digest(guild), f = ns.Family.Digest(guild),
     b = ns.Bank.Digest(guild.bank) or { at = 0, ts = 0, n = 0 }, j = ns.Tenure.Digest(guild.joined),
     c = ns.Cooldowns.Digest(guild.cooldowns, ns.Now()), g = ns.Gear.Digest(guild.gear, ns.Now()),
     k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist),
-    n = ns.News.Digest(ns.GameNews.Fresh()), h = ns.FameStandard.Digest(guild) }
+    n = ns.News.Digest(ns.GameNews.Fresh()), h = ns.FameStandard.Digest(guild), e = ns.EventRoles.Digest(guild) }
   local entries = 0
   for _, field in ipairs(SUMMARY_MAPS) do
     for _ in pairs(type(full[field]) == "table" and full[field] or {}) do entries = entries + 1 end
@@ -458,6 +461,50 @@ ns.On("ROSTER", function()
   local waiting = fameWaiting
   fameWaiting = {}
   for _, rec in ipairs(waiting) do ns.SafeCall(ApplyFame, rec) end
+end)
+
+-- The roles members chose for guild events (Core/EventRoles.lua): the given choices, or all known ones
+function Sync.ShareEventRoles(entries)
+  if entries then
+    Send("EROL", { e = entries })
+    return
+  end
+  local guild = ns.GuildData()
+  if not guild then return end
+  local before = rolesMessages
+  local function still() return rolesMessages == before end
+  for _, list in ipairs(ns.EventRoles.Wire(guild)) do Send("EROL", { e = list }, { still = still }) end
+end
+
+-- Before the roster is there nobody counts as officer: choices wait for it (at most 10 messages)
+local rolesWaiting = {}
+
+local function ApplyEventRoles(list)
+  local guild = ns.GuildData()
+  if not guild or type(list) ~= "table" then return end
+  local taken = false
+  for i = 1, math.min(#list, ns.EventRoles.MAX_WIRE) do
+    if ns.EventRoles.Apply(guild, list[i], ns.Now(), ns.GameEvents.RoleAllowed) then taken = true end
+  end
+  if taken then ns.Fire("EVENTS", "role") end
+end
+
+local function OnEventRoles(data)
+  local guild = ns.GuildData()
+  if not guild or (ns.Anon and ns.Anon.on) or type(data) ~= "table" then return end
+  rolesMessages = rolesMessages + 1
+  if #ns.Roster.Members() == 0 then
+    if #rolesWaiting < 10 then rolesWaiting[#rolesWaiting + 1] = data.e end
+    return
+  end
+  ApplyEventRoles(data.e)
+end
+
+ns.On("ROSTER", function()
+  if #rolesWaiting == 0 or #ns.Roster.Members() == 0 then return end
+  local waiting = rolesWaiting
+  rolesWaiting = {}
+  for _, list in ipairs(waiting) do ns.SafeCall(ApplyEventRoles, list) end
 end)
 
 -- Claims the guild chat reminder of an event (Game/Events.lua)
@@ -750,6 +797,20 @@ local function OnSummary(data, sender)
       C_Timer.After(9 + math.random() * 8, function()
         if fameMessages > before then return end -- someone else sent theirs meanwhile
         Sync.ShareFame()
+      end)
+    end
+  end
+  -- the event roles the same way (a Guildy before them sends no e and could not use them)
+  if whole and type(data.e) == "table" then
+    local myRoles = ns.EventRoles.Digest(guild)
+    local pair = myRoles.n .. "/" .. myRoles.m .. "/" .. myRoles.s .. "|" .. tostring(data.e.n) .. "/" .. tostring(data.e.m)
+      .. "/" .. tostring(data.e.s)
+    if ns.EventRoles.Ahead(myRoles, data.e) and rolesOffered[senderKey] ~= pair then
+      rolesOffered[senderKey] = pair
+      local before = rolesMessages
+      C_Timer.After(11 + math.random() * 8, function()
+        if rolesMessages > before then return end -- someone else sent theirs meanwhile
+        Sync.ShareEventRoles()
       end)
     end
   end
@@ -1059,7 +1120,7 @@ end
 
 local HANDLERS = { SUM = OnSummary, PROF = OnProfessions, STAT = OnStats, FAM = OnFamily, BANK = OnBank, JOIN = OnJoined, CD = OnCooldowns,
   GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim, NEWS = OnNews,
-  FAME = OnFame }
+  FAME = OnFame, EROL = OnEventRoles }
 
 -- CHAT_MSG_ADDON: prefix, text, channel, sender
 function Sync.OnAddonMessage(prefix, text, channel, sender)
