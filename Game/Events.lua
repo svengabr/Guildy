@@ -513,7 +513,7 @@ end
 local function EventLine(text, title, stamp)
   local L = ns.L
   local _, _, _, h, mi = E.Civil(stamp)
-  return text:format(title, E.ShortDate(stamp, GE.DayNames(), L.EV_MONTH_FIRST == "1"), E.Clock(h, mi))
+  return text:format(title, E.ShortDate(stamp, GE.DayNames(), ns.DateStyle()), E.Clock(h, mi))
 end
 
 local function CreatedLine(title, stamp) return EventLine(ns.L.EV_ANNOUNCE, title, stamp) end

@@ -287,7 +287,7 @@ end
 
 local function ShortDate(ts)
   local date = rawget(_G, "date") or os.date
-  return date(ns.L.DATE_SHORT, ts)
+  return date(ns.DateFormat(), ts)
 end
 
 -- The tiles of a page: the player's choice (UI/FamePicker.lua), else the guild's, else the page's default

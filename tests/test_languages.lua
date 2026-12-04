@@ -146,8 +146,13 @@ T.describe("Language", function()
   T.it("writes the chat's day divider in the language's date order", function()
     local world = World("frFR")
     world.Start()
-    T.eq(world.ns.L.DATE_LONG, "%d/%m/%Y")
-    T.eq(world.ns.L.DATE_SHORT, "%d/%m")
-    T.eq(world.ns.LocaleTables.deDE.DATE_LONG, "%d.%m.%Y")
+    T.eq(world.ns.DateFormat(true), "%d/%m/%Y")
+    T.eq(world.ns.DateFormat(), "%d/%m")
+    T.eq(world.ns.LocaleTables.deDE.DATE_STYLE, "dot")
+    world.ns.Settings().dateStyle = "us"
+    T.eq(world.ns.DateFormat(true), "%m/%d/%Y")
+    world.ns.Settings().dateStyle = "bogus"
+    T.eq(world.ns.DateFormat(), "%d/%m")
+    world.ns.Settings().dateStyle = nil
   end)
 end)

@@ -377,8 +377,8 @@ function ScorePanel.Show(owner, memberKey, anchor)
   Line(panel.Chars, #names > 1)
   local from, to = tonumber(d.fromDay), tonumber(d.toDay)
   if from and to then
-    panel.Window:SetText(L.SCORE_WINDOW:format(ns.GameStats.Date(L.DATE_SHORT, A.DayTime(from)),
-      ns.GameStats.Date(L.DATE_LONG, A.DayTime(to)), to - from))
+    panel.Window:SetText(L.SCORE_WINDOW:format(ns.GameStats.Date(ns.DateFormat(), A.DayTime(from)),
+      ns.GameStats.Date(ns.DateFormat(true), A.DayTime(to)), to - from))
   end
   Line(panel.Window, from ~= nil and to ~= nil)
   panel:SetHeight(y - 1 + PANEL_PAD)

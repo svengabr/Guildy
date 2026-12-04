@@ -114,7 +114,7 @@ function Roster.TenureText(m, long)
     return m.joinedExact and span or L.SINCE_AT_LEAST_TODAY
   end
   -- (noon of that day: the same date in every time zone the guild plays in)
-  local date = ns.GameStats.Date(L.DATE_LONG, m.joinedDay * 86400 + 43200)
+  local date = ns.GameStats.Date(ns.DateFormat(true), m.joinedDay * 86400 + 43200)
   return (m.joinedExact and date or L.SINCE_AT_LEAST:format(date)) .. L.SEP .. span
 end
 

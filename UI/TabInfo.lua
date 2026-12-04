@@ -124,7 +124,7 @@ local function DayText(at)
   local day = DayOf(at)
   if day == DayOf(now) then return ns.L.NEWS_TODAY end
   if day == DayOf(now - 86400) then return ns.L.NEWS_YESTERDAY end
-  return date(ns.L.DATE_SHORT, at)
+  return date(ns.DateFormat(), at)
 end
 
 local function BlockText(row)

@@ -178,11 +178,12 @@ function Events.RoleOf(spec, classFile)
   return nil
 end
 
--- "Fr 04.12." (monthFirst: "Fri 12/04")
-function Events.ShortDate(stamp, dayNames, monthFirst)
+-- "Fr 04.12." (style "slash": "Fr 04/12", "us" or true: "Fri 12/04"; ns.DateStyle)
+function Events.ShortDate(stamp, dayNames, style)
   local _, m, d = Events.Civil(stamp)
   local day = dayNames[Events.Weekday(stamp)] or ""
-  if monthFirst then return ("%s %02d/%02d"):format(day, m, d) end
+  if style == true or style == "us" then return ("%s %02d/%02d"):format(day, m, d) end
+  if style == "slash" then return ("%s %02d/%02d"):format(day, d, m) end
   return ("%s %02d.%02d."):format(day, d, m)
 end
 

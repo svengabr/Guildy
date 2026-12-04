@@ -19,6 +19,24 @@ function ns.Settings()
   return db and db.settings or {}
 end
 
+-- How dates show: "dot" 04.12.2026, "slash" 04/12/2026, "us" 12/04/2026. settings.dateStyle; nil follows
+-- the language (its DATE_STYLE).
+ns.DATE_STYLES = { "dot", "slash", "us" }
+local DATE_FORMATS = { dot = { "%d.%m.%Y", "%d.%m." }, slash = { "%d/%m/%Y", "%d/%m" }, us = { "%m/%d/%Y", "%m/%d" } }
+
+function ns.DateStyle()
+  local chosen = ns.Settings().dateStyle
+  if DATE_FORMATS[chosen] then return chosen end
+  local own = ns.L and ns.L.DATE_STYLE
+  return DATE_FORMATS[own] and own or "dot"
+end
+
+-- The date() format of a date with the year (long) or without it
+function ns.DateFormat(long, style)
+  local formats = DATE_FORMATS[style or ns.DateStyle()] or DATE_FORMATS.dot
+  return long and formats[1] or formats[2]
+end
+
 function ns.Version()
   local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
   local version = getMeta and getMeta(ns.ADDON, "Version")

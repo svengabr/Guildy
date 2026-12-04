@@ -60,7 +60,7 @@ end
 local function DateText(stamp)
   local L = ns.L
   local _, _, _, h, mi = E.Civil(stamp)
-  return E.ShortDate(stamp, GE.DayNames(), L.EV_MONTH_FIRST == "1"), E.Clock(h, mi)
+  return E.ShortDate(stamp, GE.DayNames(), ns.DateStyle()), E.Clock(h, mi)
 end
 
 -- "Server 20:00" for a time shown shifted (GE.Shift), with the date when it is another day there; nil without
@@ -1094,7 +1094,7 @@ local function Build(panel)
       f.WhenLabel:SetPoint("TOPLEFT", f.TypeLabel, "BOTTOMLEFT", 0, -20)
     end
     local now, today = GE.Now(), FormToday()
-    f.Date:SetText(E.ShortDate((f.day or today) * 1440, GE.DayNames(), L.EV_MONTH_FIRST == "1"))
+    f.Date:SetText(E.ShortDate((f.day or today) * 1440, GE.DayNames(), ns.DateStyle()))
     f.Hour:SetText(("%02d"):format(f.hour or 0))
     f.Minute:SetText(("%02d"):format(f.minute or 0))
     f.Prev:SetEnabled((f.day or today) > today)

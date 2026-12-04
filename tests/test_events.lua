@@ -84,6 +84,8 @@ T.describe("Events", function()
 
   T.it("writes dates and times short", function()
     T.eq(E.ShortDate(E.Stamp(2026, 12, 4, 20, 0), DAYS), "Fr 04.12.")
+    T.eq(E.ShortDate(E.Stamp(2026, 12, 4, 20, 0), DAYS, "slash"), "Fr 04/12")
+    T.eq(E.ShortDate(E.Stamp(2026, 12, 4, 20, 0), DAYS, "us"), "Fr 12/04")
     T.eq(E.Clock(20, 0), "20:00")
     T.eq(E.Clock(7, 5), "07:05")
     T.eq(E.Key("Kern", 12), "Kern@12")

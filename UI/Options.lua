@@ -97,6 +97,32 @@ function UI.OverviewPhaseItems()
   return items
 end
 
+-- How dates show (ns.DateStyle): automatic (the language's order) or one of the three, each named by
+-- today's date written that way
+local function DateSample(style)
+  local date = rawget(_G, "date") or os.date
+  return date(ns.DateFormat(true, style), ns.Now())
+end
+
+local function DateText(style)
+  if style then return DateSample(style) end
+  return ns.L.OPTIONS_DATE_AUTO:format(DateSample(ns.DateStyle()))
+end
+
+function UI.DateStyleItems()
+  local chosen = ns.Settings().dateStyle
+  local items = {}
+  for _, style in ipairs({ false, unpack(ns.DATE_STYLES) }) do
+    local value = style or nil
+    items[#items + 1] = { text = DateText(value), checked = chosen == value, onClick = function()
+      ns.Settings().dateStyle = value
+      if options and options.Panels and options.Panels.general then options.Panels.general:Refresh() end
+      for _, key in ipairs({ "events", "chat", "info", "fame", "members" }) do RefreshTab(key) end
+    end }
+  end
+  return items
+end
+
 local function Percent(scale)
   return math.floor(scale * 100 + 0.5) .. "%"
 end
@@ -155,9 +181,17 @@ local function BuildGeneral(panel)
   panel.Phase:SetPoint("TOP", phaseLabel, "TOP", 0, 6)
   W.Tooltip(panel.Phase, L.OPTIONS_PHASE, L.OPTIONS_PHASE_TIP)
 
-  -- how large the window and its texts are, under the overview choice and in line with it
+  -- how dates show, under the overview choice and in line with it
+  local dateLabel = W.Text(panel, "GameFontHighlightSmall", L.OPTIONS_DATE)
+  dateLabel:SetPoint("TOPLEFT", phaseLabel, "BOTTOMLEFT", 0, -24)
+  panel.Date = W.MenuButton(panel, "", UI.DateStyleItems, 190, 240)
+  panel.Date:SetPoint("LEFT", panel.Tooltip, "LEFT", 0, 0)
+  panel.Date:SetPoint("TOP", dateLabel, "TOP", 0, 6)
+  W.Tooltip(panel.Date, L.OPTIONS_DATE, L.OPTIONS_DATE_TIP)
+
+  -- how large the window and its texts are, under the date choice and in line with it
   local scaleLabel = W.Text(panel, "GameFontHighlightSmall", L.OPTIONS_SCALE)
-  scaleLabel:SetPoint("TOPLEFT", phaseLabel, "BOTTOMLEFT", 0, -24)
+  scaleLabel:SetPoint("TOPLEFT", dateLabel, "BOTTOMLEFT", 0, -24)
   -- a slider up to the largest size that fits the screen. The size changes when the mouse lets go:
   -- this window grows with Guildy's, and a slider that moves under the mouse cannot be dragged
   panel.ScaleValue = W.Text(panel, "GameFontNormalSmall")
@@ -222,6 +256,7 @@ local function BuildGeneral(panel)
     self.Language:SetText(LanguageText(ns.Settings().language))
     local phase = ns.Settings().overviewPhase
     self.Phase:SetText(phase == "level" and L.PHASE_LEVEL or phase == "endgame" and L.PHASE_ENDGAME or L.OPTIONS_PHASE_AUTO)
+    self.Date:SetText(DateText(ns.Settings().dateStyle))
     self.Scale:Set(UI.Scale())
     self.ScaleValue:SetText(Percent(UI.Scale()))
     self.Ding:SetChecked(ns.Settings().ding60 ~= false)
