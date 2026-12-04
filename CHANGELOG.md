@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.25.0
+
+- New: pick your role for a guild event. While you are signed up, the role button at the top right of the
+  event says which role you come as: Automatic (from your talents, as before), Tank, Healer or Damage. Flex
+  players stay in the column they signed up for, whatever spec they are in. Officers and the event's creator
+  or moderators set someone else's role from the right-click menu on their name. Other Guildy users see the
+  choice; members without Guildy are still sorted by their talents.
+- New: the signed-up are listed in the order they answered, so who signed up first stands on top. A name's
+  tooltip says when they answered; a click on a role heading switches to A-Z and back.
+- New: the date order is an option (Options, General, "Dates"): 04.12.2026, 04/12/2026 or 12/04/2026, or
+  Automatic, which follows the language. It counts in every tab. English now shows the month first
+  everywhere, not only in the Events tab. Thanks to the CurseForge comment that asked for these three!
+- New: an optional Class column in the members list, next to the name; add it with the + at the end of the
+  headings. Thanks to doctor-paxmor for the pull request!
+- Fixed: two movements close together near the top of the bank chart no longer print their names on top of
+  each other. Thanks to doctor-paxmor for the fix!
+
 ## 1.24.0
 
 - New: officers can set a guild standard for the Hall of Fame. In Customize, the Preset menu's "Set my view
