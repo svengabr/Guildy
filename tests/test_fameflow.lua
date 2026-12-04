@@ -75,9 +75,12 @@ T.describe("Hall of Fame guild standard between Guildy users", function()
 
   T.it("offers officers to set it in the Customize menu", function()
     local view = View()
-    T.eq(Labels(view.PresetList()), { L.OPTIONS_RESTORE, L.FAME_STANDARD_SET })
+    local list = view.PresetList()
+    T.eq(Labels(list), { L.FAME_PRESET_PAGE, L.FAME_STANDARD_SHIPPED, L.FAME_PRESET_GUILD, L.FAME_STANDARD_SET })
+    T.eq(list[1].title, true)
+    T.eq(list[2].checked, true, "the page shows what Guildy ships")
     officerOrders[2] = nil -- (Ran Fred's rank no longer is an officer rank)
-    T.eq(Labels(view.PresetList()), { L.OPTIONS_RESTORE })
+    T.eq(Labels(view.PresetList()), { L.FAME_PRESET_PAGE, L.FAME_STANDARD_SHIPPED })
     officerOrders[2] = true
     T.eq(errors, {})
   end)
@@ -85,7 +88,15 @@ T.describe("Hall of Fame guild standard between Guildy users", function()
   T.it("publishes what the officer sees with one FAME message", function()
     ns.Settings().fameTiles = { general = { 98, 107 } }
     now = now + 10
-    T.eq(ns.UI.Fame.Publish(false), true)
+    -- from the menu, after asking
+    local set = View().PresetList()[4]
+    T.eq(set[1], L.FAME_STANDARD_SET)
+    set[3]()
+    local dialog = env.GuildyConfirm
+    T.eq(dialog:IsShown(), true)
+    T.eq(dialog.Text:GetText(), L.FAME_STANDARD_SET_CONFIRM)
+    T.eq(ns.GuildData().fameStandard, nil, "not before OK")
+    dialog.Ok:GetScript("OnClick")(dialog.Ok)
     local rec = ns.GuildData().fameStandard
     T.eq(rec.by, "Ran Fred")
     T.eq(rec.ts, now)
@@ -96,8 +107,13 @@ T.describe("Hall of Fame guild standard between Guildy users", function()
     T.eq(#messages, 1)
     T.eq(messages[1].h.p.general.t, { 98, 107 })
     local view = View()
-    T.eq(Labels(view.PresetList()), { L.FAME_STANDARD_RESTORE, L.FAME_STANDARD_SHIPPED, L.FAME_STANDARD_SET,
-      L.FAME_STANDARD_REMOVE })
+    local list = view.PresetList()
+    T.eq(#list, 7)
+    T.eq(Labels(list), { L.FAME_PRESET_PAGE, L.FAME_STANDARD_RESTORE, L.FAME_STANDARD_SHIPPED, L.FAME_PRESET_GUILD,
+      L.FAME_STANDARD_SET, L.FAME_STANDARD_REMOVE, list[7][1] })
+    T.eq(list[2].checked, false, "own tiles on the page")
+    T.eq(list[7].info, true)
+    T.truthy(list[7][1]:find("Ran Fred", 1, true), "names who set it")
     T.eq(view.StandardHint:IsShown(), false, "the publisher is not asked")
     ns.Settings().fameTiles = nil
     T.eq(errors, {})
@@ -185,13 +201,17 @@ T.describe("Hall of Fame guild standard between Guildy users", function()
 
   T.it("removes it with a record that keeps older copies out", function()
     now = now + 10
-    T.eq(ns.UI.Fame.Publish(true), true)
+    local remove = View().PresetList()[6]
+    T.eq(remove[1], L.FAME_STANDARD_REMOVE)
+    remove[3]()
+    T.eq(env.GuildyConfirm.Text:GetText(), L.FAME_STANDARD_REMOVE_CONFIRM)
+    env.GuildyConfirm.Ok:GetScript("OnClick")(env.GuildyConfirm.Ok)
     T.eq(ns.FameStandard.Active(ns.GuildData().fameStandard), false)
     T.eq(ns.UI.Fame.Chosen("fameTiles", "general"), nil)
     T.eq(#Messages("FAME"), 1)
     Receive("FAME", { h = Standard("Makira Farron", now - 5, { 60 }) }, "Makira-Farron")
     T.eq(ns.FameStandard.Active(ns.GuildData().fameStandard), false)
-    T.eq(Labels(View().PresetList()), { L.OPTIONS_RESTORE, L.FAME_STANDARD_SET })
+    T.eq(Labels(View().PresetList()), { L.FAME_PRESET_PAGE, L.FAME_STANDARD_SHIPPED, L.FAME_PRESET_GUILD, L.FAME_STANDARD_SET })
     T.eq(errors, {})
   end)
 end)

@@ -121,6 +121,15 @@ for themselves.
   is ignored; from an officer is taken and the tiles of the page follow it while own tiles win; a SUM with an
   older `h` is offered the record once; Adopt drops own parts.
 
+## Follow-up 2026-12-04: the Preset menu
+
+Sven saw the first build in game: the menu was 180 px wide (a label broke onto a second line), the four
+entries looked alike although two change what the whole guild sees, and nothing said who set the standard.
+Agreed with him: menus grow to their longest label (`W.OpenMenu`, up to 420 px); two headings, "Reset this
+page" (guild standard ✓ / as Guildy ships it) and "For the whole guild" (officers: "Set my view as the
+standard", "Remove the standard"; everyone: a grey line "Standard by <name>, <date>"); the check marks what
+the page shows while the player changed nothing on it; setting and removing ask first (`UI.Confirm`).
+
 ## Left to the builder
 
 Exact wording of the texts, the placement of the hint buttons, the chat line after publishing.

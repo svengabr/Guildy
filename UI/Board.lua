@@ -797,7 +797,8 @@ function UI.Board(parent, opts)
 
   -- "Customize" in the title bar while the page shows, and the presets while customizing (W.EditTools).
   -- presets: { { name, layout or nil for the default, what else it does (a function) or nil, keep = true
-  -- to only do that and leave the layout as it is } }, or a function giving them when the menu opens
+  -- to only do that and leave the layout as it is, checked = true for the one that shows } }, or a function
+  -- giving them when the menu opens. { name, title = true } is a heading, { name, info = true } a grey line.
   function board:Controls(page, presets)
     self.Tools = W.EditTools(page, function()
       board:SetEditing(not board.editing)
@@ -805,10 +806,16 @@ function UI.Board(parent, opts)
     end, presets and function()
       local items = {}
       for _, preset in ipairs(type(presets) == "function" and presets() or presets) do
-        items[#items + 1] = { text = preset[1], onClick = function()
-          if preset[3] then preset[3]() end
-          if not preset.keep then board:Preset(preset[2]) end
-        end }
+        if preset.title then
+          items[#items + 1] = { text = preset[1], isTitle = true }
+        elseif preset.info then
+          items[#items + 1] = { text = preset[1], disabled = true }
+        else
+          items[#items + 1] = { text = preset[1], checked = preset.checked, onClick = function()
+            if preset[3] then preset[3]() end
+            if not preset.keep then board:Preset(preset[2]) end
+          end }
+        end
       end
       return items
     end or nil, L.BOARD_EDIT_TIP)

@@ -381,22 +381,45 @@ local function Build(panel)
     grow = function(delta) return UI.GrowWindow(delta) end,
   })
   view.board = grid
-  -- "Customize" in the title bar, as on every tab; its first preset brings the page back to the guild
-  -- standard or, without one, to what Guildy ships: boxes, tiles and title cards. While the guild has a
-  -- standard a second one brings back what Guildy ships; officers publish or remove the standard there.
+  -- "Customize" in the title bar, as on every tab. Its menu in two parts: "Reset this page" brings the
+  -- page back to the guild standard or to what Guildy ships (boxes, tiles and title cards; the check marks
+  -- what it shows while the player changed nothing on it), "For the whole guild" names who set the standard
+  -- and lets officers set or remove it, each after asking (it changes what everyone sees).
+  local function OwnOn(key)
+    local settings = ns.Settings()
+    for _, setting in pairs(ns.FameStandard.PARTS) do
+      if type(settings[setting]) == "table" and settings[setting][key] ~= nil then return true end
+    end
+    return false
+  end
   function view.PresetList()
     local key = Page(view.page).key
+    local guild = ns.GuildData()
     local standard = HasStandard()
-    local list = { { standard and L.FAME_STANDARD_RESTORE or L.OPTIONS_RESTORE, nil,
-      function() UI.FamePicker.Restore(key) end } }
+    local untouched = not OwnOn(key)
+    local list = { { L.FAME_PRESET_PAGE, title = true } }
     if standard then
+      list[#list + 1] = { L.FAME_STANDARD_RESTORE, nil, function() UI.FamePicker.Restore(key) end, checked = untouched }
       list[#list + 1] = { L.FAME_STANDARD_SHIPPED, UI.FAME_LAYOUTS[key], function() UI.FamePicker.Shipped(key) end }
+    else
+      list[#list + 1] = { L.FAME_STANDARD_SHIPPED, nil, function() UI.FamePicker.Restore(key) end, checked = untouched }
     end
-    if ns.Roster.IsOfficer(ns.PlayerName()) then
-      list[#list + 1] = { L.FAME_STANDARD_SET, nil, function() UI.Fame.Publish(false) end, keep = true }
+    local officer = ns.Roster.IsOfficer(ns.PlayerName())
+    if officer or standard then list[#list + 1] = { L.FAME_PRESET_GUILD, title = true } end
+    if officer then
+      list[#list + 1] = { L.FAME_STANDARD_SET, nil, function()
+        UI.Confirm(L.FAME_STANDARD_SET_CONFIRM, { run = function() UI.Fame.Publish(false) end }, L.FAME_STANDARD_SET_OK)
+      end, keep = true }
       if standard then
-        list[#list + 1] = { L.FAME_STANDARD_REMOVE, nil, function() UI.Fame.Publish(true) end, keep = true }
+        list[#list + 1] = { L.FAME_STANDARD_REMOVE, nil, function()
+          UI.Confirm(L.FAME_STANDARD_REMOVE_CONFIRM, { run = function() UI.Fame.Publish(true) end },
+            L.FAME_STANDARD_REMOVE_OK, true)
+        end, keep = true }
       end
+    end
+    if standard then
+      local rec = guild.fameStandard
+      list[#list + 1] = { L.FAME_STANDARD_BY:format(rec.by, ShortDate(rec.ts)), info = true }
     end
     return list
   end
