@@ -138,6 +138,7 @@ T.describe("Level 60", function()
     local asked, logs = 0, 0
     w.env.C_GuildInfo.GuildRoster = function() asked = asked + 1 end
     w.env.QueryGuildEventLog = function() logs = logs + 1 end
+    w.env.GetTime = function() return 1030 end -- the ticker's first round, 30 s after the login's request
     ticker.fn()
     T.eq({ asked, logs }, { 1, 0 })
     w.ns.Settings().ding60 = false

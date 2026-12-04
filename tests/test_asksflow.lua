@@ -39,4 +39,28 @@ T.describe("Throttle messages", function()
     T.eq(reports, {})
     T.eq(errors, {})
   end)
+
+  -- reported 2026-12-04: "too fast" 0.7 s after QueryGuildEventLog, with GuildRoster x2 in the 10 s
+  -- before (forced requests from several parts went out at once)
+  T.it("lets one roster and one event log out per gap, however many parts ask, and none is lost", function()
+    clock = clock + 100
+    local rosters, logs = 0, 0
+    local roster, log = world.env.C_GuildInfo.GuildRoster, world.env.QueryGuildEventLog
+    world.env.C_GuildInfo.GuildRoster = function() rosters = rosters + 1 end
+    world.env.QueryGuildEventLog = function() logs = logs + 1 end
+    ns.Roster.Request(true, true) -- the ding poll
+    clock = clock + 3
+    ns.Roster.Request(true) -- a guild change
+    ns.Roster.RequestSoon() -- a chat line
+    ns.Roster.RequestEventLog() -- the Info tab shown
+    ns.Roster.RequestEventLog() -- the Overview tab shown
+    T.eq({ rosters, logs }, { 1, 1 })
+    RunTimers() -- the gaps are over: what was asked for meanwhile goes out once each
+    T.eq({ rosters, logs }, { 2, 2 })
+    clock = clock + 40
+    ns.Roster.RequestEventLog()
+    T.eq(logs, 3)
+    world.env.C_GuildInfo.GuildRoster, world.env.QueryGuildEventLog = roster, log
+    T.eq(errors, {})
+  end)
 end)
