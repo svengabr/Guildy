@@ -970,6 +970,7 @@ ns.LocaleTables.koKR = {
   EV_DAY_7 = "일",
   DATE_STYLE = "us", -- how dates show unless the player picks (dot 04.12.2026, slash 04/12/2026, us 12/04/2026)
   EV_ANSWERED_AT = "응답: %s",
+  EV_CREATED_IT = "일정을 만들었습니다",
   EV_ORDER_NAME = "이름순",
   EV_ORDER_SIGNUP = "신청순",
   EV_ORDER_TO_SIGNUP = "클릭하면 먼저 응답한 순서로 정렬합니다.",

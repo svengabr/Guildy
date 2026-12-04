@@ -970,6 +970,7 @@ ns.LocaleTables.enUS = {
   EV_DAY_7 = "Sun",
   DATE_STYLE = "us", -- how dates show unless the player picks (dot 04.12.2026, slash 04/12/2026, us 12/04/2026)
   EV_ANSWERED_AT = "Answered %s",
+  EV_CREATED_IT = "Created the event",
   EV_ORDER_NAME = "Sorted A-Z",
   EV_ORDER_SIGNUP = "Sorted by sign-up",
   EV_ORDER_TO_SIGNUP = "Click to sort by who answered first.",

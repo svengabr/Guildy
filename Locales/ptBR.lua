@@ -969,6 +969,7 @@ ns.LocaleTables.ptBR = {
   EV_DAY_7 = "dom",
   DATE_STYLE = "slash", -- how dates show unless the player picks (dot 04.12.2026, slash 04/12/2026, us 12/04/2026)
   EV_ANSWERED_AT = "Respondeu em %s",
+  EV_CREATED_IT = "Criou o evento",
   EV_ORDER_NAME = "Ordem A-Z",
   EV_ORDER_SIGNUP = "Ordem de inscrição",
   EV_ORDER_TO_SIGNUP = "Clique para ordenar por quem respondeu primeiro.",

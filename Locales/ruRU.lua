@@ -970,6 +970,7 @@ ns.LocaleTables.ruRU = {
   EV_DAY_7 = "Вс",
   DATE_STYLE = "dot", -- how dates show unless the player picks (dot 04.12.2026, slash 04/12/2026, us 12/04/2026)
   EV_ANSWERED_AT = "Ответил: %s",
+  EV_CREATED_IT = "Создал событие",
   EV_ORDER_NAME = "По алфавиту",
   EV_ORDER_SIGNUP = "По записи",
   EV_ORDER_TO_SIGNUP = "Нажмите, чтобы сортировать по времени ответа.",

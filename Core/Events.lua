@@ -178,15 +178,24 @@ function Events.RoleOf(spec, classFile)
   return nil
 end
 
--- The answers in the order the Events tab lists them: "signup" (who answered first stands first; answers
--- the calendar gives no time for come last) or "name". key(name): the sort key of a name. A new list.
+-- The answers in the order the Events tab lists them: "signup" (who answered first stands first; the
+-- creator, who never answers and has no time, before everyone; other answers without a time last) or
+-- "name". key(name): the sort key of a name. A new list.
+local function Rank(invite)
+  if invite.at then return 1, invite.at end
+  if invite.mod == "CREATOR" then return 0, 0 end
+  return 2, 0
+end
+
 function Events.Sorted(invites, order, key)
   local list = {}
   for i, invite in ipairs(invites or {}) do list[i] = invite end
   table.sort(list, function(a, b)
-    if order ~= "name" and a.at ~= b.at then
-      if a.at and b.at then return a.at < b.at end
-      return a.at ~= nil
+    if order ~= "name" then
+      local ra, ta = Rank(a)
+      local rb, tb = Rank(b)
+      if ra ~= rb then return ra < rb end
+      if ta ~= tb then return ta < tb end
     end
     return key(a.name) < key(b.name)
   end)

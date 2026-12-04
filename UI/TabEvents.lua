@@ -383,11 +383,15 @@ local function NameButton(parent, font)
   -- when they answered, on the player's clock like the event's own time
   button:SetScript("OnEnter", function(self)
     local invite = self.invite
-    if not (invite and invite.at) then return end
-    local date, clock = ShownDate(invite.at)
+    if not invite then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(W.ClassName(invite.name, invite.classFile))
-    GameTooltip:AddLine(ns.L.EV_ANSWERED_AT:format(date .. ", " .. clock), 1, 1, 1, true)
+    if invite.at then
+      local date, clock = ShownDate(invite.at)
+      GameTooltip:AddLine(ns.L.EV_ANSWERED_AT:format(date .. ", " .. clock), 1, 1, 1, true)
+    elseif invite.mod == "CREATOR" then
+      GameTooltip:AddLine(ns.L.EV_CREATED_IT, 1, 1, 1, true) -- (the calendar keeps no answer time for the creator)
+    end
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave", function() GameTooltip:Hide() end)

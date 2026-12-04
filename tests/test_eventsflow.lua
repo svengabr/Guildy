@@ -773,6 +773,7 @@ T.describe("Guild events", function()
     local function At(h, mi) return { year = 2026, month = 12, monthDay = 3, hour = h, minute = mi } end
     Event("Kern", 20, 0, { invites = {
       { name = "Aa Erster", classFilename = "MAGE", inviteStatus = 6, answered = At(18, 30) },
+      { name = "Yy Macher", classFilename = "MAGE", inviteStatus = 3, modStatus = "CREATOR" },
       { name = "Bb Ohne", classFilename = "MAGE", inviteStatus = 6 },
       { name = "Zz Frueh", classFilename = "MAGE", inviteStatus = 6, answered = At(9, 5) },
     } })
@@ -788,17 +789,19 @@ T.describe("Guild events", function()
       end
       return table.concat(list, ", ")
     end
-    T.eq(Names(), "Zz Frueh, Aa Erster, Bb Ohne", "who answered first; no time last")
+    T.eq(Names(), "Yy Macher, Zz Frueh, Aa Erster, Bb Ohne", "the creator, who answered first; no time last")
     T.truthy(col.Head:GetText():find("1-2-3", 1, true))
     -- the tooltip of a name says when they answered
     local lines, addLine = {}, env.GameTooltip.AddLine
     env.GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
     col.Names[1]:GetScript("OnEnter")(col.Names[1])
+    col.Names[2]:GetScript("OnEnter")(col.Names[2])
     env.GameTooltip.AddLine = addLine
-    T.truthy(lines[1] and lines[1]:find("Do 03.12., 09:05", 1, true), tostring(lines[1]))
+    T.eq(lines[1], ns.L.EV_CREATED_IT)
+    T.truthy(lines[2] and lines[2]:find("Do 03.12., 09:05", 1, true), tostring(lines[2]))
     col.Sort:GetScript("OnClick")(col.Sort)
     T.eq(ns.Settings().eventOrder, "name")
-    T.eq(Names(), "Aa Erster, Bb Ohne, Zz Frueh")
+    T.eq(Names(), "Aa Erster, Bb Ohne, Yy Macher, Zz Frueh")
     T.truthy(col.Head:GetText():find("A-Z", 1, true))
     col.Sort:GetScript("OnClick")(col.Sort)
     T.eq(ns.Settings().eventOrder, nil)

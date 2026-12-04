@@ -92,6 +92,8 @@ T.describe("Events", function()
     T.eq(Names(E.Sorted(list, "signup", key)), "cba")
     T.eq(Names(E.Sorted(list, "name", key)), "abc")
     T.eq(Names(list), "bac", "the list itself stays")
+    local withCreator = { { name = "b", at = 20 }, { name = "z", mod = "CREATOR" }, { name = "a" } }
+    T.eq(Names(E.Sorted(withCreator, "signup", key)), "zba", "the creator first, no time last")
     T.eq(E.ResponseStamp({ year = 0, month = 0, monthDay = 0, hour = 0, minute = 0 }), nil)
     T.eq(E.ResponseStamp({ year = 2026, month = 12, monthDay = 4, hour = 20, minute = 0 }), E.Stamp(2026, 12, 4, 20, 0))
     T.eq(E.Clock(20, 0), "20:00")
