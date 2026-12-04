@@ -742,9 +742,9 @@ local function OnSummary(data, sender)
   -- the guild standard of the Hall of Fame: offered to a summary that names an older one (a Guildy before it
   -- sends no h and could not use it), once per pair of times
   if whole and type(data.h) == "number" then
-    local mine = ns.FameStandard.Digest(guild)
-    local pair = mine .. "|" .. data.h
-    if mine > data.h and fameOffered[senderKey] ~= pair then
+    local myFame = ns.FameStandard.Digest(guild)
+    local pair = myFame .. "|" .. data.h
+    if myFame > data.h and fameOffered[senderKey] ~= pair then
       fameOffered[senderKey] = pair
       local before = fameMessages
       C_Timer.After(9 + math.random() * 8, function()

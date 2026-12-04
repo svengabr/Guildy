@@ -146,7 +146,8 @@ function ns.OnUiError(_, message)
   local throttle = rawget(_G, "ERR_GENERIC_THROTTLE")
   if type(throttle) ~= "string" or message ~= throttle then return end
   local report = ns.Asks.Blame(ns.asks, GetTime(), message)
-  local handler = report and rawget(_G, "geterrorhandler") and geterrorhandler()
+  local getHandler = rawget(_G, "geterrorhandler")
+  local handler = report and getHandler and getHandler()
   if handler then pcall(handler, report) end
 end
 
