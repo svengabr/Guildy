@@ -280,7 +280,8 @@ local function ReadOpened()
     local invite = ns.Try(C.EventGetInvite, i)
     if type(invite) == "table" and type(invite.name) == "string" and invite.name ~= "" and not ns.AnySecret(invite.name) then
       invites[#invites + 1] = { name = invite.name, classFile = invite.classFilename, answer = E.Answer(invite.inviteStatus),
-        mine = invite.inviteIsMine or nil, index = i, status = invite.inviteStatus, mod = invite.modStatus }
+        mine = invite.inviteIsMine or nil, index = i, status = invite.inviteStatus, mod = invite.modStatus,
+        at = E.ResponseStamp(ns.Try(C.EventGetInviteResponseTime, i)) } -- when they answered (the sign-up order)
       if invite.inviteIsMine then myIndex = i end
       if invite.modStatus == "CREATOR" then creator = creator or invite.name end
     end

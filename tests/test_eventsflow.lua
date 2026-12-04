@@ -54,6 +54,10 @@ local function Setup(env)
     end,
     GetNumInvites = function() local e = events[openedIndex] return e and #(e.invites or {}) or 0 end,
     EventGetInvite = function(i) return events[openedIndex].invites[i] end,
+    EventGetInviteResponseTime = function(i)
+      local invite = events[openedIndex].invites[i]
+      return invite and invite.answered or { year = 0, month = 0, monthDay = 0, hour = 0, minute = 0 }
+    end,
     EventSignUp = function() Count("EventSignUp") events[openedIndex].status = 6 end,
     EventAvailable = function() Count("EventAvailable") events[openedIndex].status = 1 end,
     EventTentative = function() Count("EventTentative") events[openedIndex].status = 8 end,
@@ -676,6 +680,44 @@ T.describe("Guild events", function()
     T.truthy(lines[1]:find("Au Tsch", 1, true))
     T.truthy(lines[2]:find("Ran Fred", 1, true))
     T.truthy(lines[3]:find("Krag Fremd", 1, true))
+    ns.UI.SelectTab("chat")
+    T.eq(errors, {})
+  end)
+
+  T.it("lists the signed-up in the order they answered, or A-Z after a click on a heading", function()
+    Reset()
+    local function At(h, mi) return { year = 2026, month = 12, monthDay = 3, hour = h, minute = mi } end
+    Event("Kern", 20, 0, { invites = {
+      { name = "Aa Erster", classFilename = "MAGE", inviteStatus = 6, answered = At(18, 30) },
+      { name = "Bb Ohne", classFilename = "MAGE", inviteStatus = 6 },
+      { name = "Zz Frueh", classFilename = "MAGE", inviteStatus = 6, answered = At(9, 5) },
+    } })
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("events")
+    Fire("CALENDAR_OPEN_EVENT", "GUILD_EVENT")
+    local d = ns.UI.TabView("events").Detail
+    local col = d.Columns.dps
+    local function Names()
+      local list = {}
+      for _, label in ipairs(col.Names) do
+        if label:IsShown() and label.invite then list[#list + 1] = label.invite.name end
+      end
+      return table.concat(list, ", ")
+    end
+    T.eq(Names(), "Zz Frueh, Aa Erster, Bb Ohne", "who answered first; no time last")
+    T.truthy(col.Head:GetText():find("1-2-3", 1, true))
+    -- the tooltip of a name says when they answered
+    local lines, addLine = {}, env.GameTooltip.AddLine
+    env.GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+    col.Names[1]:GetScript("OnEnter")(col.Names[1])
+    env.GameTooltip.AddLine = addLine
+    T.truthy(lines[1] and lines[1]:find("Do 03.12., 09:05", 1, true), tostring(lines[1]))
+    col.Sort:GetScript("OnClick")(col.Sort)
+    T.eq(ns.Settings().eventOrder, "name")
+    T.eq(Names(), "Aa Erster, Bb Ohne, Zz Frueh")
+    T.truthy(col.Head:GetText():find("A-Z", 1, true))
+    col.Sort:GetScript("OnClick")(col.Sort)
+    T.eq(ns.Settings().eventOrder, nil)
     ns.UI.SelectTab("chat")
     T.eq(errors, {})
   end)

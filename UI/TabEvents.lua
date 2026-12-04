@@ -229,6 +229,19 @@ local function BuildDetail(view, box)
     line:SetPoint("TOPRIGHT", -8, -32)
     line:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.3)
     col.Names = {}
+    -- a click on the heading sorts the names the other way (sign-up order or A-Z), like the members list's
+    col.Sort = ns.CreateFrame("Button", nil, col)
+    col.Sort:SetPoint("TOPLEFT", 4, -4)
+    col.Sort:SetPoint("BOTTOMRIGHT", col, "TOPRIGHT", -4, -30)
+    col.Sort:SetScript("OnClick", function(self)
+      UI.SetEventOrder(UI.EventOrder() == "name" and "signup" or "name")
+      if self:GetScript("OnEnter") then self:GetScript("OnEnter")(self) end
+    end)
+    W.Tooltip(col.Sort, function()
+      return UI.EventOrder() == "name" and L.EV_ORDER_NAME or L.EV_ORDER_SIGNUP
+    end, function()
+      return UI.EventOrder() == "name" and L.EV_ORDER_TO_SIGNUP or L.EV_ORDER_TO_NAME
+    end)
     d.Columns[role] = col
   end
 
@@ -294,6 +307,17 @@ local function BuildDetail(view, box)
   return d
 end
 
+-- How the names under an event are sorted: "signup" (who answered first, the default) or "name"
+function UI.EventOrder()
+  return ns.Settings().eventOrder == "name" and "name" or "signup"
+end
+
+function UI.SetEventOrder(order)
+  ns.Settings().eventOrder = order == "name" and "name" or nil
+  local view = UI.TabView and UI.TabView("events")
+  if view and view.RenderDetail then view:RenderDetail() end
+end
+
 -- The role of a member who answered (their talent spec as Guildy knows it, Core/Events.lua RoleOf)
 local function RoleOfInvite(invite)
   local m = ns.Roster and ns.Roster.Find and ns.Roster.Find(invite.name)
@@ -331,6 +355,17 @@ local function NameButton(parent, font)
   button:SetScript("OnClick", function(self, mouse)
     if mouse == "RightButton" and self.invite and parent.view then parent.view:NameMenu(self, self.invite) end
   end)
+  -- when they answered, on the player's clock like the event's own time
+  button:SetScript("OnEnter", function(self)
+    local invite = self.invite
+    if not (invite and invite.at) then return end
+    local date, clock = ShownDate(invite.at)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(W.ClassName(invite.name, invite.classFile))
+    GameTooltip:AddLine(ns.L.EV_ANSWERED_AT:format(date .. ", " .. clock), 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", function() GameTooltip:Hide() end)
   function button:SetText(text) self.Text:SetText(text) end
   return button
 end
@@ -357,7 +392,8 @@ local function FillColumn(col, list, lists)
   local L = ns.L
   local labels = { tank = L.EV_ROLE_TANK, heal = L.EV_ROLE_HEAL, dps = L.EV_ROLE_DPS }
   local hex = ROLE_COLORS[col.role]
-  col.Head:SetText(RoleMark(col.role, 20) .. Colored(hex, labels[col.role]))
+  col.Head:SetText(RoleMark(col.role, 20) .. Colored(hex, labels[col.role])
+    .. "  |cff8d836e" .. (UI.EventOrder() == "name" and "A-Z" or "1-2-3") .. "|r")
   col.Count:SetText(Colored(hex, tostring(#list)))
   local width = col:GetWidth()
   local height = col:GetHeight()
@@ -396,7 +432,7 @@ local function FillRoster(d, detail)
   local byRole = { tank = {}, heal = {}, dps = {}, none = {} }
   local byAnswer = { yes = 0, maybe = {}, standby = {}, no = {}, out = {}, open = {} }
   local byClass, classOrder = {}, {}
-  for _, invite in ipairs(detail.invites) do
+  for _, invite in ipairs(E.Sorted(detail.invites, UI.EventOrder(), ns.Names.Key)) do
     if invite.answer == "yes" then
       byAnswer.yes = byAnswer.yes + 1
       local role = RoleOfInvite(invite) or "none"

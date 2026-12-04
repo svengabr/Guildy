@@ -178,6 +178,27 @@ function Events.RoleOf(spec, classFile)
   return nil
 end
 
+-- The answers in the order the Events tab lists them: "signup" (who answered first stands first; answers
+-- the calendar gives no time for come last) or "name". key(name): the sort key of a name. A new list.
+function Events.Sorted(invites, order, key)
+  local list = {}
+  for i, invite in ipairs(invites or {}) do list[i] = invite end
+  table.sort(list, function(a, b)
+    if order ~= "name" and a.at ~= b.at then
+      if a.at and b.at then return a.at < b.at end
+      return a.at ~= nil
+    end
+    return key(a.name) < key(b.name)
+  end)
+  return list
+end
+
+-- The time of an answer from the calendar's CalendarTime (EventGetInviteResponseTime), nil when it has none
+function Events.ResponseStamp(t)
+  if type(t) ~= "table" or type(t.year) ~= "number" or t.year < 2000 then return nil end
+  return Events.Stamp(t.year, t.month, t.monthDay, t.hour or 0, t.minute or 0)
+end
+
 -- "Fr 04.12." (style "slash": "Fr 04/12", "us" or true: "Fri 12/04"; ns.DateStyle)
 function Events.ShortDate(stamp, dayNames, style)
   local _, m, d = Events.Civil(stamp)
