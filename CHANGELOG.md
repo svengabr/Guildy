@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.24.0
 
 - New: officers can set a guild standard for the Hall of Fame. In Customize, the Preset menu's "Set my view
   as the standard" publishes all five pages as you see them (boxes, totals and title cards), after asking,
