@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.1
+
+- Fixed: the error "You're doing that too fast" after Guildy asked the server for the roster and the guild
+  event log several times within a few seconds (at login, a guild change, members coming online, opening
+  the Info or Overview tab). Guildy now asks for the roster at most every 10 seconds and for the event log
+  at most every 30 seconds; whatever is asked for in between goes out once when the wait is over, so no
+  update is lost. Thanks for the bug report!
+
 ## 1.25.0
 
 - New: pick your role for a guild event. While you are signed up, the role button at the top right of the
