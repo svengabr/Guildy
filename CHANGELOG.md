@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New: your own notes on guild members, to remember where someone is from, how you know them or that you
+  grouped with them. Right-click a member and pick "My note…", or click "My note" on their character page.
+  The note shows in the member's tooltip, on the character page and in an optional "My note" column of
+  the members list (add it with the + at the end of the headings), and the members search finds it. Only
+  your computer keeps these notes: they are never sent to anyone, not to other Guildy users and not into
+  the guild notes. Thanks for the idea in the CurseForge comments!
+
 ## 1.25.1
 
 - Fixed: the error "You're doing that too fast" after Guildy asked the server for the roster and the guild

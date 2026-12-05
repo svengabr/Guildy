@@ -27,7 +27,7 @@ More screenshots are in the gallery on [CurseForge](https://www.curseforge.com/w
 | Info & log | Message of the day, guild information and the guild log. |
 | Communities | Your communities with their chat and members. Works without a guild too. |
 
-Click a member for their character page: the character in its gear, every slot with enchantment and item level, the activity score and how it is made, member since, alts and professions. "Upgrades from the guild" lists better pieces a guild member can craft for them, rated for their talent spec, with the crafter one click away. Inviting, removing, ranks and notes all work from Guildy's window.
+Click a member for their character page: the character in its gear, every slot with enchantment and item level, the activity score and how it is made, member since, alts and professions. "Upgrades from the guild" lists better pieces a guild member can craft for them, rated for their talent spec, with the crafter one click away. Inviting, removing, ranks and notes all work from Guildy's window. Your own notes on members ("met in Strat", "from the Discord") stay on your computer and are never shared.
 
 ## Where the data comes from
 

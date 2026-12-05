@@ -26,14 +26,15 @@ local COLUMNS = {
   { key = "guildy", width = 46, desc = true },
   { key = "note", width = 210 },
   { key = "officerNote", width = 200 }, -- only for those who may read officer notes
+  { key = "myNote", width = 200 }, -- the player's own notes (Core/MyNotes.lua); hidden until the player adds it
 }
-local UNSORTED = { note = true, officerNote = true }
+local UNSORTED = { note = true, officerNote = true, myNote = true }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
-UI.MEMBER_COLUMNS = { "class", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
+UI.MEMBER_COLUMNS = { "class", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true)
-local OPTIONAL = { joined = true, class = true }
+local OPTIONAL = { joined = true, class = true, myNote = true }
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -656,12 +657,13 @@ local function Build(panel)
     c.note:SetText((m.note and m.note ~= "") and m.note or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
     c.officerNote:SetText(not view.viewOfficer and ""
       or (m.officerNote and m.officerNote ~= "") and m.officerNote or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
+    c.myNote:SetText(m.myNote or "")
     for key, cell in pairs(c) do
-      if key ~= "name" and key ~= "note" and key ~= "officerNote" then
+      if key ~= "name" and key ~= "note" and key ~= "officerNote" and key ~= "myNote" then
         if dim then cell:SetTextColor(0.6, 0.6, 0.6) else cell:SetTextColor(1, 1, 1) end
       end
     end
-    for _, cell in ipairs({ c.note, c.officerNote }) do
+    for _, cell in ipairs({ c.note, c.officerNote, c.myNote }) do
       if dim then cell:SetTextColor(0.6, 0.6, 0.6) else cell:SetTextColor(1, 1, 1) end
     end
     if m.online then c.lastOnline:SetTextColor(unpack(ONLINE_COLOR)) end
@@ -892,6 +894,7 @@ local function Build(panel)
       m.mainKey = mains[m.key]
       m.score = ns.GameActivity.ScoreOf(m.key)
       m.scoreBucket = ns.Activity.Bucket(m.score)
+      m.myNote = ns.MyNotes.Get(db, m.key)
       m.raidKill = self.filter.raidKill and HasRaidKill(guild, m, self.filter.raidKill) or nil
       if type(m.rankIndex) == "number" and not rankNames[m.rankIndex] then rankNames[m.rankIndex] = m.rank or "" end
       if not m.note or m.note == "" then noNote = noNote + 1 end

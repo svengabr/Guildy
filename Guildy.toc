@@ -35,6 +35,7 @@ Locales\Locales.lua
 Core\Perf.lua
 Core\Names.lua
 Core\Store.lua
+Core\MyNotes.lua
 Core\Census.lua
 Core\Professions.lua
 Core\Specs.lua

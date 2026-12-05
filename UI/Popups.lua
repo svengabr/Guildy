@@ -125,6 +125,53 @@ function UI.CopyText(text, hint)
   copyBox.Edit:HighlightText()
 end
 
+-- The player's own note on a member (Core/MyNotes.lua): a small box at the mouse, Enter keeps the text,
+-- Escape leaves it as it was, an empty text removes the note. Only this computer keeps it.
+local noteBox
+function UI.EditMyNote(m)
+  local L = ns.L
+  if not m or not m.key then return end
+  if not noteBox then
+    noteBox = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
+    noteBox:SetFrameStrata("DIALOG")
+    noteBox:SetSize(360, 96)
+    noteBox:EnableMouse(true)
+    noteBox.Title = W.Text(noteBox, "GameFontNormalSmall")
+    noteBox.Title:SetPoint("TOPLEFT", 14, -12)
+    noteBox.Title:SetPoint("RIGHT", -14, 0)
+    noteBox.Title:SetJustifyH("LEFT")
+    noteBox.Title:SetWordWrap(false)
+    noteBox.Edit = W.EditBox(noteBox, 326)
+    noteBox.Edit:SetPoint("TOPLEFT", noteBox.Title, "BOTTOMLEFT", 4, -8)
+    noteBox.Edit:SetMaxLetters(ns.MyNotes.MAX)
+    noteBox.Edit:SetScript("OnEscapePressed", function() noteBox:Hide() end)
+    noteBox.Edit:SetScript("OnEnterPressed", function(self)
+      local db, key = ns.DB(), noteBox.key
+      noteBox:Hide()
+      if db and key then
+        ns.MyNotes.Set(db, key, self:GetText())
+        ns.Fire("MYNOTE", key)
+      end
+    end)
+    noteBox.Hint = W.Text(noteBox, "GameFontDisableSmall", L.MY_NOTE_HINT)
+    noteBox.Hint:SetPoint("TOPLEFT", noteBox.Edit, "BOTTOMLEFT", -4, -6)
+    noteBox.Hint:SetPoint("RIGHT", -14, 0)
+    noteBox.Hint:SetJustifyH("LEFT")
+    noteBox:HookScript("OnHide", function() noteBox.Edit:ClearFocus() end)
+    tinsert(UISpecialFrames, "GuildyMyNoteBox")
+    _G.GuildyMyNoteBox = noteBox
+  end
+  noteBox.key = m.key
+  noteBox.Title:SetText(L.MY_NOTE_FOR:format(W.ClassName(m.name, m.classFile)))
+  noteBox:ClearAllPoints()
+  noteBox:SetPoint("TOPLEFT", UI.CursorAnchor(), "TOPLEFT", -20, 20)
+  noteBox:SetClampedToScreen(true)
+  noteBox:Show()
+  noteBox.Edit:SetText(ns.MyNotes.Get(ns.DB(), m.key) or "")
+  noteBox.Edit:SetFocus()
+  noteBox.Edit:HighlightText()
+end
+
 -- Left click on a member anywhere: the character page; shift-click whispers
 function UI.MemberClick(m)
   if not m then return end
@@ -143,6 +190,7 @@ function UI.MemberMenu(m, anchor)
     { text = L.WHISPER, onClick = function() UI.Whisper(m.fullName) end, disabled = not m.online },
     { text = L.GROUP_INVITE, onClick = function() R.GroupInvite(m) end, disabled = not m.online },
     { text = L.COPY_NAME, onClick = function() UI.CopyText(m.name) end },
+    { text = L.MY_NOTE_EDIT, onClick = function() UI.EditMyNote(m) end },
   }
   -- professions that are wrong: thrown away, the next reading starts from nothing
   items[#items + 1] = { text = L.MEMBER_FORGET_PROFS, onClick = function()
@@ -174,6 +222,8 @@ function UI.HookMemberMenu()
     local m = ns.Roster.FindByGuid(context.guid) or ns.Roster.Find(context.name)
     if not m then return end
     root:CreateDivider()
+    -- the player's own note, kept only on this computer
+    root:CreateButton(ns.L.MY_NOTE_EDIT, function() UI.EditMyNote(m) end)
     -- professions that are wrong: thrown away, the next reading starts from nothing
     root:CreateButton(ns.L.MEMBER_FORGET_PROFS, function()
       if ns.TradeSkill.Forget(m) then ns.Print(ns.L.MEMBER_FORGOT_PROFS:format(m.name)) end
@@ -506,6 +556,8 @@ function UI.MemberTooltip(owner, m, hint)
   if m.officerNote and m.officerNote ~= "" and ns.Roster.Can().viewOfficer then
     facts[#facts + 1] = { L.OFFICER_NOTE, m.officerNote }
   end
+  local mine = ns.MyNotes.Get(ns.DB(), m.key)
+  if mine then facts[#facts + 1] = { L.MY_NOTE, mine } end
   if #facts > 0 then
     card:Rule()
     for _, fact in ipairs(facts) do card:Fact(fact[1], fact[2]) end
