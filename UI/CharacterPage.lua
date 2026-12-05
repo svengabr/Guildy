@@ -726,11 +726,11 @@ local function Build()
     hero.NoteBlocks[key] = block
   end
   -- the player's own note (Core/MyNotes.lua): a click on it edits it
-  local mine = hero.NoteBlocks.mine
-  mine:EnableMouse(true)
-  mine:SetScript("OnMouseUp", function() if page.member then UI.EditMyNote(page.member) end end)
-  mine:SetScript("OnEnter", function(self) self.Heading:SetTextColor(1, 1, 1) end)
-  mine:SetScript("OnLeave", function(self) self.Heading:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3]) end)
+  local myNote = hero.NoteBlocks.mine
+  myNote:EnableMouse(true)
+  myNote:SetScript("OnMouseUp", function() if page.member then UI.EditMyNote(page.member) end end)
+  myNote:SetScript("OnEnter", function(self) self.Heading:SetTextColor(1, 1, 1) end)
+  myNote:SetScript("OnLeave", function(self) self.Heading:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3]) end)
   hero.Whisper = W.Button(hero, L.WHISPER, function() if page.member then UI.Whisper(page.member.fullName) end end, 110)
   hero.Invite = W.Button(hero, L.GROUP_INVITE_SHORT, function() if page.member then ns.Roster.GroupInvite(page.member) end end, 110)
   -- rank and notes: Blizzard's own member panel beside the page shows once Blizzard picked the member.
