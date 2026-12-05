@@ -61,6 +61,7 @@ Core\Events.lua
 Core\EventRoles.lua
 Core\GuildLog.lua
 Core\News.lua
+Core\Away.lua
 Core\FameStandard.lua
 Core\Asks.lua
 Core\Anon.lua
@@ -88,6 +89,7 @@ Game\CpuProbe.lua
 Game\Activity.lua
 Game\Ding.lua
 Game\News.lua
+Game\Away.lua
 Game\Creator.lua
 UI\Skin.lua
 UI\Gamepad.lua
@@ -96,6 +98,7 @@ UI\Main.lua
 UI\Ding.lua
 UI\Board.lua
 UI\Popups.lua
+UI\Away.lua
 UI\ScorePanel.lua
 UI\CharacterPage.lua
 UI\Commands.lua

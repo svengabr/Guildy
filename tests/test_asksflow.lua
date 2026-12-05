@@ -1,5 +1,5 @@
 -- Throttle messages of the server in the stubbed client (tests/wow.lua): reported to the error handler
--- (BugGrabber) when Guildy had just asked the server for something, else not.
+-- (BugGrabber) when Guildy had asked for the same thing twice just before, else only remembered or not at all.
 local T = ...
 
 local clock = 1000
@@ -18,15 +18,30 @@ T.describe("Throttle messages", function()
   Fire("GUILD_ROSTER_UPDATE")
   RunTimers()
 
-  T.it("reports a throttle message right after Guildy asked for the roster", function()
+  T.it("reports a throttle message when Guildy asked for the same thing twice just before", function()
     clock = clock + 100
     reports = {}
-    ns.Roster.Request(true)
+    ns.Ask("QueryGuildBankLog", function() end, 1)
+    clock = clock + 0.3
+    ns.Ask("QueryGuildBankLog", function() end, 2)
     clock = clock + 0.5
     Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.")
     T.eq(#reports, 1)
-    T.truthy(reports[1]:find("Ihr macht das zu schnell.", 1, true) and reports[1]:find("GuildRoster", 1, true),
+    T.truthy(reports[1]:find("Ihr macht das zu schnell.", 1, true) and reports[1]:find("QueryGuildBankLog", 1, true),
       tostring(reports[1]))
+  end)
+
+  -- reported 2026-12-05 (Arathi Basin loading screen): the server's message after a single roster request
+  -- may be anyone's; it is only remembered for /guildy sync
+  T.it("only remembers a throttle message after a single request", function()
+    clock = clock + 100
+    reports = {}
+    ns.lastThrottle = nil
+    ns.Roster.Request(true)
+    clock = clock + 0.5
+    Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.")
+    T.eq(reports, {})
+    T.truthy(ns.lastThrottle and ns.lastThrottle:find("GuildRoster", 1, true), tostring(ns.lastThrottle))
   end)
 
   T.it("says nothing for other errors or when Guildy asked nothing just before", function()

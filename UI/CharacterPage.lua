@@ -1391,7 +1391,8 @@ local function Build()
   -- the family as a list, as many lines as the box has room for (lines), "+N" after
   function page:RenderFamily(m, lines)
     local guild, db = ns.GuildData(), ns.DB()
-    local list = ns.Family.Of(m.key, ns.Roster.Members(), guild and guild.families, db and db.ownChars)
+    local list = ns.Family.Of(m.key, ns.Roster.Members(), guild and guild.families, db and db.ownChars,
+      ns.Family.Manual(db))
     lines = math.max(1, math.min(lines or FAMILY_LINES, FAMILY_LINES))
     local shown = math.min(#list, lines)
     for i, line in ipairs(family.Lines) do

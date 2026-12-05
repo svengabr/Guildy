@@ -6,6 +6,10 @@
 --     guild.families[ownerKey] = FamilyRec = { ts, chars = { "Name", ... } }
 --   * notes: a public or officer note naming another member with a twink word ("Twink von Ran Fred",
 --     "Main: Ran Fred", "alt of Ran Fred")
+-- Above all three: what the player set by hand, kept only on this computer and never sent
+-- (GuildyDB.myMains = { [key] = mainKey, or false: no family }, Family.SetManual). A character set by hand
+-- takes no part in the other sources' links; an alt set by hand joins its main, and that main is the
+-- main of its family.
 local _, ns = ...
 
 local Family = {}
@@ -240,7 +244,29 @@ end
 
 -- Groups of member keys: { [key] = groupId }. members: { {key, name, note, officerNote} } (the
 -- roster), families: guild.families, ownChars: GuildyDB.ownChars. Only members of the roster count.
-function Family.Groups(members, families, ownChars)
+-- The links set by hand (GuildyDB.myMains): { [key] = mainKey | false }, {} when there are none
+function Family.Manual(db)
+  local manual = type(db) == "table" and db.myMains
+  return type(manual) == "table" and manual or {}
+end
+
+-- Sets by hand that key is an alt of mainKey (a key), that it has no family (false), or takes back what
+-- was set (nil). A character is never its own main. Returns true when it changed.
+function Family.SetManual(db, key, mainKey)
+  if type(db) ~= "table" or type(key) ~= "string" or key == "" then return false end
+  if mainKey ~= nil and mainKey ~= false and (type(mainKey) ~= "string" or mainKey == "" or mainKey == key) then
+    return false
+  end
+  if type(db.myMains) ~= "table" then db.myMains = {} end
+  if db.myMains[key] == mainKey then return false end
+  db.myMains[key] = mainKey
+  -- a main set by hand is no alt of anyone
+  if mainKey and db.myMains[mainKey] then db.myMains[mainKey] = nil end
+  return true
+end
+
+function Family.Groups(members, families, ownChars, manual)
+  manual = type(manual) == "table" and manual or {}
   local parent, inRoster, byKey = {}, {}, {}
   for _, m in ipairs(members) do
     parent[m.key] = m.key
@@ -254,8 +280,10 @@ function Family.Groups(members, families, ownChars)
     end
     return key
   end
-  local function Join(a, b)
+  -- the automatic sources leave alone what was set by hand
+  local function Join(a, b, byHand)
     if not (inRoster[a] and inRoster[b]) then return end
+    if not byHand and (manual[a] ~= nil or manual[b] ~= nil) then return end
     local ra, rb = Find(a), Find(b)
     if ra ~= rb then parent[rb] = ra end
   end
@@ -286,14 +314,17 @@ function Family.Groups(members, families, ownChars)
     for _, other in ipairs(Family.NoteLinks(m.note, m.key, members)) do Join(m.key, other) end
     for _, other in ipairs(Family.NoteLinks(m.officerNote, m.key, members)) do Join(m.key, other) end
   end
+  for key, mainKey in pairs(manual) do
+    if mainKey then Join(mainKey, key, true) end
+  end
   local groups = {}
   for key in pairs(inRoster) do groups[key] = Find(key) end
   return groups, byKey
 end
 
 -- The other characters of member key, highest level first: { member, ... }
-function Family.Of(key, members, families, ownChars)
-  local groups, byKey = Family.Groups(members, families, ownChars)
+function Family.Of(key, members, families, ownChars, manual)
+  local groups, byKey = Family.Groups(members, families, ownChars, manual)
   local group = groups[key]
   local list = {}
   if not group then return list end
@@ -320,9 +351,15 @@ function Family.ParseNote(note)
 end
 
 -- Main of every member in a family: { [key] = mainKey } (members without family are left out).
--- The main is the one whose note says "Main", else the one an "Alt" note names, else the highest level.
-function Family.Mains(members, families, ownChars)
-  local groups, byKey = Family.Groups(members, families, ownChars)
+-- The main is the one set by hand, else the one whose note says "Main", else the one an "Alt" note
+-- names, else the highest level.
+function Family.Mains(members, families, ownChars, manual)
+  manual = type(manual) == "table" and manual or {}
+  local groups, byKey = Family.Groups(members, families, ownChars, manual)
+  local chosen = {}
+  for _, mainKey in pairs(manual) do
+    if mainKey then chosen[mainKey] = true end
+  end
   local byGroup = {}
   for key, id in pairs(groups) do
     byGroup[id] = byGroup[id] or {}
@@ -339,6 +376,7 @@ function Family.Mains(members, families, ownChars)
   for _, list in pairs(byGroup) do
     if #list > 1 then
       table.sort(list, function(a, b)
+        if (chosen[a.key] or false) ~= (chosen[b.key] or false) then return chosen[a.key] or false end
         local am, bm = Family.ParseNote(a.note or "") == "main", Family.ParseNote(b.note or "") == "main"
         if am ~= bm then return am end
         if (named[a.key] or false) ~= (named[b.key] or false) then return named[a.key] or false end

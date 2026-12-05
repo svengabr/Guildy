@@ -16,15 +16,15 @@ More screenshots are in the gallery on [CurseForge](https://www.curseforge.com/w
 
 | Tab | What it shows |
 | --- | --- |
-| Chat | Guild and officer chat with times and a mark for what's new since your last login. Next to it, everyone who is online. |
-| Members | Search, filter and sort the roster. Alts can hang under their main, and you arrange the columns right at their headings: order, width, which ones show. |
+| Chat | Guild and officer chat with times and a mark for what's new since your last login. Next to it, everyone who is online, the guild master and officers with Blizzard's crown. |
+| Members | Search, filter and sort the roster. Alts can hang under their main (set one by hand where the notes get it wrong), and you arrange the columns right at their headings: order, width, which ones show. |
 | Overview | A census: classes, levels and professions of the members who were online lately. Once the guild is level 60 it switches to an endgame view: an activity score, what the guild did this month, item levels and raids. |
 | Professions | Who has which profession, with skill, specialization and recipes, and whose transmute or Mooncloth is ready today. The search answers "who can make Elixir of Lion's Strength?". |
 | Hall of Fame | Guild records from Forever's character statistics: kills, quests, deaths (including by Hogger), gold, dungeons, reputation and PvP. Each page is yours to arrange: which boxes, where and how large, which totals and titles. Officers can set the arrangement they see as the guild standard, which members get as their default. |
 | Ranks | Every rank with its members and permissions. The guild master edits them right there. |
-| Bank | The guild bank for everyone in the guild: gold over 30 days and a ledger of every deposit, withdrawal and repair, read whenever a Guildy user opens the bank at a guild banker. |
+| Bank | The guild bank for everyone in the guild: gold over 30 days, what lies in the tabs and since when, and a ledger of every deposit, withdrawal and repair that you can copy into a spreadsheet. Read whenever a Guildy user opens the bank at a guild banker. |
 | Blacklist | Players your guild wants to be warned about, of either faction: kill on sight, ninja looters, insults, scammers. Shared with every Guildy user in the guild; anyone adds, officers remove (and you remove what you added yourself). When a listed player shows up, joins your group, whispers you or wants to trade, Guildy warns you in chat. |
-| Info & log | Message of the day, guild information and the guild log. |
+| Info & log | Message of the day, guild information and the guild log, with a line where the news since your last visit ends. After logging in, a window sums up what happened while you were away. |
 | Communities | Your communities with their chat and members. Works without a guild too. |
 
 Click a member for their character page: the character in its gear, every slot with enchantment and item level, the activity score and how it is made, member since, alts and professions. "Upgrades from the guild" lists better pieces a guild member can craft for them, rated for their talent spec, with the crafter one click away. Inviting, removing, ranks and notes all work from Guildy's window. Your own notes on members ("met in Strat", "from the Discord") stay on your computer and are never shared.

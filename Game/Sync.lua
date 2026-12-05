@@ -134,6 +134,7 @@ function Sync.ToggleDebug()
     ns.Print(("sync: Guildy %s, bank known: %s, messages waiting: %d"):format(ns.Version(),
       bank and (bank.n .. " entries") or "nothing", #queue))
     if Sync.lastBlocked then ns.Print("sync: the game last stopped an addon here: " .. Sync.lastBlocked) end
+    if ns.lastThrottle then ns.Print("sync: the server's last \"too fast\": " .. ns.lastThrottle) end
   end
 end
 

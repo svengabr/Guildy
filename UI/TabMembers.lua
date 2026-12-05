@@ -86,6 +86,17 @@ end
 
 -- A member's name cell in a style: text (class icon, name) and the cell's alpha. Shared with the
 -- preview in Guildy's options.
+-- Blizzard's marks before a member's name, as its own guild and community lists show them: the crown
+-- for the guild master, the hollow one for officers (Roster.IsOfficerRank), nothing for the rest
+local LEADER_MARK = "|TInterface\\GroupFrame\\UI-Group-LeaderIcon:0|t "
+local OFFICER_MARK = "|TInterface\\GroupFrame\\UI-Group-AssistantIcon:0|t "
+
+function UI.RankMark(rankIndex)
+  if rankIndex == 0 then return LEADER_MARK end
+  if type(rankIndex) == "number" and ns.Roster.IsOfficerRank(rankIndex) then return OFFICER_MARK end
+  return ""
+end
+
 function UI.MemberNameText(name, classFile, online, style)
   local text
   if style == "grey" and not online then
@@ -640,6 +651,7 @@ local function Build(panel)
     c.level:SetText(view.managing and "" or m.level)
     -- twinks under their main are indented; a folded main shows how many hang on it
     local name, nameAlpha = UI.MemberNameText(m.name, m.classFile, m.online, view.style)
+    name = UI.RankMark(m.rankIndex) .. name
     if item.child then name = "      " .. name .. "  |cff8f8268" .. L.TWINK .. "|r" end
     if item.more then name = name .. "  |cff8f8268+" .. item.more .. "|r" end
     c.name:SetText(name)
@@ -886,7 +898,7 @@ local function Build(panel)
     self.FoldCheck:SetPoint("LEFT", self.viewOfficer and self.NoOfficerNoteCheck.Label or self.NoNoteCheck.Label, "RIGHT", 6, 0)
     local members = ns.Roster.Members()
     local guild, db = ns.GuildData(), ns.DB()
-    local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars)
+    local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.Family.Manual(db))
     local rankNames, noNote, noOfficerNote = {}, 0, 0
     for _, m in ipairs(members) do
       m.guildy = m.online and ns.Sync.UserVersion(m.name) or nil

@@ -446,7 +446,7 @@ T.describe("Bank sharing", function()
     T.eq(bank.logs["1"][40].id, 5)
     T.eq(bank.logs["1"][40].by, "Reader")
     T.eq(bank.tabs[1].name, "Potions")
-    T.eq(bank.tabs[1].slots[4], { i = "item:5", id = 5, n = 20, nm = "Thing" })
+    T.eq(bank.tabs[1].slots[4], { i = "item:5", id = 5, n = 20, nm = "Thing", s = reading.at, f = true })
   end)
 
   T.it("sends only what is newer, with a gap where it cut", function()
@@ -480,5 +480,122 @@ T.describe("Bank sharing", function()
     T.eq(#reading.logs["1"], 1)
     T.eq(reading.logs["1"][1].i, nil)
     T.eq(reading.logs["1"][1].by, "Sender")
+  end)
+end)
+
+T.describe("Bank.Export", function()
+  local function Opts()
+    return {
+      heads = { "When", "Who", "Action", "Item", "Count", "Gold", "Tab" },
+      when = function(ts) return "t" .. ts end,
+      verb = function(kind) return kind:upper() end,
+      tab = function(index) return "Tab" .. index end,
+      guild = "Guild",
+      decimal = ",",
+    }
+  end
+
+  T.it("writes the headings and one tab-split line per entry, signed by what it did to the bank", function()
+    local bank = Bank.Get({})
+    bank.logs[Bank.MONEY] = { Gold("withdraw", "Au", 1234567, 3), Gold("deposit", "Ran", 50000, 2) }
+    local moved = Item("move", "Ran", 5, 10, 1)
+    moved.b, moved.nm = 2, "Erz"
+    local taken = Item("withdraw", "Makira", 7, 4, 0)
+    taken.nm = "Trank"
+    bank.logs["1"] = { moved, taken }
+    local lines = {}
+    for line in (Bank.Export(Bank.Ledger(bank), Opts()) .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    T.eq(lines, {
+      "When\tWho\tAction\tItem\tCount\tGold\tTab",
+      "t" .. NOW .. "\tMakira\tWITHDRAW\tTrank\t-4\t\tTab1",
+      "t" .. (NOW - HOUR) .. "\tRan\tMOVE\tErz\t10\t\tTab1 > Tab2",
+      "t" .. (NOW - 2 * HOUR) .. "\tRan\tDEPOSIT\t\t\t5,0000\t",
+      "t" .. (NOW - 3 * HOUR) .. "\tAu\tWITHDRAW\t\t\t-123,4567\t",
+    })
+  end)
+
+  T.it("leaves gaps out, names the guild for entries without a name and keeps cells on one line", function()
+    local bank = Bank.Get({})
+    local odd = Gold("depositSummary", nil, 10000, 1)
+    local item = Item("deposit", "Ran", 9, 1, 2)
+    item.nm = "A\tB\nC|cffff0000D|r"
+    bank.logs[Bank.MONEY] = { { k = "gap", ts = NOW }, odd }
+    bank.logs["1"] = { item }
+    local text = Bank.Export(Bank.Ledger(bank), Opts())
+    local _, lines = text:gsub("\n", "")
+    T.eq(lines, 2)
+    T.truthy(text:find("\tGuild\tDEPOSITSUMMARY\t", 1, true), text)
+    T.truthy(text:find("\tA B CD\t1\t", 1, true), text)
+  end)
+end)
+
+T.describe("Bank.Since", function()
+  local function Slots(list)
+    local slots = {}
+    for slot, id in pairs(list) do slots[slot] = { i = "item:" .. id, id = id, n = 1 } end
+    return slots
+  end
+  local function Read(bank, at, list, logs)
+    Bank.Apply(bank, { at = at, by = "Reader", tabs = { [1] = { name = "T", slots = Slots(list) } }, logs = logs or {} })
+  end
+
+  T.it("keeps when an item was first seen in its slot and starts anew when another lies there", function()
+    local bank = Bank.Get({})
+    Read(bank, NOW, { [1] = 5, [2] = 6 })
+    T.eq({ Bank.Since(bank, 1, 1) }, { NOW, "least" })
+    Read(bank, NOW + DAY, { [1] = 5, [2] = 7, [3] = 8 })
+    T.eq({ Bank.Since(bank, 1, 1) }, { NOW, "least" }, "the same item stays")
+    T.eq({ Bank.Since(bank, 1, 2) }, { NOW + DAY, "seen" }, "another item")
+    T.eq({ Bank.Since(bank, 1, 3) }, { NOW + DAY, "seen" }, "a new one")
+    T.eq(Bank.Since(bank, 1, 4), nil)
+    T.eq(Bank.Since(bank, 2, 1), nil)
+  end)
+
+  T.it("takes the deposit from the log, no later than the slot was seen holding it", function()
+    local bank = Bank.Get({})
+    Read(bank, NOW, { [1] = 5 })
+    local early = Item("deposit", "Ran", 7, 1, 30, NOW + DAY)
+    local late = Item("deposit", "Makira", 7, 1, 2, NOW + DAY)
+    Read(bank, NOW + DAY, { [1] = 5, [2] = 7 }, { ["1"] = { early, late } })
+    T.eq({ Bank.Since(bank, 1, 2) }, { NOW + DAY - 2 * HOUR, "log", "Makira" }, "the newest deposit")
+    local after = Item("deposit", "Au", 5, 1, 1, NOW + DAY)
+    bank.logs["1"][#bank.logs["1"] + 1] = after
+    T.eq({ Bank.Since(bank, 1, 1) }, { NOW, "least" }, "a deposit after the slot already held it is another stack")
+  end)
+
+  T.it("counts moves into the tab and finds the oldest stack of an item", function()
+    local bank = Bank.Get({})
+    Read(bank, NOW, { [1] = 5, [9] = 5 })
+    Read(bank, NOW + DAY, { [1] = 5, [9] = 5, [10] = 5 })
+    T.eq({ Bank.OldestOf(bank, "id:5") }, { NOW, "least" })
+    local moved = Item("move", "Ran", 5, 1, 3, NOW + DAY)
+    moved.a, moved.b = 2, 1
+    bank.logs["1"] = { moved }
+    T.eq({ Bank.Since(bank, 1, 10) }, { NOW + DAY - 3 * HOUR, "log", "Ran" })
+    T.eq(Bank.OldestOf(bank, "id:99"), nil)
+  end)
+
+  T.it("treats slots read before this was kept as there longer", function()
+    local bank = Bank.Get({})
+    bank.tabs[1] = { name = "T", at = NOW - DAY, slots = Slots({ [1] = 5 }) }
+    Read(bank, NOW, { [1] = 5, [2] = 6 })
+    T.eq({ Bank.Since(bank, 1, 1) }, { NOW, "least" })
+    T.eq({ Bank.Since(bank, 1, 2) }, { NOW, "seen" })
+  end)
+end)
+
+T.describe("Bank.Export item names", function()
+  T.it("takes the name this client knows, else the name read with the entry, else the item id", function()
+    local bank = Bank.Get({})
+    local known, read, bare = Item("deposit", "A", 1, 1, 3), Item("deposit", "B", 2, 1, 2), Item("deposit", "C", 3, 1, 1)
+    known.nm, read.nm = "Formula: Enchant Gloves", "Rolle des Schutzes"
+    bank.logs["1"] = { known, read, bare }
+    local text = Bank.Export(Bank.Ledger(bank), {
+      heads = {}, when = tostring, verb = tostring, tab = tostring, guild = "G",
+      item = function(e) return e.id == 1 and "Formel: Handschuhe verzaubern" or nil end,
+    })
+    T.truthy(text:find("\tFormel: Handschuhe verzaubern\t", 1, true), text)
+    T.truthy(text:find("\tRolle des Schutzes\t", 1, true), text)
+    T.truthy(text:find("\titem:3\t", 1, true), text)
   end)
 end)

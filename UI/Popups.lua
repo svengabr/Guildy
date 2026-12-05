@@ -125,6 +125,57 @@ function UI.CopyText(text, hint)
   copyBox.Edit:HighlightText()
 end
 
+-- Text of many lines to copy (the bank ledger as a table, UI/TabBank.lua): a larger window in the middle
+-- of the screen, all of it selected. Ctrl+C copies, Escape or the button closes it. hint: the line under
+-- the title (default: how to copy)
+local copyArea
+function UI.CopyLines(text, title, hint)
+  local L = ns.L
+  if not copyArea then
+    copyArea = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
+    copyArea:SetFrameStrata("DIALOG")
+    copyArea:SetSize(620, 380)
+    copyArea:EnableMouse(true)
+    copyArea.Title = W.Text(copyArea, "GameFontNormal")
+    copyArea.Title:SetPoint("TOPLEFT", 14, -12)
+    copyArea.Title:SetPoint("RIGHT", -14, 0)
+    copyArea.Title:SetJustifyH("LEFT")
+    copyArea.Hint = W.Text(copyArea, "GameFontDisableSmall", L.COPY_LINES_HINT)
+    copyArea.Hint:SetPoint("TOPLEFT", copyArea.Title, "BOTTOMLEFT", 0, -6)
+    copyArea.Hint:SetPoint("RIGHT", -14, 0)
+    copyArea.Hint:SetJustifyH("LEFT")
+    copyArea.Area = W.InputArea(copyArea)
+    copyArea.Area:SetPoint("TOPLEFT", copyArea.Hint, "BOTTOMLEFT", 0, -10)
+    copyArea.Area:SetPoint("BOTTOMRIGHT", -34, 44)
+    local edit = copyArea.Area.EditBox
+    edit:SetWidth(570)
+    edit:SetFontObject("GameFontHighlightSmall")
+    edit:SetScript("OnEscapePressed", function() copyArea:Hide() end)
+    -- typing must not change the text: put it back and select it again
+    edit:SetScript("OnTextChanged", function(self, user)
+      if user and self:GetText() ~= copyArea.text then self:SetText(copyArea.text); self:HighlightText() end
+    end)
+    edit:SetScript("OnKeyDown", function(_, key)
+      if key == "C" and IsControlKeyDown() then C_Timer.After(0, function() copyArea:Hide() end) end
+    end)
+    copyArea.Close = W.Button(copyArea, L.BATCH_CLOSE, function() copyArea:Hide() end, 100, { small = true })
+    copyArea.Close:SetPoint("BOTTOMRIGHT", -14, 12)
+    copyArea:HookScript("OnHide", function() edit:ClearFocus() end)
+    tinsert(UISpecialFrames, "GuildyCopyLines")
+    _G.GuildyCopyLines = copyArea
+  end
+  copyArea.text = text
+  copyArea.Title:SetText(title or "")
+  copyArea.Hint:SetText(hint or L.COPY_LINES_HINT)
+  copyArea:ClearAllPoints()
+  copyArea:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+  copyArea:Show()
+  local edit = copyArea.Area.EditBox
+  edit:SetText(text)
+  edit:SetFocus()
+  edit:HighlightText()
+end
+
 -- The player's own note on a member (Core/MyNotes.lua): a small box at the mouse, Enter keeps the text,
 -- Escape leaves it as it was, an empty text removes the note. Only this computer keeps it.
 local noteBox
@@ -172,6 +223,87 @@ function UI.EditMyNote(m)
   noteBox.Edit:HighlightText()
 end
 
+-- Main and alts set by hand (Family.SetManual, GuildyDB.myMains): only this computer keeps them, and they
+-- count before what notes and other Guildy users say. Fires "FAMILY" when it changed.
+function UI.SetMyMain(m, mainKey)
+  local db = ns.DB()
+  if not (db and m and m.key) then return false end
+  if not ns.Family.SetManual(db, m.key, mainKey) then return false end
+  ns.Fire("FAMILY")
+  return true
+end
+
+-- A small box at the mouse: the name of the member's main. Enter keeps it when a member of that name is in
+-- the guild, an empty name makes it automatic again, Escape leaves it as it was.
+local mainBox
+function UI.EditMyMain(m)
+  local L = ns.L
+  if not m or not m.key then return end
+  if not mainBox then
+    mainBox = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
+    mainBox:SetFrameStrata("DIALOG")
+    mainBox:SetSize(360, 96)
+    mainBox:EnableMouse(true)
+    mainBox.Title = W.Text(mainBox, "GameFontNormalSmall")
+    mainBox.Title:SetPoint("TOPLEFT", 14, -12)
+    mainBox.Title:SetPoint("RIGHT", -14, 0)
+    mainBox.Title:SetJustifyH("LEFT")
+    mainBox.Title:SetWordWrap(false)
+    mainBox.Edit = W.EditBox(mainBox, 326)
+    mainBox.Edit:SetPoint("TOPLEFT", mainBox.Title, "BOTTOMLEFT", 4, -8)
+    mainBox.Edit:SetMaxLetters(64)
+    mainBox.Edit:SetScript("OnEscapePressed", function() mainBox:Hide() end)
+    mainBox.Edit:SetScript("OnEnterPressed", function(self)
+      local member = mainBox.member
+      local text = (self:GetText() or ""):match("^%s*(.-)%s*$")
+      if text == "" then
+        UI.SetMyMain(member, nil)
+        mainBox:Hide()
+        return
+      end
+      local main = ns.Roster.Find(text)
+      if not main or main.key == member.key then
+        mainBox.Hint:SetText("|cffff5a4a" .. L.MY_MAIN_UNKNOWN:format(text) .. "|r")
+        return
+      end
+      UI.SetMyMain(member, main.key)
+      mainBox:Hide()
+    end)
+    mainBox.Hint = W.Text(mainBox, "GameFontDisableSmall", L.MY_MAIN_HINT)
+    mainBox.Hint:SetPoint("TOPLEFT", mainBox.Edit, "BOTTOMLEFT", -4, -6)
+    mainBox.Hint:SetPoint("RIGHT", -14, 0)
+    mainBox.Hint:SetJustifyH("LEFT")
+    mainBox:HookScript("OnHide", function() mainBox.Edit:ClearFocus() end)
+    tinsert(UISpecialFrames, "GuildyMyMainBox")
+    _G.GuildyMyMainBox = mainBox
+  end
+  mainBox.member = m
+  mainBox.Title:SetText(L.MY_MAIN_FOR:format(W.ClassName(m.name, m.classFile)))
+  mainBox.Hint:SetText(L.MY_MAIN_HINT)
+  mainBox:ClearAllPoints()
+  mainBox:SetPoint("TOPLEFT", UI.CursorAnchor(), "TOPLEFT", -20, 20)
+  mainBox:SetClampedToScreen(true)
+  mainBox:Show()
+  local current = ns.Family.Manual(ns.DB())[m.key]
+  local main = current and ns.Roster.Find(current)
+  mainBox.Edit:SetText(main and main.name or "")
+  mainBox.Edit:SetFocus()
+  mainBox.Edit:HighlightText()
+end
+
+-- The menu entries for it: set the main, and either "no alt" or back to automatic
+function UI.MyMainEntries(m)
+  local L = ns.L
+  local set = ns.Family.Manual(ns.DB())[m.key]
+  local entries = { { text = L.MY_MAIN_EDIT, onClick = function() UI.EditMyMain(m) end } }
+  if set ~= nil then
+    entries[2] = { text = L.MY_MAIN_AUTO, onClick = function() UI.SetMyMain(m, nil) end }
+  else
+    entries[2] = { text = L.MY_MAIN_NONE, onClick = function() UI.SetMyMain(m, false) end }
+  end
+  return entries
+end
+
 -- Left click on a member anywhere: the character page; shift-click whispers
 function UI.MemberClick(m)
   if not m then return end
@@ -192,6 +324,7 @@ function UI.MemberMenu(m, anchor)
     { text = L.COPY_NAME, onClick = function() UI.CopyText(m.name) end },
     { text = L.MY_NOTE_EDIT, onClick = function() UI.EditMyNote(m) end },
   }
+  for _, entry in ipairs(UI.MyMainEntries(m)) do items[#items + 1] = entry end
   -- professions that are wrong: thrown away, the next reading starts from nothing
   items[#items + 1] = { text = L.MEMBER_FORGET_PROFS, onClick = function()
     if ns.TradeSkill.Forget(m) then ns.Print(L.MEMBER_FORGOT_PROFS:format(m.name)) end
@@ -224,6 +357,8 @@ function UI.HookMemberMenu()
     root:CreateDivider()
     -- the player's own note, kept only on this computer
     root:CreateButton(ns.L.MY_NOTE_EDIT, function() UI.EditMyNote(m) end)
+    -- main and alts set by hand, also only on this computer
+    for _, entry in ipairs(UI.MyMainEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
     -- professions that are wrong: thrown away, the next reading starts from nothing
     root:CreateButton(ns.L.MEMBER_FORGET_PROFS, function()
       if ns.TradeSkill.Forget(m) then ns.Print(ns.L.MEMBER_FORGOT_PROFS:format(m.name)) end

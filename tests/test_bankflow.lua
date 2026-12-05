@@ -104,7 +104,8 @@ T.describe("Guild bank", function()
     Fire("GUILDBANKBAGSLOTS_CHANGED")
     RunTimers()
     T.eq(ns.Bank.Used(bank.tabs[1]), 3)
-    T.eq(bank.tabs[1].slots[2], { i = "item:13446::::::::60", id = 13446, nm = "Erheblicher Heiltrank", n = 20 })
+    T.eq(bank.tabs[1].slots[2], { i = "item:13446::::::::60", id = 13446, nm = "Erheblicher Heiltrank", n = 20,
+      s = bank.tabs[1].at, f = true }) -- first reading of the tab: there since at least now
     T.eq(bank.tabs[1].text, "Für Raids")
     T.eq(ns.Bank.Used(bank.tabs[3]), nil)
     local mine = ns.GameBank.Mine()
@@ -146,6 +147,24 @@ T.describe("Guild bank", function()
     view:Refresh()
     T.eq(#view.List.items, 1)
     view.filter.tab = nil
+    view:Refresh()
+    T.eq(errors, {})
+  end)
+
+  T.it("copies what the ledger lists as a table", function()
+    local view = ns.UI.TabView("bank")
+    view.filter.kind = "items"
+    view:Refresh()
+    view.Export:GetScript("OnClick")(view.Export)
+    local box = env.GuildyCopyLines
+    T.truthy(box and box:IsShown(), "the copy window opens")
+    local text = box.Area.EditBox:GetText()
+    local _, lines = text:gsub("\n", "")
+    T.eq(lines, #view.List.items, "the headings and one line per listed entry")
+    T.truthy(text:find("Erheblicher Heiltrank", 1, true), text)
+    T.truthy(text:find("Tränke > ", 1, true) or text:find("Kräuter > ", 1, true), "moves name both tabs")
+    box:Hide()
+    view.filter.kind = nil
     view:Refresh()
     T.eq(errors, {})
   end)
@@ -477,6 +496,14 @@ T.describe("Guild bank", function()
     T.eq(where.Grid:IsShown(), true)
     T.eq(where.Grid.Buttons[2].Edge:IsShown(), true)
     T.eq(where.Grid.Buttons[4].item, nil)
+    -- since when it lies there: in the slot's tooltip, and the oldest stack in the sum
+    T.truthy(where.Sum:GetText():find(ns.L.BANK_OLDEST_LEAST:match("^[^%%]*"), 1, true), where.Sum:GetText())
+    world.calls.texts = {}
+    local slot = where.Grid.Buttons[2]
+    slot:GetScript("OnEnter")(slot)
+    local said = table.concat(world.calls.texts, " | ")
+    world.calls.texts = nil
+    T.truthy(said:find(ns.L.BANK_SINCE_LEAST:match("^[^%%]*"), 1, true), said)
     -- the search
     contents.Search:SetText("heil")
     contents.Search:GetScript("OnTextChanged")(contents.Search)
