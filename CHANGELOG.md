@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.27.0
+
+- New: what happened while you were away. Once the other Guildy users have shared what they saw (half a minute
+  to two minutes after you log in), a window shows what happened since you last logged out: tiles with who joined, left and was promoted, who reached level 60, the epic drops
+  and the bank's gold, below them the names (a click opens their page) with the rank changes, the level 60s,
+  legacy challenges and epic items, and the bank's movements in one line. It only comes when something
+  happened, and fills in what is still shared while it is open. Options, General, "After logging in" turns
+  it into one chat line or off. In the Info & Log tab a
+  line shows where the news since your last visit ends. `/guildy away` opens the window at any time, and
+  `/guildy away test` shows the last 48 hours, whenever you were last on. Thanks to theAnton81 for the idea!
+- New: the tab Guildy opens on. Options, General, "Opens on": the chat as before, any other tab, or "Where I
+  left it", which also remembers the tab from your last session. Opened again in the same session, Guildy
+  still comes back to where you left it.
+- New: the guild master and the officers carry Blizzard's crown before their name in the members list and in
+  the online list next to the chat, the filled one for the guild master and the hollow one for officers (every
+  rank that may read the officer chat).
+- New: set a member's main by hand. Right-click a member and pick "Set main…", type the main's name, or pick
+  "Not an alt" when Guildy links someone wrongly. What you set counts before guild notes and what other Guildy
+  users share, and only your computer keeps it. "Main and alts automatic again" takes it back.
+- New: copy the bank ledger into a spreadsheet. The "Copy" button in the ledger's title row puts what the ledger
+  lists right now (its days and filters) into a window as a table: Ctrl+C, then paste it into Excel,
+  LibreOffice or Google Sheets.
+- New: since when an item lies in the bank. The tooltip of a bank slot on the Bank tab's contents says since
+  when the item lies there, and who put it in when the bank log still knows; the "Where it lies" box names the
+  oldest stack. Guildy can only tell from the time it first read the bank on, so older items say "or longer".
+- Fixed: the error "You're doing that too fast" still showed up now and then, for example while loading into a
+  battleground, even though Guildy had asked the server for only one roster and one guild log. That message
+  can come from any addon or from the game itself, so Guildy only reports it now when it asked for the same
+  thing more than once just before. `/guildy sync` names the last one. Thanks for the bug report!
+
 ## 1.26.0
 
 - New: your own notes on guild members, to remember where someone is from, how you know them or that you
