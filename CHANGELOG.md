@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.26.0
 
 - New: your own notes on guild members, to remember where someone is from, how you know them or that you
   grouped with them. Right-click a member and pick "My note…", or click "My note" on their character page.
