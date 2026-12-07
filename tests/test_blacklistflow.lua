@@ -604,13 +604,24 @@ T.describe("Right-click entry", function()
     local guild = ns.GuildData()
     guild.members[member.key].profs = { [171] = { ts = 1, src = "link", rank = 279, max = 300 } }
     local buttons = Open(tag, { name = "Makira-Farron", guid = member.guid })
-    T.eq(#buttons, 4)
+    T.eq(#buttons, 5)
     T.eq(buttons[1].text, ns.L.MY_NOTE_EDIT)
     T.eq(buttons[2].text, ns.L.MY_MAIN_EDIT)
     T.eq(buttons[3].text, ns.L.MY_MAIN_NONE)
-    T.eq(buttons[4].text, ns.L.MEMBER_FORGET_PROFS)
-    buttons[4].onClick()
+    T.eq(buttons[4].text, ns.L.MY_JOINED_EDIT)
+    T.eq(buttons[5].text, ns.L.MEMBER_FORGET_PROFS)
+    buttons[5].onClick()
     T.eq(next(guild.members[member.key].profs), nil)
+    -- a join date set by hand (the founder and the charter's signers have none in the log): it shows as
+    -- the exact date, and the menu offers to make it automatic again
+    local day = ns.Tenure.Day(ns.Now()) - 400
+    T.eq(ns.Roster.SetJoinedByHand(member, day), true)
+    T.eq({ member.joinedDay, member.joinedExact }, { day, true })
+    buttons = Open(tag, { name = "Makira-Farron", guid = member.guid })
+    T.eq(buttons[5].text, ns.L.MY_JOINED_AUTO)
+    buttons[5].onClick()
+    T.eq(guild.joinedByHand[member.key], nil)
+    T.truthy(member.joinedDay ~= day, "automatic again")
     T.eq(#Open(tag, { name = "Fremder", guid = "Player-9-99" }), 0) -- not in the guild
     T.eq(#Open(tag, { name = world.SECRET, guid = world.SECRET }), 0)
     T.eq(errors, {})

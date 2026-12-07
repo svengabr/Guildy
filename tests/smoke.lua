@@ -336,6 +336,27 @@ T.describe("Smoke", function()
     T.eq(errors, {})
   end)
 
+  T.it("keeps fishing and cooking of a character without first aid (Forever's list has holes)", function()
+    local guild = ns.GuildData()
+    local saved = { env.GetProfessions, env.GetProfessionInfo }
+    -- prof1, prof2, first aid (none), fishing, cooking
+    env.GetProfessions = function() return 1, 2, nil, 4, 5 end
+    local info = {
+      [1] = { "Ingenieurskunst", 202 }, [2] = { "Bergbau", 186 }, [4] = { "Angeln", 356 }, [5] = { "Kochkunst", 185 },
+    }
+    env.GetProfessionInfo = function(i) return info[i][1], nil, 150, 225, nil, nil, info[i][2] end
+    ns.TradeSkill.ScanSkills()
+    local me = guild.members["ran fred"]
+    T.truthy(me.profs[356], "fishing read")
+    T.truthy(me.profs[185], "cooking read")
+    T.truthy(me.profs[202], "engineering read")
+    -- the next login scan must not take them for unlearned
+    ns.TradeSkill.ScanSkills()
+    T.truthy(me.profs[356] and me.profs[185], "still there")
+    env.GetProfessions, env.GetProfessionInfo = saved[1], saved[2]
+    me.profs[202], me.profs[186], me.profs[356], me.profs[185] = nil, nil, nil, nil
+  end)
+
   T.it("shares specializations and cooldowns with the guild", function()
     local P, guild, now = ns.Protocol, ns.GuildData(), ns.Now()
     local function Receive(kind, data, sender, id)
@@ -1574,6 +1595,20 @@ T.describe("Harvest", function()
       end
     end
     T.truthy(others > 0, "members without a join in the log")
+    -- the founder has no join in the log: the oldest line that names them (here: promoting Au-Tsch a
+    -- month ago) says they were in the guild since at least then
+    local events, numEvents = env.GetGuildEventInfo, env.GetNumGuildEvents
+    env.GetNumGuildEvents = function() return 2 end
+    env.GetGuildEventInfo = function(i)
+      if i == 1 then return "join", "Au-Tsch", nil, nil, 0, 0, 1, 0 end
+      return "promote", "Ran-Fred", "Au-Tsch", "Officer", 0, 1, 0, 0
+    end
+    ns.Roster.Scan()
+    local founder = ns.Roster.Find("Ran-Fred")
+    T.truthy(founder.joinedDay < today - 25, "an older date from the log")
+    T.eq(founder.joinedExact, nil) -- still "since at least"
+    T.eq(logged.joinedExact, true) -- a join in the log is not moved by an older mention
+    env.GetGuildEventInfo, env.GetNumGuildEvents = events, numEvents
     -- scans are as far apart as the guild is big: a hundred members barely wait, a guild of 958 (reported
     -- 2026-11-23: a scan and a redraw of the open list every 5 s) waits about 10 s, never longer
     T.eq(ns.Roster.ScanGap(100), 1.5)

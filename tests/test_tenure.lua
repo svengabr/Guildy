@@ -132,4 +132,38 @@ T.describe("Tenure", function()
     T.eq({ Tenure.Span(730) }, { "y", 2 })
     T.eq({ Tenure.Span(-3) }, { "d", 0 })
   end)
+
+  T.it("counts calendar days without a clock", function()
+    T.eq(Tenure.DayOf(1970, 1, 1), 0)
+    T.eq(Tenure.DayOf(2000, 3, 1), 11017)
+    T.eq(Tenure.DayOf(2026, 12, 7), Tenure.Day(os.time({ year = 2026, month = 12, day = 7, hour = 12 }) + 0) )
+  end)
+
+  T.it("reads a date the player typed", function()
+    local day = Tenure.DayOf(2025, 3, 14)
+    T.eq(Tenure.ParseDate("2025-03-14", "dot", TODAY), day)
+    T.eq(Tenure.ParseDate(" 14.03.2025 ", "dot", TODAY), day)
+    T.eq(Tenure.ParseDate("14/3/2025", "slash", TODAY), day)
+    T.eq(Tenure.ParseDate("3/14/2025", "us", TODAY), day)
+    T.eq(Tenure.ParseDate("3/14/2025", "dot", TODAY), nil) -- no 14th month
+    T.eq(Tenure.ParseDate("29.02.2025", "dot", TODAY), nil)
+    T.eq(Tenure.ParseDate("29.02.2024", "dot", TODAY), Tenure.DayOf(2024, 2, 29))
+    T.eq(Tenure.ParseDate("01.01.2099", "dot", TODAY), nil) -- after today
+    T.eq(Tenure.ParseDate("01.01.1999", "dot", TODAY), nil) -- before the game
+    T.eq(Tenure.ParseDate("yesterday", "dot", TODAY), nil)
+    T.eq(Tenure.ParseDate(nil, "dot", TODAY), nil)
+  end)
+
+  T.it("keeps a date set by hand per guild", function()
+    local guild = {}
+    T.eq(Tenure.ByHand(guild), {})
+    T.eq(Tenure.SetByHand(guild, "anna", nil, TODAY), false)
+    T.eq(guild.joinedByHand, nil) -- nothing set: nothing saved
+    T.eq(Tenure.SetByHand(guild, "anna", 20000, TODAY), true)
+    T.eq(Tenure.SetByHand(guild, "anna", 20000, TODAY), false)
+    T.eq(Tenure.SetByHand(guild, "anna", TODAY + 5, TODAY), false)
+    T.eq(Tenure.ByHand(guild), { anna = 20000 })
+    T.eq(Tenure.SetByHand(guild, "anna", nil, TODAY), true)
+    T.eq(Tenure.ByHand(guild), {})
+  end)
 end)

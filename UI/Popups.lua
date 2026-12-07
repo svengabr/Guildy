@@ -304,6 +304,77 @@ function UI.MyMainEntries(m)
   return entries
 end
 
+-- A member's join date set by hand (Core/Tenure.lua, guild.joinedByHand): a box at the mouse like the
+-- main's. Enter keeps a date in the player's date style (or 2025-03-14), an empty one makes it automatic
+-- again, Escape leaves it as it was.
+local joinBox
+local function JoinExample()
+  return ns.GameStats.Date(ns.DateFormat(true), ns.Now())
+end
+function UI.EditJoined(m)
+  local L = ns.L
+  if not m or not m.key then return end
+  if not joinBox then
+    joinBox = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
+    joinBox:SetFrameStrata("DIALOG")
+    joinBox:SetSize(360, 96)
+    joinBox:EnableMouse(true)
+    joinBox.Title = W.Text(joinBox, "GameFontNormalSmall")
+    joinBox.Title:SetPoint("TOPLEFT", 14, -12)
+    joinBox.Title:SetPoint("RIGHT", -14, 0)
+    joinBox.Title:SetJustifyH("LEFT")
+    joinBox.Title:SetWordWrap(false)
+    joinBox.Edit = W.EditBox(joinBox, 326)
+    joinBox.Edit:SetPoint("TOPLEFT", joinBox.Title, "BOTTOMLEFT", 4, -8)
+    joinBox.Edit:SetMaxLetters(16)
+    joinBox.Edit:SetScript("OnEscapePressed", function() joinBox:Hide() end)
+    joinBox.Edit:SetScript("OnEnterPressed", function(self)
+      local member = joinBox.member
+      local text = (self:GetText() or ""):match("^%s*(.-)%s*$")
+      if text == "" then
+        ns.Roster.SetJoinedByHand(member, nil)
+        joinBox:Hide()
+        return
+      end
+      local day = ns.Tenure.ParseDate(text, ns.DateStyle(), ns.Tenure.Day(ns.Now()))
+      if not day then
+        joinBox.Hint:SetText("|cffff5a4a" .. L.MY_JOINED_BAD:format(text, JoinExample()) .. "|r")
+        return
+      end
+      ns.Roster.SetJoinedByHand(member, day)
+      joinBox:Hide()
+    end)
+    joinBox.Hint = W.Text(joinBox, "GameFontDisableSmall")
+    joinBox.Hint:SetPoint("TOPLEFT", joinBox.Edit, "BOTTOMLEFT", -4, -6)
+    joinBox.Hint:SetPoint("RIGHT", -14, 0)
+    joinBox.Hint:SetJustifyH("LEFT")
+    joinBox:HookScript("OnHide", function() joinBox.Edit:ClearFocus() end)
+    tinsert(UISpecialFrames, "GuildyJoinedBox")
+    _G.GuildyJoinedBox = joinBox
+  end
+  joinBox.member = m
+  joinBox.Title:SetText(L.MY_JOINED_FOR:format(W.ClassName(m.name, m.classFile)))
+  joinBox.Hint:SetText(L.MY_JOINED_HINT:format(JoinExample()))
+  joinBox:ClearAllPoints()
+  joinBox:SetPoint("TOPLEFT", UI.CursorAnchor(), "TOPLEFT", -20, 20)
+  joinBox:SetClampedToScreen(true)
+  joinBox:Show()
+  local day = ns.Tenure.ByHand(ns.GuildData())[m.key]
+  joinBox.Edit:SetText(day and ns.GameStats.Date(ns.DateFormat(true), day * 86400 + 43200) or "")
+  joinBox.Edit:SetFocus()
+  joinBox.Edit:HighlightText()
+end
+
+-- The menu entries for it: set the date, and back to automatic when one is set
+function UI.JoinedEntries(m)
+  local L = ns.L
+  local entries = { { text = L.MY_JOINED_EDIT, onClick = function() UI.EditJoined(m) end } }
+  if ns.Tenure.ByHand(ns.GuildData())[m.key] then
+    entries[2] = { text = L.MY_JOINED_AUTO, onClick = function() ns.Roster.SetJoinedByHand(m, nil) end }
+  end
+  return entries
+end
+
 -- Left click on a member anywhere: the character page; shift-click whispers
 function UI.MemberClick(m)
   if not m then return end
@@ -325,6 +396,7 @@ function UI.MemberMenu(m, anchor)
     { text = L.MY_NOTE_EDIT, onClick = function() UI.EditMyNote(m) end },
   }
   for _, entry in ipairs(UI.MyMainEntries(m)) do items[#items + 1] = entry end
+  for _, entry in ipairs(UI.JoinedEntries(m)) do items[#items + 1] = entry end
   -- professions that are wrong: thrown away, the next reading starts from nothing
   items[#items + 1] = { text = L.MEMBER_FORGET_PROFS, onClick = function()
     if ns.TradeSkill.Forget(m) then ns.Print(L.MEMBER_FORGOT_PROFS:format(m.name)) end
@@ -359,6 +431,8 @@ function UI.HookMemberMenu()
     root:CreateButton(ns.L.MY_NOTE_EDIT, function() UI.EditMyNote(m) end)
     -- main and alts set by hand, also only on this computer
     for _, entry in ipairs(UI.MyMainEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
+    -- the join date set by hand, also only on this computer
+    for _, entry in ipairs(UI.JoinedEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
     -- professions that are wrong: thrown away, the next reading starts from nothing
     root:CreateButton(ns.L.MEMBER_FORGET_PROFS, function()
       if ns.TradeSkill.Forget(m) then ns.Print(ns.L.MEMBER_FORGOT_PROFS:format(m.name)) end
