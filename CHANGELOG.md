@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.27.1
+
+- Fixed: fishing and cooking no longer vanish at every login. A character without First Aid lost both until
+  their profession window was opened, because Forever lists the professions with a gap where First Aid would
+  be, and Guildy stopped reading at that gap. Thanks to theAnton81 for the report!
+- New: a join date for members the guild log never names as joining, such as the guild master who founded the
+  guild and those who signed its charter. Guildy now takes the oldest line of the log that names them
+  (an invite they sent, a promotion) as "since at least" that day. And you can set it by hand: right-click a
+  member, "Set join date…", and type the date. Only your computer keeps it, and it counts before everything
+  else; "Join date automatic again" takes it back. Thanks to theAnton81 for the idea!
+- New: officers can delete names from the blacklist's removed list, one by one ("Delete" beside "Add again")
+  or all at once ("Delete all" in the removed list's header), for example a name typed wrongly. They
+  disappear there for every officer using Guildy, and a deleted name can still be added again. Thanks to
+  VinKnyght for the idea!
+- Fixed: the guild master's "Gold left today" on the Bank tab says "no limit" instead of a number of many
+  digits.
+- Changed: the Overview's "Professions known: 7 / 14" now reads "Members with professions: 7 / 14". It always
+  counted members whose professions Guildy knows, not professions.
+
 ## 1.27.0
 
 - New: what happened while you were away. Once the other Guildy users have shared what they saw (half a minute
