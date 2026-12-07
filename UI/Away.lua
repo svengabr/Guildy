@@ -96,6 +96,8 @@ local function ListBox(parent, title, hint, empty)
   end
   box.Empty = W.Text(box, "GameFontDisableSmall", empty)
   box.Empty:SetPoint("TOPLEFT", PAD, -42)
+  box.Empty:SetPoint("RIGHT", -PAD, 0) -- a long line wraps inside the box instead of running past it
+  box.Empty:SetJustifyH("LEFT")
   box.Rows, box.Heads = {}, {}
   box.More = W.Text(box, "GameFontDisableSmall")
   -- entries: { e, ... } and { head = text } for a heading between them
