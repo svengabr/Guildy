@@ -11,7 +11,7 @@ Roster.version = 0
 
 local members, byKey, byGuid = {}, {}, {}
 local joined = {} -- nameKey -> days ago (from the event log)
-local mentioned = {} -- nameKey -> days ago of the oldest line of the event log that names them
+local inLog = {} -- nameKey -> days ago of the oldest line of the event log that names them
 local officerRanks = {} -- rank index -> officer or not, until the next scan (Roster.IsOfficerRank)
 local pending = false
 local lastRequest = 0
@@ -89,7 +89,7 @@ local function ReadEventLog()
       for _, name in ipairs({ player1 or false, player2 or false }) do
         if type(name) == "string" and not ns.IsSecret(name) and name ~= "" then
           local key = ns.Names.Key(name)
-          if not mentioned[key] or ago > mentioned[key] then mentioned[key] = ago end
+          if not inLog[key] or ago > inLog[key] then inLog[key] = ago end
         end
       end
     end
@@ -122,7 +122,7 @@ local function NoteJoins(guild)
       else
         -- no join in the log (the founder, the charter's signers, or it left the log): the oldest line
         -- naming them, when older than the day Guildy first saw them (Note keeps the earlier of the two)
-        local seen = mentioned[m.key]
+        local seen = inLog[m.key]
         if seen then Tenure.Note(book, m.key, Tenure.Day(now - seen * 86400), false, today) end
         if not book[m.key] then Tenure.Note(book, m.key, today, false, today) end
       end
