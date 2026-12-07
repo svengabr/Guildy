@@ -666,9 +666,11 @@ local function Build(panel)
     c.lastOnline:SetText(ns.Roster.LastOnlineText(m))
     c.joined:SetText(ns.Roster.TenureText(m) or "")
     c.guildy:SetText(UI.GuildyVersionText(m) or "")
-    c.note:SetText((m.note and m.note ~= "") and m.note or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
+    -- an empty note says so in orange, unless the options switched that off (settings.memberNoNote)
+    local empty = ns.Settings().memberNoNote == false and "" or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r")
+    c.note:SetText((m.note and m.note ~= "") and m.note or empty)
     c.officerNote:SetText(not view.viewOfficer and ""
-      or (m.officerNote and m.officerNote ~= "") and m.officerNote or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
+      or (m.officerNote and m.officerNote ~= "") and m.officerNote or empty)
     c.myNote:SetText(m.myNote or "")
     for key, cell in pairs(c) do
       if key ~= "name" and key ~= "note" and key ~= "officerNote" and key ~= "myNote" then

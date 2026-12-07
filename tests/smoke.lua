@@ -2183,6 +2183,21 @@ T.describe("Hall of Fame", function()
     end
     Toggle(lists.Twinks, true)
     T.eq(ns.Settings().memberTwinks, nil)
+    -- members: an empty note shows "no note", or nothing once that is switched off
+    local function NoNoteCells()
+      local n = 0
+      for _, row in ipairs(members.List.rows) do
+        if row:IsShown() and row.member and (row.Cells.note:GetText() or ""):find(ns.L.NO_NOTE_CELL, 1, true) then n = n + 1 end
+      end
+      return n
+    end
+    T.truthy(NoNoteCells() > 0, "a member without a note says so")
+    Toggle(lists.NoNoteMark, false)
+    T.eq(ns.Settings().memberNoNote, false)
+    T.eq(NoNoteCells(), 0)
+    Toggle(lists.NoNoteMark, true)
+    T.eq(ns.Settings().memberNoNote, nil)
+    T.truthy(NoNoteCells() > 0, "the mark is back")
     -- the chat's profession icons are opt-in: off until switched on
     local chatProfs = options.Panels.chat.ChatProfs
     ns.Settings().chatProfs = nil
