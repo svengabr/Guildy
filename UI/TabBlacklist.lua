@@ -47,6 +47,10 @@ local LEFT = { { key = "name", x = 8, width = 170 }, { key = "kind", x = 182, wi
 local RIGHT = { { key = "action", width = 96 }, { key = "when", width = 78 }, { key = "by", width = 140 },
   { key = "level", width = 34 }, { key = "faction", width = 70 } }
 local REASON_X = 302
+-- the action column: one button, and with removed names shown "Add again" and "Delete" side by side
+-- (Refresh widens it to fit both in the player's language, the reason column gives the room)
+local ACTION = 96
+local actionWidth = ACTION
 
 local function Place(parent, cells)
   for _, column in ipairs(LEFT) do
@@ -55,9 +59,10 @@ local function Place(parent, cells)
   end
   local right = -4
   for _, column in ipairs(RIGHT) do
+    local width = column.key == "action" and actionWidth or column.width
     cells[column.key]:SetPoint("RIGHT", parent, "RIGHT", right, 0)
-    cells[column.key]:SetWidth(column.width)
-    right = right - column.width - 6
+    cells[column.key]:SetWidth(width)
+    right = right - width - 6
   end
   cells.reason:SetPoint("LEFT", REASON_X, 0)
   cells.reason:SetPoint("RIGHT", cells.faction, "LEFT", -8, 0)
@@ -440,6 +445,17 @@ local function Build(panel)
       for i, item in ipairs(removed) do names[i] = item.entry.n end
       items[#items + 1] = { header = L.BL_REMOVED:format(#removed), removed = true, clearAll = names }
       for _, item in ipairs(removed) do items[#items + 1] = item end
+    end
+    -- room for both buttons of a removed row, only while removed rows show
+    local want = ACTION
+    if showRemoved and #removed > 0 then
+      want = math.max(ACTION, W.FitWidth("GameFontNormalSmall", { L.BL_READD, L.BL_REMOVE }, 90, 20) + 4
+        + W.FitWidth("GameFontNormalSmall", { L.BL_CLEAR }, 70, 20) + 4)
+    end
+    if want ~= actionWidth then
+      actionWidth = want
+      Place(header, heads)
+      for _, r in pairs(self.List.rows) do Place(r, r.Cells) end
     end
     self.List:SetItems(items)
     self.Empty:SetShown(next(book) == nil)

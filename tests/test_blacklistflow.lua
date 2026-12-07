@@ -538,6 +538,9 @@ T.describe("The Blacklist tab", function()
     local row = RowOf("Hakuna Matata")
     T.truthy(row and row.item.removed, "removed row")
     T.eq(row.Clear:IsShown(), true)
+    -- the action column makes room for both buttons (they lay over the time column, seen in game)
+    local wide = row.Cells.action:GetWidth()
+    T.truthy(wide >= row.Clear:GetWidth() + row.Action:GetWidth() + 4, "both buttons fit: " .. wide)
     local dialog = env.GuildyConfirm
     row.Clear:GetScript("OnClick")(row.Clear)
     T.truthy(dialog.Text:GetText():find("Hakuna Matata", 1, true), "names the player")
@@ -569,6 +572,7 @@ T.describe("The Blacklist tab", function()
     view.Search:GetScript("OnTextChanged")(view.Search)
     view.RemovedCheck:SetChecked(false)
     view.RemovedCheck:GetScript("OnClick")(view.RemovedCheck)
+    T.eq(row.Cells.action:GetWidth(), 96) -- narrow again without removed rows
   end)
 
   T.it("refuses a name no character can have and says how names look", function()
