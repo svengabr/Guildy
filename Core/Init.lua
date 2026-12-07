@@ -304,6 +304,8 @@ SlashCmdList.GUILDY = function(msg)
     end
   elseif msg:match("^stress") then
     ns.Stress.Toggle(msg:match("^stress%s+(%d+)"))
+  elseif msg == "holes" then
+    ns.UI.PrintHoles()
   elseif msg == "biglist" then
     ns.UI.Notes.ToggleBigTest()
   elseif msg == "notedebug" then

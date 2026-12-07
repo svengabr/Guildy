@@ -99,6 +99,10 @@ UI.Host = Host
 -- Blizzard's window under Guildy's top left corner. Its size stays Blizzard's (814 x 426, always
 -- smaller than Guildy's minimum): it is one of Blizzard's managed panels, which lay out by width. By
 -- coordinates, never anchored to Guildy's frame (Guildy is its child).
+-- A few units below Guildy's top edge: Blizzard's close and minimize buttons stand 3 units above its
+-- window and, invisible at alpha 0, took clicks just above Guildy's title bar (GitHub issue #5,
+-- measured with /guildy holes 2026-12-07). Guildy is taller than Blizzard's window by far.
+UI.HOST_DROP = 8
 local function PlaceHost()
   local host = Host()
   if not (host and frame) or blizzardMode then return end
@@ -109,7 +113,7 @@ local function PlaceHost()
   if type(scale) == "number" and scale > 0 then left, top = left * scale, top * scale end
   placingHost = true
   host:ClearAllPoints()
-  host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - UI.HOST_DROP)
   placingHost = false
   if UI.Notes and UI.Notes.Follow then UI.Notes.Follow() end -- Blizzard's member panel beside Guildy
 end
@@ -832,6 +836,60 @@ local function Embed()
   end
   HostForGamepad(true)
   PlaceHost()
+end
+
+-- /guildy holes: the parts of Blizzard's window that are invisible (its alpha 0) but still take the
+-- mouse outside Guildy's window, where they swallow clicks meant for the world (GitHub issue #5)
+function UI.Holes()
+  local host = Host()
+  if not (host and frame and frame:IsVisible()) then return nil end
+  local base = UIParent:GetEffectiveScale()
+  local function Rect(f)
+    local l, b, w, h = f:GetRect()
+    if not l then return nil end
+    local s = f:GetEffectiveScale() / base
+    return l * s, b * s, (l + w) * s, (b + h) * s
+  end
+  local gl, gb, gr, gt = Rect(frame)
+  if not gl then return nil end
+  local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+  local found = {}
+  local function Walk(f)
+    for _, child in ipairs({ f:GetChildren() }) do
+      if child ~= frame and child:IsVisible() then
+        local l, b, r, t = Rect(child)
+        -- (parked off screen, such as Blizzard's member list: nothing to click there)
+        local onScreen = l and r > 0 and l < sw and t > 0 and b < sh
+        if onScreen and child:IsMouseEnabled() and (child:GetEffectiveAlpha() or 1) < 0.05 and r - l > 1 and t - b > 1
+          and (l < gl - 1 or b < gb - 1 or r > gr + 1 or t > gt + 1) then
+          found[#found + 1] = { frame = child, name = child:GetDebugName(), rect = { l, b, r, t } }
+        end
+        Walk(child)
+      end
+    end
+  end
+  local l, b, r, t = Rect(host)
+  if l and host:IsMouseEnabled() and (l < gl - 1 or b < gb - 1 or r > gr + 1 or t > gt + 1) then
+    found[#found + 1] = { frame = host, name = host:GetDebugName(), rect = { l, b, r, t } }
+  end
+  Walk(host)
+  return found, { gl, gb, gr, gt }, { l, b, r, t }
+end
+
+-- (in a window to copy from: the lines go to a bug report)
+function UI.PrintHoles()
+  local found, guildy, blizzard = UI.Holes()
+  if not found then ns.Print("holes: open Guildy's window first (J)") return end
+  local function Box(r) return r[1] and ("left %d bottom %d right %d top %d"):format(r[1], r[2], r[3], r[4]) or "?" end
+  local host = Host()
+  local lines = {
+    ("Guildy %s, scale %.2f"):format(Box(guildy), frame:GetScale()),
+    ("Blizzard %s, scale %.2f, effective %.2f, UIParent %.2f, screen %d x %d"):format(Box(blizzard), host:GetScale(),
+      host:GetEffectiveScale(), UIParent:GetEffectiveScale(), UIParent:GetWidth(), UIParent:GetHeight()),
+  }
+  if #found == 0 then lines[#lines + 1] = "none: nothing invisible of Blizzard's window takes clicks outside Guildy" end
+  for _, hole in ipairs(found) do lines[#lines + 1] = ("%s  %s"):format(hole.name, Box(hole.rect)) end
+  UI.CopyLines(table.concat(lines, "\n"), "Guildy holes")
 end
 
 -- Fills Guildy's window when Blizzard's window shows: the tab or page of this session, the
