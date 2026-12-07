@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.28.0
+
+- New: the members list can leave empty notes blank. Options, Members, untick "Mark empty notes as "no note""
+  and member and officer notes without text show an empty cell instead of the orange "no note". Thanks for
+  the idea on CurseForge!
+- Fixed: Blizzard's guild window, which Guildy keeps open and invisible under its own, no longer catches
+  clicks just above Guildy's title bar: its close and minimize buttons stuck out there. If you still find a
+  spot near Guildy's window where clicks do nothing, type /guildy holes and send what it shows. Thanks to
+  wysun7 for the report!
+- Fixed: the "nothing happened" line in the window "Since your last visit" wraps inside its box instead of
+  running past its edge.
+
 ## 1.27.1
 
 - Fixed: fishing and cooking no longer vanish at every login. A character without First Aid lost both until
