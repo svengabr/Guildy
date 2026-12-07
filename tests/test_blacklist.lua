@@ -377,4 +377,56 @@ T.describe("Blacklist", function()
     T.truthy(entry, "removed")
     T.eq(BL.IsLive(book["hakuna markarta2"]), false)
   end)
+
+  T.it("lets officers delete a removed name from the removed list", function()
+    local book = {}
+    BL.Add(book, "Krag Eisenzahn", "kos", nil, "Pell Quellgrund", NOW, ctx)
+    -- live entries are not deleted that way
+    local entry, err = BL.Clear(book, "Krag Eisenzahn", "Alva Abendrot", NOW + 5, ctx)
+    T.eq({ entry, err }, { nil, "missing" })
+    BL.Remove(book, "Krag Eisenzahn", "Alva Abendrot", NOW + 10, ctx)
+    entry, err = BL.Clear(book, "Krag Eisenzahn", "Tara Kiesel", NOW + 20, ctx)
+    T.eq({ entry, err }, { nil, "officer" })
+    entry = BL.Clear(book, "Krag Eisenzahn", "Alva Abendrot", NOW + 20, ctx)
+    T.eq({ entry.h, entry.hb }, { NOW + 20, "Alva Abendrot" })
+    T.eq(BL.IsCleared(entry), true)
+    T.eq(#BL.Sorted(book, true), 0) -- gone from the removed list
+    T.eq(Count(book), 1)              -- the tombstone stays
+    -- it still keeps an older add away
+    T.eq(BL.Merge(book, { n = "Krag Eisenzahn", t = "kos", a = "Pell Quellgrund", at = NOW }, NOW + 30, ctx), false)
+    T.eq(BL.IsLive(book["krag eisenzahn"]), false)
+    -- an officer adds it again: live as before; removed again: back in the removed list
+    BL.Add(book, "Krag Eisenzahn", "ninja", nil, "Alva Abendrot", NOW + 40, ctx)
+    T.eq(BL.IsLive(book["krag eisenzahn"]), true)
+    T.eq(BL.IsCleared(book["krag eisenzahn"]), false)
+    BL.Remove(book, "Krag Eisenzahn", "Alva Abendrot", NOW + 50, ctx)
+    T.eq(#BL.Sorted(book, true), 1)
+  end)
+
+  T.it("shares a deletion from the removed list, only an officer's", function()
+    local mine = {}
+    BL.Add(mine, "Krag Eisenzahn", "kos", nil, "Pell Quellgrund", NOW, ctx)
+    BL.Remove(mine, "Krag Eisenzahn", "Alva Abendrot", NOW + 10, ctx)
+    local theirs = {}
+    for k, v in pairs(mine) do theirs[k] = BL.Item(v) end
+    BL.Clear(mine, "Krag Eisenzahn", "Alva Abendrot", NOW + 20, ctx)
+    local item = BL.Item(mine["krag eisenzahn"])
+    T.eq({ item.h, item.hb }, { NOW + 20, "Alva Abendrot" })
+    T.truthy(BL.Differs(BL.Digest(mine), BL.Digest(theirs)), "the digest tells")
+    -- not by someone without the rank
+    local forged = BL.Item(mine["krag eisenzahn"])
+    forged.hb = "Tara Kiesel"
+    T.eq(BL.Merge(theirs, forged, NOW + 30, ctx), false)
+    T.eq(BL.IsCleared(theirs["krag eisenzahn"]), false)
+    T.eq(BL.Merge(theirs, item, NOW + 30, ctx), true)
+    T.eq(BL.IsCleared(theirs["krag eisenzahn"]), true)
+    T.eq(BL.Merge(theirs, item, NOW + 30, ctx), false)
+    -- a deletion older than the removal it would hide does not count
+    local stale = BL.Item(mine["krag eisenzahn"])
+    stale.x, stale.h = NOW + 100, NOW + 50
+    local other = {}
+    BL.Add(other, "Krag Eisenzahn", "kos", nil, "Pell Quellgrund", NOW, ctx)
+    BL.Merge(other, stale, NOW + 200, ctx)
+    T.eq(BL.IsCleared(other["krag eisenzahn"]), false)
+  end)
 end)

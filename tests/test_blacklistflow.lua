@@ -519,6 +519,58 @@ T.describe("The Blacklist tab", function()
     view.Search:GetScript("OnTextChanged")(view.Search)
   end)
 
+  -- a name typed wrongly and removed stayed in the officers' removed list for good (reported 2026-12-07)
+  T.it("lets officers delete removed names from the removed list, one or all", function()
+    local view = View()
+    local book = ns.GameBlacklist.Book()
+    view.RemovedCheck:SetChecked(true)
+    view.RemovedCheck:GetScript("OnClick")(view.RemovedCheck)
+    local function RowOf(name)
+      for _, r in pairs(view.List.rows) do
+        if r.item and r.item.entry and r.item.entry.n == name and r:IsShown() then return r end
+      end
+    end
+    local function Header()
+      for _, item in ipairs(view.List.items) do if item.header and item.removed then return item end end
+    end
+    view.Search:SetText("Hakuna Matata")
+    view.Search:GetScript("OnTextChanged")(view.Search)
+    local row = RowOf("Hakuna Matata")
+    T.truthy(row and row.item.removed, "removed row")
+    T.eq(row.Clear:IsShown(), true)
+    local dialog = env.GuildyConfirm
+    row.Clear:GetScript("OnClick")(row.Clear)
+    T.truthy(dialog.Text:GetText():find("Hakuna Matata", 1, true), "names the player")
+    dialog.Ok:GetScript("OnClick")(dialog.Ok)
+    T.eq(ns.Blacklist.IsCleared(book["hakuna matata"]), true)
+    T.truthy(book["hakuna matata"], "the tombstone stays")
+    T.eq(RowOf("Hakuna Matata"), nil)
+    view.Search:SetText("")
+    view.Search:GetScript("OnTextChanged")(view.Search)
+    -- live rows have no such button
+    for _, r in pairs(view.List.rows) do
+      if r:IsShown() and r.item and r.item.entry and not r.item.removed then T.eq(r.Clear:IsShown(), false) end
+    end
+    -- the rest at once, from the removed section's header
+    ns.GameBlacklist.Remove("Vexa Nachtschatt")
+    view.Search:SetText("vexa") -- (all = what the filters show)
+    view.Search:GetScript("OnTextChanged")(view.Search)
+    local header = Header()
+    T.truthy(header and header.clearAll and #header.clearAll >= 1, "header offers all")
+    local headerRow
+    for _, r in pairs(view.List.rows) do if r.item == header then headerRow = r end end
+    T.eq(headerRow.Action:IsShown(), true)
+    T.eq(headerRow.Action:GetText(), ns.L.BL_CLEAR_ALL)
+    headerRow.Action:GetScript("OnClick")(headerRow.Action)
+    dialog.Ok:GetScript("OnClick")(dialog.Ok)
+    T.eq(Header(), nil)
+    T.eq(ns.Blacklist.IsCleared(book["vexa nachtschatt"]), true)
+    view.Search:SetText("")
+    view.Search:GetScript("OnTextChanged")(view.Search)
+    view.RemovedCheck:SetChecked(false)
+    view.RemovedCheck:GetScript("OnClick")(view.RemovedCheck)
+  end)
+
   T.it("refuses a name no character can have and says how names look", function()
     local view = View()
     local printed = {}
