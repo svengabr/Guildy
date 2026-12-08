@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.29.0
+
+- New: the members list remembers how you sorted it. Click a column heading and Guildy keeps that column and
+  direction for your next login; without a choice it still sorts by level, highest first. Options, "Reset all
+  customizations" takes it back. Thanks to theAnton81 for the idea!
+- Fixed: the character page shows every member at the size of their own race. Before, it used the race of the
+  one looking: a dwarf saw every taller race as a giant with only its legs in the frame. And when you browse
+  from one member to the next, only the new one stands in the picture. Thanks to theAnton81 for the report!
+- New: `/guildy throttle` helps find the source of the server's "You're doing that too fast". It lists the
+  last ten such messages since login, each with what Guildy asked the server just before (or that it asked
+  nothing) and which other addons and Blizzard windows asked in the 10 seconds before it, for the guild
+  roster, the guild log or an inspect. If you see that message, type `/guildy throttle` and send what it
+  shows.
+
 ## 1.28.0
 
 - New: the members list can leave empty notes blank. Options, Members, untick "Mark empty notes as "no note""
