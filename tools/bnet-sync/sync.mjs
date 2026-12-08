@@ -13,6 +13,7 @@ import { basename, dirname, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parse, serialize, LuaTable } from './lua.mjs'
+import * as log from './log.mjs'
 import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, MAX_MISSING, BOOK_SKILLS, EN_PROFESSIONS, nameKey, slugOf, guildSlug, toBytes, fromBytes, gearRecord, updateGear, enchantTexts, craftItems, talentRecord, talentTrees, classSpecs, staticNamespaceOf, updateTalents, talentNames, knownTreeNames, CLASS_FILES } from './map.mjs'
 
 const args = process.argv.slice(2)
@@ -29,7 +30,7 @@ const BACKUPS_KEPT = 7
 const MIN_LEVEL = 10 // the API has no profile below level 10
 
 function die(msg) {
-  console.error(`Fehler: ${msg}`)
+  log.error(msg)
   process.exit(1)
 }
 
@@ -99,9 +100,12 @@ const bridge = nameBridge(db)
 // the equipment and talent trees in the client's language, so their texts can go into Guildy's caches
 const CLIENT_LOCALE = typeof db.get('clientLocale') === 'string' ? db.get('clientLocale') : undefined
 const PROF_LOCALE = apiLocale(bridge?.locale)
-console.log(bridge
-  ? `Rezeptnamen von Guildy (${bridge.locale}): Bücher und Spezialisierungen werden mitgeschrieben.`
-  : 'Keine Rezeptnamen gespeichert – einmal mit diesem Guildy einloggen, dann schreibt das Skript auch Bücher.')
+const started = Date.now()
+log.title('Guildy · Battle.net-Abgleich')
+log.row('Datei', SV)
+log.row('Modus', DRY ? log.yellow('Probelauf – die Spieldatei bleibt unverändert') : 'schreibt in die Spieldatei')
+log.row('Rezeptnamen', bridge ? `${bridge.locale} – Bücher und Spezialisierungen werden mitgeschrieben`
+  : log.yellow('keine – einmal mit diesem Guildy einloggen, dann schreibt das Skript auch Bücher'))
 
 // The profile API names recipes in English whatever locale is asked; its static recipe entries
 // (/data/wow/recipe) honor the locale. Each recipe's name in the client's language is looked up once and
@@ -161,9 +165,48 @@ function specsOfClass(classId) {
   return specLookups.get(classId)
 }
 
+// Item levels the /equipment answer leaves out (it does for some characters, seen 2026-12-08): looked up in
+// the game version's static item data, else in Classic's (WoW Forever's own lacks many items; Classic's level
+// can be one or two off, so it only stands in where the answer has none). Kept in out/, levels never change.
+const LEVELS_FILE = join(dirname(NAMES_FILE), 'item-levels.json')
+const itemLevels = new Map(existsSync(LEVELS_FILE)
+  ? Object.entries(JSON.parse(readFileSync(LEVELS_FILE, 'utf8'))).map(([id, level]) => [Number(id), level]) : [])
+const levelLookups = new Map()
+let levelsLooked = 0
+function itemLevel(id, namespace) {
+  if (itemLevels.has(id)) return Promise.resolve(itemLevels.get(id))
+  if (!levelLookups.has(id)) {
+    levelLookups.set(id, (async () => {
+      for (const ns of [namespace, `static-classic1x-${REGION}`]) {
+        if (!ns) continue
+        const level = (await api(`/data/wow/item/${id}`, 'en_US', ns).catch(() => null))?.level
+        if (Number.isInteger(level) && level > 0) {
+          itemLevels.set(id, level)
+          levelsLooked++
+          return level
+        }
+      }
+      return null
+    })())
+  }
+  return levelLookups.get(id)
+}
+
+// Gives each worn item without a level the looked-up one; true when any was missing
+async function fillLevels(equipment) {
+  const bare = (equipment?.equipped_items ?? []).filter(i => !((i?.level?.value ?? i?.item_level) > 0) && Number.isInteger(i?.item?.id))
+  await Promise.all(bare.map(async i => {
+    const level = await itemLevel(i.item.id, staticNamespaceOf(i.item))
+    if (level) i.level = { value: level }
+  }))
+  return bare.length > 0
+}
+
 accessToken = await token()
 const now = Math.floor(Date.now() / 1000)
-const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0, bookCandidates: 0, gear: 0, talents: 0, ranks: 0, missing: [], failed: [], dropped: [] }
+const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0, bookCandidates: 0, gear: 0, talents: 0, ranks: 0, missing: [], failed: [], dropped: [], noLevel: [], filled: 0 }
+const notes = [] // remarks found on the way, shown with the result
+log.section('Gilden')
 let rankShapeShown = false
 const crafts = [] // [spellID, itemID] of the guild's books: what each recipe makes (GuildyDB.craftItems)
 const unknownNames = new Map() // names no saved one matched -> a recipe ID: Guildy looks for them in the game
@@ -190,18 +233,24 @@ for (const guildKey of db.get('guilds').keys()) {
       }
     }
   } else {
-    console.warn(`  ${guildKey}: kein Roster von der API, nur bekannte Mitglieder.`)
+    notes.push(`${fromBytes(guildKey)}: kein Roster von der API, nur bekannte Mitglieder gelesen`)
   }
 
   const keys = members.keys().filter(k => typeof k === 'string' && !own.has(k))
-  console.log(`${fromBytes(guildKey)}: ${keys.length} Mitglieder`)
+  log.row(fromBytes(guildKey), keys.length, roster ? 'Mitglieder' : 'Mitglieder · kein Roster von der API')
+  let read = 0
+  if (keys.length) log.progress('lese', 0, keys.length)
   await pool(keys, async key => {
     const member = members.get(key)
     if (!(member instanceof LuaTable)) return
+    const display = typeof member.get('name') === 'string' ? fromBytes(member.get('name')) : fromBytes(key)
+    try { await readMember(key, member, display) } finally { log.progress('lese', ++read, keys.length) }
+  })
+  async function readMember(key, member, display) {
     const base = `/profile/wow/character/${encodeURIComponent(slugs.get(key) ?? slugOf(key))}`
     try {
       const profile = await api(base)
-      if (!profile?.last_login_timestamp) { totals.missing.push(key); return }
+      if (!profile?.last_login_timestamp) { totals.missing.push(display); return }
       const ts = Math.min(now, Math.floor(profile.last_login_timestamp / 1000))
       // talent points per tree: one request more per character; an endpoint this game version lacks is skipped
       // the PvP rank: one request more, skipped quietly where the game version lacks it
@@ -226,10 +275,14 @@ for (const guildKey of db.get('guilds').keys()) {
       else if (pvp && !rankShapeShown) {
         // the field for the rank is not documented: show once what the response holds
         rankShapeShown = true
-        console.warn(`  /pvp-summary ohne erkannten Rang (${key}): ${Object.keys(pvp).filter(k => k !== '_links').join(', ')}`)
+        notes.push(`/pvp-summary ohne erkannten Rang (${display}): ${Object.keys(pvp).filter(k => k !== '_links').join(', ')}`)
       }
+      if (equipment && await fillLevels(equipment)) totals.filled++
       if (stats && updateStats(member, { ...statValues(stats), ...rank }, equipment ? gearValues(equipment) : {}, ts)) totals.stats++
       if (equipment) {
+        // items whose level neither the answer nor the item data has: the item level stays as it was
+        const worn = (equipment.equipped_items ?? []).filter(i => !['SHIRT', 'TABARD'].includes(i?.slot?.type))
+        if (worn.length && worn.every(i => !((i.level?.value ?? i.item_level) > 0))) totals.noLevel.push(display)
         if (updateGear(guild, key, gearRecord(equipment, profile, ts))) totals.gear++
         enchantTexts(db, equipment, CLIENT_LOCALE)
       }
@@ -264,32 +317,37 @@ for (const guildKey of db.get('guilds').keys()) {
           else {
             // not written: say whose and why, instead of a book quietly missing from the count
             const nameless = (entry.recipes ?? []).filter(name => name === null).length
-            totals.dropped.push(`${fromBytes(key)} ${EN_PROFESSIONS[entry.skillLine] ?? entry.skillLine}: ${unknown} von ${ids.length} Rezepten`
-              + ` nicht übersetzbar${nameless ? ` (${nameless} ohne Namen in der Sprache des Spiels)` : ''}`)
+            totals.dropped.push(`${display} (${EN_PROFESSIONS[entry.skillLine] ?? entry.skillLine}): ${unknown} von ${ids.length} Rezepten`
+              + ` nicht übersetzbar${nameless ? `, ${nameless} ohne Namen in der Sprache des Spiels` : ''}`)
           }
         }
         if (updateProfessions(member, list, ts, bridge)) totals.profs++
       }
     } catch (e) {
-      totals.failed.push(`${key} (${e.message})`)
+      totals.failed.push(`${display} (${e.message})`)
     }
-  })
+  }
 }
 
-console.log(`\n${totals.members} Charaktere gelesen (${requests} Anfragen), ${totals.added} neu aus dem Roster.`)
-console.log(`Statistiken/Ausrüstung aktualisiert: ${totals.stats}, Berufe aktualisiert: ${totals.profs}, Talente aktualisiert: ${totals.talents}`)
-console.log(`PvP-Rang gefunden: ${totals.ranks} von ${totals.members}`)
 craftItems(db, crafts)
 const enchants = db.get('enchantText')?.get?.('names')?.keys?.().length ?? 0
-console.log(`Ausrüstung Stück für Stück: ${totals.gear} Charaktere, ${enchants} Verzauberungstexte, ${new Set(crafts.map(c => c[0])).size} Rezepte mit hergestelltem Gegenstand.`)
-if (totals.missing.length) console.log(`Kein API-Profil (umbenannt, gelöscht oder privat): ${totals.missing.map(fromBytes).join(', ')}`)
-if (totals.failed.length) console.log(`Fehlgeschlagen: ${totals.failed.join('; ')}`)
-if (bridge) {
-  console.log(`Rezeptbücher: ${totals.books} vollständig, ${totals.partial} mit bis zu ${MAX_MISSING} fehlenden Rezepten, von ${totals.bookCandidates} (${namesLooked} Rezeptnamen neu nachgeschlagen).`)
-  console.log('Ein Teilbuch wird vollständig, sobald Guildy die fehlenden Rezepte einmal in einem Buch im Spiel liest.')
-  for (const line of totals.dropped) console.log(`Nicht geschrieben: ${line}`)
-}
 
+log.section('Ergebnis', `${totals.members} Charaktere · ${requests} Anfragen · ${log.duration(Date.now() - started)}`)
+log.row('Statistiken & Ausrüstung', totals.stats, 'aktualisiert')
+log.row('Ausrüstung Stück für Stück', totals.gear, 'Charaktere')
+if (totals.filled) log.row('Item-Level nachgeschlagen', totals.filled, `Charaktere, deren Ausrüstung ohne Level kam · ${levelsLooked} Gegenstände neu`)
+log.row('Berufe', totals.profs, 'aktualisiert')
+log.row('Talente', totals.talents, 'aktualisiert')
+log.row('PvP-Rang', totals.ranks, `von ${totals.members} gefunden`)
+log.row('Neu aus dem Roster', totals.added)
+log.row('Verzauberungstexte', enchants)
+log.row('Rezepte mit Gegenstand', new Set(crafts.map(c => c[0])).size)
+
+if (bridge) {
+  log.section('Rezeptbücher', `${namesLooked} Rezeptnamen neu nachgeschlagen`)
+  log.row('vollständig', totals.books, `von ${totals.bookCandidates}`)
+  log.row(`bis zu ${MAX_MISSING} Rezepte fehlen`, totals.partial, 'vollständig, sobald Guildy sie im Spiel in einem Buch liest')
+}
 // from the next login on Guildy saves the names this needs, and looks for those it never saw
 const madeItems = new Map()
 await pool([...unknownNames], async ([name, id]) => {
@@ -297,18 +355,28 @@ await pool([...unknownNames], async ([name, id]) => {
   if (item) madeItems.set(name, item)
 })
 mkdirSync(dirname(NAMES_FILE), { recursive: true })
+if (itemLevels.size) writeFileSync(LEVELS_FILE, JSON.stringify(Object.fromEntries(itemLevels)))
 if (classSpecCache.size) writeFileSync(SPECS_FILE, JSON.stringify(Object.fromEntries(classSpecCache)))
 if (bridge) {
   writeFileSync(NAMES_FILE, JSON.stringify(Object.fromEntries(recipeNames)))
   writeFileSync(ITEMS_FILE, JSON.stringify(Object.fromEntries(recipeItems)))
 }
 wantNames(db, [...unknownNames.keys()], bridge?.locale, madeItems)
-if (unknownNames.size) console.log(`${unknownNames.size} unbekannte Rezeptnamen: Guildy sucht sie beim nächsten Login in den Spieldaten, der Lauf danach schreibt die Bücher.`)
+if (bridge && unknownNames.size) log.row('unbekannte Rezeptnamen', unknownNames.size, 'Guildy sucht sie beim nächsten Login, der Lauf danach schreibt die Bücher')
+
+if (totals.missing.length || totals.noLevel.length || totals.failed.length || totals.dropped.length || notes.length) {
+  log.section('Hinweise')
+  log.warn('Kein API-Profil (umbenannt, gelöscht oder privat)', totals.missing)
+  log.warn('Ausrüstung ohne Item-Level, auch nicht nachschlagbar – Item-Level bleibt wie es war', totals.noLevel)
+  for (const line of totals.dropped) log.note(`Buch nicht geschrieben: ${line}`)
+  for (const line of notes) log.note(line)
+  log.fail('Fehlgeschlagen', totals.failed)
+}
 const out = serialize(globals)
 if (DRY) {
   const target = OUT ?? join(process.env.TEMP ?? dirname(SV), 'Guildy.bnet-dry-run.lua')
   writeFileSync(target, out, 'latin1')
-  console.log(`\nSpieldatei nicht geändert. Ergebnis: ${target}`)
+  log.done('Probelauf fertig – Spieldatei nicht geändert.', `Ergebnis    ${target}`)
 } else {
   if (gameRunning()) die('WoW wurde während des Laufs gestartet – nichts geschrieben.')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
@@ -318,5 +386,5 @@ if (DRY) {
   const old = readdirSync(dirname(SV)).filter(f => f.startsWith(prefix) && f.endsWith('.bak')).sort()
   for (const f of old.slice(0, Math.max(0, old.length - BACKUPS_KEPT))) unlinkSync(join(dirname(SV), f))
   writeFileSync(SV, out, 'latin1')
-  console.log(`\nGeschrieben. Sicherung: ${backup}`)
+  log.done('Geschrieben.', `Sicherung   ${backup}`)
 }

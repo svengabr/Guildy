@@ -167,15 +167,20 @@ export function gearValues(equipment) {
     const slot = SLOT_IDS[item?.slot?.type]
     if (slot) bySlot.set(slot, item)
   }
-  let levels = 0, count = 0, empty = 0, twoHanded = false, emptyOffHand = false
+  // the API leaves out the level of some characters' items (seen 2026-12-08): those count for quality and
+  // slots but not for the average, and with no level at all there is no item level (never 0)
+  let levels = 0, leveled = 0, count = 0, empty = 0, twoHanded = false, emptyOffHand = false
   const qualities = [0, 0, 0, 0, 0, 0]
   const slots = {}
   for (const slot of GEAR_SLOTS) {
     const item = bySlot.get(slot)
     if (item) {
-      const level = item.level?.value ?? item.item_level ?? 0
+      const level = item.level?.value ?? item.item_level
       const q = Math.max(0, Math.min(QUALITY[item.quality?.type] ?? 1, 5))
-      levels += level
+      if (Number.isFinite(level) && level > 0) {
+        levels += level
+        leveled++
+      }
       count++
       qualities[q]++
       slots[slot] = q + 1
@@ -189,7 +194,7 @@ export function gearValues(equipment) {
   }
   const values = {}
   if (count > 0) {
-    values[GEAR.ILVL] = Math.floor(levels / count * 10 + 0.5)
+    if (leveled > 0) values[GEAR.ILVL] = Math.floor(levels / leveled * 10 + 0.5)
     values[GEAR.COUNT] = count
     if (empty > 0) values[GEAR.EMPTY] = empty
     for (const [slot, v] of Object.entries(slots)) values[GEAR_SLOT_BASE + Number(slot)] = v
@@ -284,13 +289,21 @@ export function updateStats(member, apiStats, gear, ts) {
   }
   const months = rec.table('months')
   const hasGear = Object.keys(gear).length > 0
-  let changed = false
+  // an item level 0 is what a run wrote while the API left out the items' levels: never a real one
+  let changed = dropZeroLevel(rec.get('v'))
+  for (const k of months.keys()) {
+    const snap = months.get(k)
+    if (snap instanceof LuaTable && dropZeroLevel(snap.get('v'))) changed = true
+  }
   let current = null
   const stored = rec.get('ts')
   if (typeof stored !== 'number' || ts > stored) {
     const values = plain(rec.get('v'))
+    // gear without an item level (the API left the levels out) keeps the stored one until a reading has it
+    const keptLevel = hasGear && gear[GEAR.ILVL] === undefined ? values[GEAR.ILVL] : undefined
     for (const id of Object.keys(values)) if (hasGear && isGear(id)) delete values[id]
     Object.assign(values, apiStats, gear)
+    if (keptLevel !== undefined) values[GEAR.ILVL] = keptLevel
     current = cap(values)
     rec.set('ts', ts)
     rec.set('src', 'seen')
@@ -302,8 +315,20 @@ export function updateStats(member, apiStats, gear, ts) {
     rec.get('v').set(PVP_RANK, apiStats[PVP_RANK])
     changed = true
   }
+  // the same login read again with an item level (looked up where the API left it out): filled in where
+  // the record has none, never over one
+  const level = gear[GEAR.ILVL]
+  if (!current && level !== undefined && ts === stored && rec.get('v') instanceof LuaTable && rec.get('v').get(GEAR.ILVL) == null) {
+    rec.get('v').set(GEAR.ILVL, level)
+    changed = true
+  }
   const month = monthKey(ts)
   const snap = months.get(month)
+  if (level !== undefined && snap instanceof LuaTable && snap.get('v') instanceof LuaTable
+    && snap.get('v').get(GEAR.ILVL) == null && Object.keys(plain(snap.get('v'))).some(isGear)) {
+    snap.get('v').set(GEAR.ILVL, level)
+    changed = true
+  }
   if (!(snap instanceof LuaTable)) {
     const snapValues = current ?? cap({ ...plain(rec.get('v')), ...apiStats, ...gear })
     const s = new LuaTable()
@@ -319,6 +344,13 @@ export function updateStats(member, apiStats, gear, ts) {
   const keys = months.keys().filter(k => typeof k === 'string').sort()
   for (const k of keys.slice(0, Math.max(0, keys.length - MONTHS_KEPT))) months.set(k, null)
   return changed
+}
+
+// Removes an item level 0 from a values table; true when it did
+function dropZeroLevel(v) {
+  if (!(v instanceof LuaTable) || v.get(GEAR.ILVL) !== 0) return false
+  v.set(GEAR.ILVL, null)
+  return true
 }
 
 // Receivers drop records with more than 500 values: keep the gear and the catalog-relevant low IDs

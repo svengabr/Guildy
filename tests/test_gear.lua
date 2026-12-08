@@ -180,6 +180,9 @@ T.describe("Gear", function()
       [16] = { id = 3, e = 0, s = 0, l = 40, q = 2 }, [4] = { id = 4, e = 0, s = 0, l = 1, q = 1 } })
     T.eq(G.Average(r), 300)
     T.eq(G.Average(rec({})), nil)
+    -- an item without a level (bnet-sync, when the API left it out) counts for nothing; none at all: nil
+    T.eq(G.Average(rec({ [1] = { id = 1, e = 0, s = 0, l = 30, q = 2 }, [5] = { id = 2, e = 0, s = 0, l = 0, q = 4 } })), 300)
+    T.eq(G.Average(rec({ [5] = { id = 2, e = 0, s = 0, l = 0, q = 4 } })), nil)
   end)
 
   T.it("flags the enchantable slots without an enchantment", function()

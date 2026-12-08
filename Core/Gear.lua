@@ -271,12 +271,13 @@ function Gear.Prune(book, keep)
   return removed
 end
 
--- Average item level times ten over the listed slots with an item, nil without items
+-- Average item level times ten over the listed slots with an item that has a level, nil without any (an
+-- api record has l = 0 where the Battle.net API left the level out)
 function Gear.Average(rec)
   local sum, count = 0, 0
   for _, slot in ipairs(Gear.LIST_SLOTS) do
     local item = rec and rec.items and rec.items[slot]
-    if item then sum, count = sum + (item.l or 0), count + 1 end
+    if item and type(item.l) == "number" and item.l > 0 then sum, count = sum + item.l, count + 1 end
   end
   if count == 0 then return nil end
   return math.floor(sum / count * 10 + 0.5)

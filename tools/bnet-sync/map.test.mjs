@@ -27,6 +27,44 @@ test('gearValues counts an empty off hand next to a one-hander', () => {
   assert.equal(v[9900100 + 17], undefined)
 })
 
+test('gearValues averages only the items the API gives a level for, and gives no item level without any', () => {
+  const bare = (slot, quality) => ({ slot: { type: slot }, quality: { type: quality }, inventory_type: { type: slot } })
+  const some = gearValues({ equipped_items: [item('HEAD', 30, 'RARE'), bare('CHEST', 'EPIC'), item('LEGS', 20, 'RARE')] })
+  assert.equal(some[GEAR.ILVL], 250) // (30 + 20) / 2, the chest without a level left out
+  assert.equal(some[GEAR.COUNT], 3)
+  assert.equal(some[GEAR.EPIC], 1)
+  const none = gearValues({ equipped_items: [bare('HEAD', 'RARE'), bare('CHEST', 'EPIC')] })
+  assert.equal(none[GEAR.ILVL], undefined)
+  assert.equal(none[GEAR.COUNT], 2)
+  assert.equal(none[GEAR.RARE], 1)
+})
+
+test('updateStats keeps the stored item level when the gear comes without one, and drops a stored 0', () => {
+  const member = new LuaTable()
+  updateStats(member, { 107: 5 }, { [GEAR.ILVL]: 600, [GEAR.COUNT]: 17 }, 1000)
+  updateStats(member, { 107: 6 }, { [GEAR.COUNT]: 16, [GEAR.EPIC]: 3 }, 2000)
+  const v = member.get('stats').get('v')
+  assert.equal(v.get(GEAR.ILVL), 600)
+  assert.equal(v.get(GEAR.COUNT), 16)
+  // an item level 0 an earlier run wrote is removed, in the record and its snapshots, even without a newer login
+  const broken = new LuaTable()
+  updateStats(broken, { 107: 5 }, { [GEAR.ILVL]: 0, [GEAR.COUNT]: 17 }, 1000)
+  assert.equal(updateStats(broken, { 107: 5 }, { [GEAR.COUNT]: 17 }, 1000), true)
+  assert.equal(broken.get('stats').get('v').get(GEAR.ILVL), undefined)
+  for (const k of broken.get('stats').get('months').keys()) {
+    assert.equal(broken.get('stats').get('months').get(k).get('v').get(GEAR.ILVL), undefined)
+  }
+  // the same login again with an item level: filled in where the record and the month's snapshot lack one
+  assert.equal(updateStats(broken, { 107: 5 }, { [GEAR.ILVL]: 612, [GEAR.COUNT]: 17 }, 1000), true)
+  assert.equal(broken.get('stats').get('v').get(GEAR.ILVL), 612)
+  for (const k of broken.get('stats').get('months').keys()) {
+    assert.equal(broken.get('stats').get('months').get(k).get('v').get(GEAR.ILVL), 612)
+  }
+  // ... but never over one it has
+  assert.equal(updateStats(broken, { 107: 5 }, { [GEAR.ILVL]: 500, [GEAR.COUNT]: 17 }, 1000), false)
+  assert.equal(broken.get('stats').get('v').get(GEAR.ILVL), 612)
+})
+
 test('pvpRankValues stores the honor level as rank + 1, a civilian too, nothing outside 0 .. 14', () => {
   assert.deepEqual(pvpRankValues({ honor_level: 3 }), { [PVP_RANK]: 4 })
   assert.deepEqual(pvpRankValues({ honor_level: 0 }), { [PVP_RANK]: 1 })
