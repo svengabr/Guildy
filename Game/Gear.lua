@@ -87,8 +87,9 @@ end
 
 local bestWaiting = {} -- nameKey -> true: an item of that member's best is still loading
 
--- Works out BEST for the member anew: the items kept for good plus the gear the guild knows they wear now.
--- Fires STATS when it changed.
+-- Works out BEST for the member anew: the items kept for good, the gear the guild knows they wear now and
+-- the best items they sent about themselves (rec.claim; asked of the game only once the warm-up is done,
+-- which loads them paced). Fires STATS when it changed.
 function GameGear.RefreshBest(key)
   local guild = ns.GuildData()
   local member = guild and type(key) == "string" and guild.members[key]
@@ -97,11 +98,13 @@ function GameGear.RefreshBest(key)
   local hist = type(guild.gearBest) == "table" and guild.gearBest[key] or nil
   if hist then G.ResolveBest(hist, BestCheck(key, true)) end
   local worn = type(guild.gear) == "table" and guild.gear[key]
+  local claim = type(worn) == "table" and type(worn.claim) == "table" and worn.claim or nil
+  if claim then G.ResolveBest(claim, BestCheck(key, GameGear.WarmDone and GameGear.WarmDone() or false)) end
   local extra = G.BestEntries(type(worn) == "table" and worn.items, BestCheck(key, false))
-  local waiting = G.BestPending(hist) or G.BestPending(extra)
+  local waiting = G.BestPending(hist) or G.BestPending(extra) or G.BestPending(claim)
   bestWaiting[key] = waiting or nil
   -- no gear to check and none loading: the item level the record claims counts nowhere (0)
-  local best = G.BestAverage(hist, extra) or (not waiting and 0 or nil)
+  local best = G.BestAverage(hist, extra, claim) or (not waiting and 0 or nil)
   if ns.Stats.SetBest(rec, best, ns.Now(), ns.GameStats.Date) then ns.Fire("STATS", key) end
 end
 
@@ -1103,6 +1106,15 @@ local function WarmList()
         list[#list + 1] = item
       end
     end
+    -- the best items members sent about themselves (Core/Gear.lua, rec.claim)
+    for _, entries in pairs(type(rec) == "table" and type(rec.claim) == "table" and rec.claim or {}) do
+      for id, entry in pairs(type(entries) == "table" and entries or {}) do
+        if IsItemId(id) and type(entry) == "table" and entry.l == nil and not seen[id] then
+          seen[id] = true
+          list[#list + 1] = id
+        end
+      end
+    end
   end
   return list
 end
@@ -1152,6 +1164,9 @@ local function WarmBody()
 end
 
 function WarmStep() ns.Perf.Call("warm-up:", "step", WarmBody) end
+
+-- Whether the warm-up after login is done (until then the game is not asked for items one by one)
+function GameGear.WarmDone() return warm == false end
 
 -- Starts the warm-up (again, once a run is done)
 function GameGear.WarmUp()

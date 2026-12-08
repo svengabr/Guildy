@@ -372,6 +372,59 @@ T.describe("Gear best per slot", function()
     T.eq(G.BestAverage(nil, extra), math.floor((16 * 60 + 77) / 17 * 10 + 0.5))
   end)
 
+  T.it("takes the best items a member sends about themselves, each checked by the game", function()
+    -- the member's own client: its best ever, a high head worn once, a resistance head on now
+    local hist = {}
+    local once = full(60)
+    once[1] = it(940, 80, "INVTYPE_HEAD")
+    G.NoteBest(hist, once, check)
+    local now = full(60)
+    now[1] = it(941, 50, "INVTYPE_HEAD")
+    G.NoteBest(hist, now, check)
+    local own = G.BestAverage(hist, G.BestEntries(now, check))
+    -- their gear goes out with the best items; another client gets the same number from it
+    local wire = G.Wire(rec(now, NOW, "self"), hist)
+    T.truthy(type(wire.c) == "table" and #wire.c > 0, "best items on the wire")
+    local got = G.Validate(wire, NOW)
+    T.truthy(G.BestPending(got.claim), "levels come from the game, not the wire")
+    G.ResolveBest(got.claim, check)
+    T.eq(G.BestAverage(nil, G.BestEntries(got.items, check), got.claim), own)
+    -- a record without them, or with nothing usable, carries none
+    T.eq(G.Wire(rec(now, NOW, "self")).c, nil)
+    T.eq(G.Validate({ ts = NOW, i = { "1:1:0:0:1:1" }, c = { "junk", "0:5:1", "1:0:1", "x:5:1", "1:5:9" } }, NOW).claim, nil)
+  end)
+
+  T.it("counts no claimed item the game does not confirm, and caps the list", function()
+    local items = full(50)
+    local raw = { ts = NOW, i = { "1:1:0:0:1:1" }, c = { "1:" .. 910 .. ":1", "5:911:1", "ring:500:2" } }
+    it(910, 90, "INVTYPE_TRINKET") -- a trinket claimed as a head
+    it(500, 70, "INVTYPE_FINGER")
+    local got = G.Validate(raw, NOW)
+    G.ResolveBest(got.claim, check)
+    T.eq(got.claim[1], nil)
+    T.eq(got.claim[5], nil) -- no such item
+    T.eq(G.BestAverage(G.BestEntries(items, check), nil, got.claim), math.floor((15 * 50 + 140) / 17 * 10 + 0.5))
+    local many = {}
+    for n = 1, 100 do many[n] = "1:" .. (5000 + n) .. ":1" end
+    local capped = G.Validate({ ts = NOW, i = { "1:1:0:0:1:1" }, c = many }, NOW).claim
+    local kept = 0
+    for _ in pairs(capped[1]) do kept = kept + 1 end
+    T.truthy(kept <= G.MAX_PENDING, "too many kept: " .. kept)
+  end)
+
+  T.it("keeps a member's best items when a newer reading without them replaces the record", function()
+    local book = {}
+    local own = rec(full(60), NOW, "self")
+    own.claim = { [1] = { [940] = { n = 1 } } }
+    T.eq(G.Merge(book, "a", own), true)
+    T.eq(G.Merge(book, "a", rec(full(60), NOW + 10, "seen")), true)
+    T.eq(book.a.claim, { [1] = { [940] = { n = 1 } } })
+    local newer = rec(full(60), NOW + 20, "relay")
+    newer.claim = { [1] = { [941] = { n = 1 } } }
+    T.eq(G.Merge(book, "a", newer), true)
+    T.eq(book.a.claim, { [1] = { [941] = { n = 1 } } })
+  end)
+
   T.it("is nil without anything seen", function()
     T.eq(G.BestAverage({}), nil)
     T.eq(G.BestAverage(nil), nil)
