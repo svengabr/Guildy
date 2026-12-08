@@ -210,11 +210,12 @@ return function(T, opts)
     if name then env[name] = frame end
     frame._fs = Stub()
     -- a model scene of the game's template: scene IDs, a player actor and a camera (any method exists).
-    -- The actor notes its bodies and dressing in actor._log: unit = { "unit:race" }, undress, tryOn.
+    -- The actor notes its bodies and dressing in actor._log: unit = { "unit:race" }, undress, tryOn,
+    -- and the race file and sex the scene was asked for it with: actor = { "raceFile:sex" }.
     -- SetAlpha and EnableMouse are kept (GetAlpha, IsMouseEnabled).
     if kind == "ModelScene" and template == "ModelSceneMixinTemplate" then
       local actor, camera = Stub(), Stub()
-      local log = { unit = {}, undress = 0, tryOn = {} }
+      local log = { unit = {}, undress = 0, tryOn = {}, actor = {} }
       rawset(actor, "_log", log)
       rawset(actor, "SetModelByUnit", function(_, unit, _, _, _, _, _, race)
         log.unit[#log.unit + 1] = tostring(unit) .. ":" .. tostring(race)
@@ -232,7 +233,10 @@ return function(T, opts)
       rawset(frame, "TransitionToModelSceneID", function() end)
       -- the template's own OnUpdate (cameras and actors, every frame while shown): counts its runs
       frame._scripts.OnUpdate = function(self) rawset(self, "_updates", (rawget(self, "_updates") or 0) + 1) end
-      rawset(frame, "GetPlayerActor", function() return actor end)
+      rawset(frame, "GetPlayerActor", function(_, _, _, raceFile, sex)
+        log.actor[#log.actor + 1] = tostring(raceFile) .. ":" .. tostring(sex)
+        return actor
+      end)
       rawset(frame, "GetActiveCamera", function() return camera end)
     end
     return frame

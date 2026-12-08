@@ -685,6 +685,30 @@ function GameGear.LoadModel(actor, route)
   return ok and result ~= false
 end
 
+-- The player actor of scene for the body route shows. The game's scene has an actor per race and sex
+-- (tag "dwarf-male", "nightelf-female", ...), each sized and placed for that body, and GetPlayerActor
+-- without arguments picks the viewer's (Blizzard_SharedXML/ModelSceneMixin.lua): a tall race in a dwarf
+-- viewer's actor stood too big for the frame, only its legs in sight. So it is asked with the race and
+-- sex of the body shown; the own character keeps the game's pick, and so does a unit whose race or sex
+-- the game keeps secret. nil when the scene hands out no actor.
+function GameGear.PlayerActor(scene, route)
+  local raceFile, sex
+  if route.kind == "unit" then
+    local _, file = ns.Try(rawget(_G, "UnitRace"), route.unit)
+    local unitSex = ns.Try(rawget(_G, "UnitSex"), route.unit)
+    if not ns.AnySecret(file, unitSex) then raceFile, sex = file, unitSex end
+  elseif route.kind ~= "player" then
+    raceFile, sex = GameGear.RACE_FILES[route.race], route.sex
+  end
+  local actor
+  if type(raceFile) == "string" and (sex == 2 or sex == 3) then
+    actor = ns.Try(scene.GetPlayerActor, scene, nil, nil, raceFile, sex)
+  else
+    actor = ns.Try(scene.GetPlayerActor, scene)
+  end
+  return type(actor) == "table" and actor or nil
+end
+
 -- The picture behind the model ---------------------------------------------------------------------
 -- Blizzard's dressing room art, in this order: a race atlas, the classic four race tiles
 -- ("Interface\DressUpFrame\DressUpBackground-<race>1..4": 256x256, 64x256, 256x128, 64x128 over 320x384),

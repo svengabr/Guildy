@@ -1280,8 +1280,8 @@ local function Build()
       self.modelFor = m.key
     end
     pcall(model.TransitionToModelSceneID, model, MODEL_SCENE, 1, 1, true)
-    local actor = ns.Try(model.GetPlayerActor, model)
-    model.actor = type(actor) == "table" and actor or nil
+    local actor = ns.GameGear.PlayerActor(model, route) -- the actor sized for the body shown
+    model.actor = actor
     local camera = type(model.GetActiveCamera) == "function" and ns.Try(model.GetActiveCamera, model)
     local distance = type(camera) == "table" and ns.Try(camera.GetZoomDistance, camera)
     model.distance = type(distance) == "number" and not ns.IsSecret(distance) and distance or nil

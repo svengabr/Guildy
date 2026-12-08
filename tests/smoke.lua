@@ -4345,14 +4345,18 @@ end)
 T.describe("The model on the character page", function()
   -- the page's scene hands out a watched player actor: SetModelByUnit calls as "unit:race"
   local function Watch(page)
-    local calls = { unit = {}, tryOn = {}, undress = 0 }
+    local calls = { unit = {}, tryOn = {}, undress = 0, actor = {} }
     local actor = {}
     function actor:SetModelByUnit(unit, _, _, _, _, _, race) calls.unit[#calls.unit + 1] = unit .. ":" .. tostring(race) return true end
     function actor:Undress() calls.undress = calls.undress + 1 end
     function actor:TryOn(item) calls.tryOn[#calls.tryOn + 1] = item end
     function actor:SetYaw(yaw) self.yaw = yaw end
     function actor:GetYaw() return self.yaw or 0 end
-    rawset(page.Model, "GetPlayerActor", function() return actor end)
+    -- asked for as "raceFile:sex": the scene has an actor per race, sized for that body
+    rawset(page.Model, "GetPlayerActor", function(_, _, _, raceFile, sex)
+      calls.actor[#calls.actor + 1] = tostring(raceFile) .. ":" .. tostring(sex)
+      return actor
+    end)
     return calls, actor
   end
   -- the units the game shows: sexes = { unit = UnitSex } for player units besides the viewer (sex 3);
@@ -4402,6 +4406,7 @@ T.describe("The model on the character page", function()
     local back = Units({})
     ns.UI.ShowMember(ns.Roster.Find("Ran Fred"))
     T.eq(calls.unit, { "player:nil" })
+    T.eq(calls.actor, { "nil:nil" }) -- the game's own pick: the viewer's race and sex
     Shown(page, true)
     back()
     T.eq(errors, {})
@@ -4410,11 +4415,15 @@ T.describe("The model on the character page", function()
   T.it("shows a member nearby through their unit, without a race", function()
     local page = ns.UI.MemberPage()
     local calls = Watch(page)
-    local back = Units({})
+    local back = Units({ target = 2 })
+    local race = env.UnitRace
+    env.UnitRace = function(unit) if unit == "target" then return "Tauren", "Tauren", 6 end return race(unit) end
     env.UnitGUID = function(unit) if unit == "target" then return "Player-1-03" end end
     ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
     T.eq(calls.unit, { "target:nil" })
+    T.eq(calls.actor, { "Tauren:2" }) -- the actor sized for their race and sex, not the viewer's
     T.eq(calls.undress, 0)
+    env.UnitRace = race
     Shown(page, true)
     back()
     T.eq(errors, {})
@@ -4427,6 +4436,7 @@ T.describe("The model on the character page", function()
     ns.GuildData().gear["au tsch"] = { ts = ns.Now(), src = "seen", race = 8, sex = 3, items = Items() }
     ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
     T.eq(calls.unit, { "player:8" }) -- the viewer's sex, the member's race
+    T.eq(calls.actor, { "Troll:3" }) -- the actor sized for a troll woman, not for the viewer's race
     RunTimers(1)
     T.eq(calls.undress, 1)
     T.eq(calls.tryOn, DRESSED)
@@ -4679,6 +4689,7 @@ T.describe("The body pool for members of the other sex", function()
     T.eq(Bodies(w), { "4:3", "7:3", "8:3" }) -- the man (race 3) needs none: the viewer is one
     local body = w.ns.ModelPool.Get(8, 3)
     T.eq(body.actor._log.unit, { "nameplate1:8" })
+    T.eq(body.actor._log.actor, { "Troll:3" }) -- the actor sized for her race and sex
     T.truthy(rawget(body.scene, "_parent") == w.env.UIParent, "hidden on the screen")
     T.eq(body.scene:IsShown(), false) -- ready: waits hidden (a shown model costs every frame)
     T.eq(body.scene:GetAlpha(), 0)
