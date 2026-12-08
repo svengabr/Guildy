@@ -340,6 +340,9 @@ SlashCmdList.GUILDY = function(msg)
     ns.Print("bank: stored data removed")
   elseif msg == "sync" then
     ns.Sync.ToggleDebug()
+  elseif msg == "throttle" then
+    -- the server's last "too fast" messages and what Guildy asked before each (Core/Asks.lua)
+    for _, line in ipairs(ns.Asks.Lines(ns.asks or ns.Asks.New())) do ns.Print(line) end
   elseif msg == "bank" then
     ns.GameBank.OnOpened() -- typed at the banker: start reading now, whatever the events did
     ns.GameBank.OnChanged()

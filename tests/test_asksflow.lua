@@ -55,6 +55,35 @@ T.describe("Throttle messages", function()
     T.eq(errors, {})
   end)
 
+  -- reported 2026-12-07: many "too fast" while /guildy sync was on, and the debug showed none of them
+  T.it("shows each throttle message live while the sync debug is on, and lists them with /guildy throttle", function()
+    clock = clock + 100
+    local printed = {}
+    local print = ns.Print
+    ns.Print = function(text) printed[#printed + 1] = text end
+    ns.Sync.ToggleDebug()
+    printed = {}
+    Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.") -- Guildy asked nothing
+    T.eq(#printed, 1)
+    T.truthy(printed[1]:find("too fast", 1, true) and printed[1]:find("asked nothing", 1, true), tostring(printed[1]))
+    ns.Roster.Request(true)
+    clock = clock + 0.4
+    Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.")
+    T.truthy(printed[2] and printed[2]:find("after GuildRoster", 1, true), tostring(printed[2]))
+    ns.Sync.ToggleDebug()
+    -- off: nothing live, still kept
+    printed = {}
+    clock = clock + 100
+    Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.")
+    T.eq(printed, {})
+    world.env.SlashCmdList.GUILDY("throttle")
+    T.truthy(printed[1] and printed[1]:find("since login", 1, true), tostring(printed[1]))
+    local all = table.concat(printed, "\n")
+    T.truthy(all:find("after GuildRoster", 1, true) and select(2, all:gsub("asked nothing", "")) >= 2, all)
+    ns.Print = print
+    T.eq(errors, {})
+  end)
+
   -- reported 2026-12-04: "too fast" 0.7 s after QueryGuildEventLog, with GuildRoster x2 in the 10 s
   -- before (forced requests from several parts went out at once)
   T.it("lets one roster and one event log out per gap, however many parts ask, and none is lost", function()

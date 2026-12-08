@@ -2,7 +2,9 @@
 -- ("Ihr macht das zu schnell", ERR_GENERIC_THROTTLE) can be laid at Guildy's door when Guildy had just asked
 -- for something. The server names no sender, so without Guildy's own note nobody would know who caused it.
 -- Laid at its door only when Guildy asked for the same thing more than once just before (Asks.Blame).
--- Reported to the error handler (BugGrabber, BugSack) by Core/Init.lua.
+-- Reported to the error handler (BugGrabber, BugSack) by Core/Init.lua. Every throttle message is kept
+-- with what Guildy asked before it, also when it asked nothing: /guildy throttle lists them, and while
+-- /guildy sync is on each one shows in the chat as it comes.
 local _, ns = ...
 
 local Asks = {}
@@ -12,10 +14,12 @@ Asks.GAP = 2            -- seconds a request may lie before the message to be bl
 Asks.WINDOW = 10        -- seconds of requests the report also lists
 Asks.REPORT_GAP = 60    -- seconds between two reports
 Asks.KEEP = 20          -- requests remembered
+Asks.HISTORY = 10       -- throttle messages /guildy throttle lists
 
 function Asks.New()
-  return { list = {}, reported = -math.huge }
+  return { list = {}, reported = -math.huge, throttles = {}, count = 0 }
 end
+
 
 function Asks.Note(log, name, at)
   local list = log.list
@@ -51,4 +55,34 @@ function Asks.Blame(log, at, message)
   if not repeated or at - log.reported < Asks.REPORT_GAP then return text, false end
   log.reported = at
   return text, true
+end
+
+-- The text for a throttle message at `at` after which Blame found nothing of Guildy's: what Guildy asked
+-- last, when that was within WINDOW seconds (so a request just outside the GAP still shows)
+function Asks.Nothing(log, at, message)
+  local text = ('Guildy: the server said "%s", Guildy asked nothing in the %d s before'):format(tostring(message), Asks.GAP)
+  local last = log.list[#log.list]
+  if last and at >= last.at and at - last.at <= Asks.WINDOW then
+    text = text .. (" (last: %s %.1f s before)"):format(last.name, at - last.at)
+  end
+  return text
+end
+
+-- Keeps a throttle message for /guildy throttle: clock is the time of day it came, fault whether it was
+-- reported as Guildy's. The last HISTORY are kept, all are counted.
+function Asks.Remember(log, clock, text, fault)
+  local list = log.throttles
+  list[#list + 1] = { clock = clock, text = text, fault = fault and true or false }
+  while #list > Asks.HISTORY do table.remove(list, 1) end
+  log.count = log.count + 1
+end
+
+-- Lines for /guildy throttle
+function Asks.Lines(log)
+  if log.count == 0 then return { 'throttle: no "too fast" from the server since login' } end
+  local lines = { ('throttle: %d "too fast" since login, the last %d:'):format(log.count, #log.throttles) }
+  for _, entry in ipairs(log.throttles) do
+    lines[#lines + 1] = entry.clock .. " " .. entry.text .. (entry.fault and " [reported as Guildy's fault]" or "")
+  end
+  return lines
 end

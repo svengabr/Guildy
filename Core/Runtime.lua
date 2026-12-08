@@ -151,6 +151,7 @@ function ns.Ask(name, fn, ...)
   return Passed(pcall(fn, ...))
 end
 
+
 -- Notes a request the caller makes itself (where it needs pcall's own result)
 function ns.NoteAsk(name)
   ns.asks = ns.asks or ns.Asks.New()
@@ -160,18 +161,23 @@ end
 -- UI_ERROR_MESSAGE: the server's throttle message, reported to the error handler (BugGrabber shows it)
 -- when Guildy had asked for the same thing more than once just before (Core/Asks.lua). A message right
 -- after a single request of Guildy's is only remembered for /guildy sync (ns.lastThrottle): it may be
--- anyone's.
+-- anyone's. Every throttle message is kept for /guildy throttle, with what Guildy asked before it or that
+-- it asked nothing, and shows in the chat as it comes while /guildy sync is on.
 function ns.OnUiError(_, message)
-  if ns.AnySecret(message) or type(message) ~= "string" or not ns.asks then return end
+  if ns.AnySecret(message) or type(message) ~= "string" then return end
   local throttle = rawget(_G, "ERR_GENERIC_THROTTLE")
   if type(throttle) ~= "string" or message ~= throttle then return end
-  local text, fault = ns.Asks.Blame(ns.asks, GetTime(), message)
-  if not text then return end
-  ns.lastThrottle = text
+  ns.asks = ns.asks or ns.Asks.New()
+  local now = GetTime()
+  local text, fault = ns.Asks.Blame(ns.asks, now, message)
+  if text then ns.lastThrottle = text end
+  local kept = text or ns.Asks.Nothing(ns.asks, now, message)
+  ns.Asks.Remember(ns.asks, ns.Try(rawget(_G, "date"), "%H:%M:%S") or "--:--:--", kept, fault)
+  if ns.Sync and ns.Sync.debug then ns.Print("|cff8fb0ffsync|r too fast: " .. kept) end
   if not fault then return end
   local getHandler = rawget(_G, "geterrorhandler")
   local handler = getHandler and getHandler()
-  if handler then pcall(handler, text) end
+  if handler then pcall(handler, kept) end
 end
 
 -- Internal events: "ROSTER" (roster changed), "PROFS" (profession data changed), "CHAT" (new chat line),

@@ -52,6 +52,26 @@ T.describe("Server requests and throttle reports", function()
     T.eq(#log.list, 20)
   end)
 
+  T.it("says when Guildy asked nothing just before, and what it asked last within 10 seconds", function()
+    local log = Asks.New()
+    T.eq(Asks.Nothing(log, 10, "x"), 'Guildy: the server said "x", Guildy asked nothing in the 2 s before')
+    Asks.Note(log, "GuildRoster", 100)
+    T.eq(Asks.Nothing(log, 107.3, "x"),
+      'Guildy: the server said "x", Guildy asked nothing in the 2 s before (last: GuildRoster 7.3 s before)')
+    T.eq(Asks.Nothing(log, 120, "x"), 'Guildy: the server said "x", Guildy asked nothing in the 2 s before')
+  end)
+
+  T.it("keeps the last 10 throttle messages and counts all of them", function()
+    local log = Asks.New()
+    T.eq(Asks.Lines(log), { 'throttle: no "too fast" from the server since login' })
+    for n = 1, 12 do Asks.Remember(log, ("22:47:%02d"):format(n), "text " .. n, n == 12) end
+    local lines = Asks.Lines(log)
+    T.eq(#lines, 11)
+    T.eq(lines[1], 'throttle: 12 "too fast" since login, the last 10:')
+    T.eq(lines[2], "22:47:03 text 3")
+    T.eq(lines[11], "22:47:12 text 12 [reported as Guildy's fault]")
+  end)
+
   T.it("names the request alone when nothing else came before", function()
     local log = Asks.New()
     Asks.Note(log, "NotifyInspect", 50)
