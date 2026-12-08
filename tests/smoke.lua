@@ -4429,6 +4429,40 @@ T.describe("The model on the character page", function()
     T.eq(errors, {})
   end)
 
+  T.it("empties the previous member's actor when the next member takes another race's actor", function()
+    local page = ns.UI.MemberPage()
+    local back = Units({})
+    -- the scene holds an actor per race and sex, as the game's scene does; the actors note ClearModel
+    local actors, active, cleared = {}, {}, {}
+    rawset(page.Model, "GetPlayerActor", function(_, _, _, raceFile, sex)
+      local tag = tostring(raceFile) .. ":" .. tostring(sex)
+      if not actors[tag] then
+        local actor = {}
+        function actor:SetModelByUnit() return true end
+        function actor:ClearModel() cleared[#cleared + 1] = tag end
+        function actor:Undress() end
+        function actor:TryOn() end
+        function actor:SetYaw() end
+        function actor:GetYaw() return 0 end
+        actors[tag] = actor
+        active[actor] = true
+      end
+      return actors[tag]
+    end)
+    rawset(page.Model, "EnumerateActiveActors", function() return next, active, nil end)
+    ns.UI.ShowMember(ns.Roster.Find("Ran Fred"))
+    ns.GuildData().gear["au tsch"] = { ts = ns.Now(), src = "seen", race = 8, sex = 3, items = Items() }
+    cleared = {}
+    ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+    T.eq(cleared, { "nil:nil" }) -- the own body goes, the troll woman stays alone
+    RunTimers(1)
+    cleared = {}
+    ns.UI.ShowMember(ns.Roster.Find("Ran Fred"))
+    T.eq(cleared, { "Troll:3" })
+    back()
+    T.eq(errors, {})
+  end)
+
   T.it("dresses a far member of the viewer's sex on the player unit with the member's race", function()
     local page = ns.UI.MemberPage()
     local calls = Watch(page)

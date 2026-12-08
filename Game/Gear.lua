@@ -690,7 +690,9 @@ end
 -- without arguments picks the viewer's (Blizzard_SharedXML/ModelSceneMixin.lua): a tall race in a dwarf
 -- viewer's actor stood too big for the frame, only its legs in sight. So it is asked with the race and
 -- sex of the body shown; the own character keeps the game's pick, and so does a unit whose race or sex
--- the game keeps secret. nil when the scene hands out no actor.
+-- the game keeps secret. The scene's other actors are emptied: the actor of the member shown before
+-- keeps its body through a scene transition, and stood beside the new one. nil when the scene hands out
+-- no actor.
 function GameGear.PlayerActor(scene, route)
   local raceFile, sex
   if route.kind == "unit" then
@@ -706,7 +708,18 @@ function GameGear.PlayerActor(scene, route)
   else
     actor = ns.Try(scene.GetPlayerActor, scene)
   end
-  return type(actor) == "table" and actor or nil
+  if type(actor) ~= "table" then return nil end
+  local ok, iter, state, first = pcall(scene.EnumerateActiveActors, scene)
+  if ok and type(iter) == "function" then
+    pcall(function()
+      for other in iter, state, first do
+        if other ~= actor and type(other) == "table" and type(other.ClearModel) == "function" then
+          pcall(other.ClearModel, other)
+        end
+      end
+    end)
+  end
+  return actor
 end
 
 -- The picture behind the model ---------------------------------------------------------------------
