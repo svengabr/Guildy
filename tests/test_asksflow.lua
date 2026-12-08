@@ -4,8 +4,23 @@ local T = ...
 
 local clock = 1000
 local reports = {}
+local stack = "[C]: ?" -- what debugstack gives: set by a test to name the caller
 local function Setup(env)
   env.GetTime = function() return clock end
+  env.debugstack = function() return stack end
+  env.QueryGuildEventLog = function() end
+  env.NotifyInspect = function() end
+  -- a working post-hook, as the game's: the original runs, then the hook
+  env.hooksecurefunc = function(a, b, c)
+    local t, name, hook = a, b, c
+    if type(a) == "string" then t, name, hook = env, a, b end
+    local original = t[name]
+    t[name] = function(...)
+      local results = { original(...) }
+      hook(...)
+      return unpack(results)
+    end
+  end
   env.ERR_GENERIC_THROTTLE = "Ihr macht das zu schnell."
   env.geterrorhandler = function() return function(text) reports[#reports + 1] = text end end
 end
@@ -69,7 +84,7 @@ T.describe("Throttle messages", function()
     ns.Roster.Request(true)
     clock = clock + 0.4
     Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.")
-    T.truthy(printed[2] and printed[2]:find("after GuildRoster", 1, true), tostring(printed[2]))
+    T.truthy(printed[2] and printed[2]:find("0.4 s after", 1, true), tostring(printed[2]))
     ns.Sync.ToggleDebug()
     -- off: nothing live, still kept
     printed = {}
@@ -79,8 +94,29 @@ T.describe("Throttle messages", function()
     world.env.SlashCmdList.GUILDY("throttle")
     T.truthy(printed[1] and printed[1]:find("since login", 1, true), tostring(printed[1]))
     local all = table.concat(printed, "\n")
-    T.truthy(all:find("after GuildRoster", 1, true) and select(2, all:gsub("asked nothing", "")) >= 2, all)
+    T.truthy(all:find("0.4 s after", 1, true) and select(2, all:gsub("asked nothing", "")) >= 2, all)
     ns.Print = print
+    T.eq(errors, {})
+  end)
+
+  -- reported 2026-12-07: two "too fast" 2.6 and 2.9 s after Guildy's roster, Guildy asked nothing else:
+  -- who asked then is named
+  T.it("names the other addons' roster and log requests before a throttle message, never Guildy's own", function()
+    clock = clock + 100
+    stack = '[string "@Interface/AddOns/Blizzard_Communities/GuildRoster.lua"]:88: in function'
+    ns.Roster.Request(true) -- Guildy's own: not counted as someone else's
+    clock = clock + 2.6
+    world.env.C_GuildInfo.GuildRoster() -- Blizzard's guild window
+    clock = clock + 0.2
+    world.env.C_GuildInfo.GuildRoster()
+    stack = '[string "@Interface/AddOns/ElvUI/Guild.lua"]:5: in function'
+    world.env.QueryGuildEventLog()
+    stack = "[C]: ?"
+    Fire("UI_ERROR_MESSAGE", 3, "Ihr macht das zu schnell.")
+    local lines = ns.Asks.Lines(ns.asks)
+    local last = lines[#lines]
+    T.truthy(last:find("asked nothing", 1, true)
+      and last:find("others in the last 10 s: GuildRoster by Blizzard_Communities x2, QueryGuildEventLog by ElvUI", 1, true), last)
     T.eq(errors, {})
   end)
 

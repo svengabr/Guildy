@@ -17,9 +17,50 @@ Asks.KEEP = 20          -- requests remembered
 Asks.HISTORY = 10       -- throttle messages /guildy throttle lists
 
 function Asks.New()
-  return { list = {}, reported = -math.huge, throttles = {}, count = 0 }
+  return { list = {}, reported = -math.huge, throttles = {}, count = 0, others = {} }
 end
 
+-- The addon behind a request, from the call stack of a hook on it (debugstack): the first addon folder
+-- that is not Guildy's, else Blizzard's own code folder (FrameXML, SharedXML), else "?"
+function Asks.Caller(stack)
+  if type(stack) ~= "string" then return "?" end
+  for line in stack:gmatch("[^\n]+") do
+    local addon = line:match("AddOns[/\\]([^/\\]+)[/\\]")
+    if addon and addon ~= "Guildy" then return addon end
+    if not addon then
+      local folder = line:match("Interface[/\\](%a+)[/\\]")
+      if folder then return folder end
+    end
+  end
+  return "?"
+end
+
+-- Notes a request someone else made (a hook on it, Core/Runtime.lua). One call seen through two names
+-- of the same function (GuildRoster and C_GuildInfo.GuildRoster) counts once.
+function Asks.NoteOther(log, name, by, at)
+  local list = log.others
+  local last = list[#list]
+  if last and last.name == name and last.by == by and last.at == at then return end
+  list[#list + 1] = { name = name, by = by, at = at }
+  while #list > Asks.KEEP do table.remove(list, 1) end
+end
+
+-- The others' requests in the WINDOW seconds before `at`, for a throttle message's text: "" when none
+function Asks.Others(log, at)
+  local counts, order = {}, {}
+  for _, ask in ipairs(log.others) do
+    if ask.at <= at and at - ask.at <= Asks.WINDOW then
+      local key = ask.name .. " by " .. ask.by
+      if not counts[key] then order[#order + 1] = key end
+      counts[key] = (counts[key] or 0) + 1
+    end
+  end
+  if #order == 0 then return "" end
+  for n, key in ipairs(order) do
+    if counts[key] > 1 then order[n] = key .. " x" .. counts[key] end
+  end
+  return "; others in the last " .. Asks.WINDOW .. " s: " .. table.concat(order, ", ")
+end
 
 function Asks.Note(log, name, at)
   local list = log.list

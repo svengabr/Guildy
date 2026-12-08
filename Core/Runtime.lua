@@ -148,9 +148,50 @@ end
 function ns.Ask(name, fn, ...)
   if type(fn) ~= "function" then return nil end
   ns.NoteAsk(name)
-  return Passed(pcall(fn, ...))
+  return Passed(ns.OwnCall(fn, ...))
 end
 
+-- pcall(fn, ...) marked as Guildy's own: the hooks on the server requests (ns.WatchOtherAsks) leave it out
+local own = 0
+local function Unmark(...)
+  own = own - 1
+  return ...
+end
+function ns.OwnCall(fn, ...)
+  own = own + 1
+  return Unmark(pcall(fn, ...))
+end
+
+-- The server requests other addons and Blizzard's frames make are noted with the addon behind them, so a
+-- throttle message names who asked just before (Core/Asks.lua). A post-hook only: nothing is changed.
+local WATCHED = {
+  { nil, "GuildRoster" }, { "C_GuildInfo", "GuildRoster" },
+  { nil, "QueryGuildEventLog" }, { "C_GuildInfo", "QueryGuildEventLog" },
+  { nil, "NotifyInspect" }, { nil, "SetAchievementComparisonUnit" },
+}
+local watching = false
+function ns.WatchOtherAsks()
+  local hook = rawget(_G, "hooksecurefunc")
+  if watching or type(hook) ~= "function" then return end
+  watching = true
+  for _, entry in ipairs(WATCHED) do
+    local space, name = entry[1], entry[2]
+    local t = space and rawget(_G, space) or _G
+    if type(t) == "table" and type(rawget(t, name)) == "function" then
+      local function OnOther()
+        if own > 0 then return end
+        ns.asks = ns.asks or ns.Asks.New()
+        local stack = ns.Try(rawget(_G, "debugstack"))
+        ns.Asks.NoteOther(ns.asks, name, ns.Asks.Caller(stack), GetTime())
+      end
+      if space then
+        pcall(hook, t, name, function() ns.SafeCall(OnOther) end)
+      else
+        pcall(hook, name, function() ns.SafeCall(OnOther) end)
+      end
+    end
+  end
+end
 
 -- Notes a request the caller makes itself (where it needs pcall's own result)
 function ns.NoteAsk(name)
@@ -171,7 +212,7 @@ function ns.OnUiError(_, message)
   local now = GetTime()
   local text, fault = ns.Asks.Blame(ns.asks, now, message)
   if text then ns.lastThrottle = text end
-  local kept = text or ns.Asks.Nothing(ns.asks, now, message)
+  local kept = (text or ns.Asks.Nothing(ns.asks, now, message)) .. ns.Asks.Others(ns.asks, now)
   ns.Asks.Remember(ns.asks, ns.Try(rawget(_G, "date"), "%H:%M:%S") or "--:--:--", kept, fault)
   if ns.Sync and ns.Sync.debug then ns.Print("|cff8fb0ffsync|r too fast: " .. kept) end
   if not fault then return end

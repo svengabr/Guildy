@@ -40,6 +40,7 @@ local HANDLERS = {
     if rawget(_G, "SetItemRef") then
       hooksecurefunc("SetItemRef", function(link) ns.SafeCall(ns.TradeSkill.OnLinkClicked, link) end)
     end
+    ns.WatchOtherAsks() -- who else asks the server, named by /guildy throttle (Core/Runtime.lua)
     ns.Harvest.RestoreSound() -- a run cut off by /reload or a crash left the sound effects off
     ns.GameBlacklist.HookTooltip()
     ns.GameBlacklist.HookMenu()

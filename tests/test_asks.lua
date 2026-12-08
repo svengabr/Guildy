@@ -72,6 +72,30 @@ T.describe("Server requests and throttle reports", function()
     T.eq(lines[11], "22:47:12 text 12 [reported as Guildy's fault]")
   end)
 
+  T.it("names the addon behind a request from the call stack, never Guildy itself", function()
+    T.eq(Asks.Caller(table.concat({
+      "[string \"@Interface/AddOns/Guildy/Core/Runtime.lua\"]:200: in function <...>",
+      "[C]: ?",
+      "[string \"@Interface/AddOns/Blizzard_Communities/GuildRoster.lua\"]:88: in function 'Refresh'",
+    }, "\n")), "Blizzard_Communities")
+    T.eq(Asks.Caller("Interface\\AddOns\\Guildy\\Core\\Runtime.lua:200: in function\nInterface\\AddOns\\ElvUI\\Guild.lua:5: in function"), "ElvUI")
+    T.eq(Asks.Caller('[string "@Interface/FrameXML/FriendsFrame.lua"]:12: in function'), "FrameXML")
+    T.eq(Asks.Caller("[C]: ?"), "?")
+    T.eq(Asks.Caller(nil), "?")
+  end)
+
+  T.it("lists the requests of others in the 10 seconds before, counted, one call through two names once", function()
+    local log = Asks.New()
+    T.eq(Asks.Others(log, 100), "")
+    Asks.NoteOther(log, "GuildRoster", "Old", 80)
+    Asks.NoteOther(log, "GuildRoster", "Blizzard_Communities", 95)
+    Asks.NoteOther(log, "GuildRoster", "Blizzard_Communities", 95) -- the same call seen through both names
+    Asks.NoteOther(log, "GuildRoster", "Blizzard_Communities", 97)
+    Asks.NoteOther(log, "QueryGuildEventLog", "ElvUI", 99)
+    T.eq(Asks.Others(log, 100),
+      "; others in the last 10 s: GuildRoster by Blizzard_Communities x2, QueryGuildEventLog by ElvUI")
+  end)
+
   T.it("names the request alone when nothing else came before", function()
     local log = Asks.New()
     Asks.Note(log, "NotifyInspect", 50)
