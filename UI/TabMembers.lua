@@ -144,6 +144,18 @@ local function Build(panel)
   local L = ns.L
   local view = { filter = {}, query = "", sort = "level", desc = true }
 
+  -- The sort the player chose last (settings.memberSort = { key, desc }), kept across sessions; level,
+  -- highest first, without one
+  function view:LoadSort()
+    local saved = ns.Settings().memberSort
+    if type(saved) == "table" and ns.Search.CanSort(saved.key) and not UNSORTED[saved.key] then
+      self.sort, self.desc = saved.key, saved.desc == true
+    else
+      self.sort, self.desc = "level", true
+    end
+  end
+  view:LoadSort()
+
   -- toolbar ------------------------------------------------------------------------------------
   local page = W.Page(panel)
   local main, bar = page.Body, page.Bar
@@ -299,6 +311,7 @@ local function Build(panel)
     if not UNSORTED[column.key] then
       button:SetScript("OnClick", function()
         if view.sort == column.key then view.desc = not view.desc else view.sort, view.desc = column.key, column.desc or false end
+        ns.Settings().memberSort = { key = view.sort, desc = view.desc }
         view:Refresh()
       end)
     end

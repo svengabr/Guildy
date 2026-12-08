@@ -15,6 +15,16 @@ local function names(list)
   return out
 end
 
+T.describe("Search.CanSort", function()
+  T.it("knows the fields the members list sorts by", function()
+    T.eq(Search.CanSort("level"), true)
+    T.eq(Search.CanSort("ilvl"), true)
+    T.eq(Search.CanSort("nonsense"), false)
+    T.eq(Search.CanSort(nil), false)
+    T.eq(Search.CanSort(3), false)
+  end)
+end)
+
 T.describe("Search.FormatToPattern", function()
   T.it("matches client system messages", function()
     T.eq(("Xii Lightspark ist der Gilde beigetreten."):match(Search.FormatToPattern("%s ist der Gilde beigetreten.")), "Xii Lightspark")

@@ -2306,6 +2306,36 @@ T.describe("Hall of Fame", function()
     T.eq(errors, {})
   end)
 
+  T.it("remembers the sort of the member list", function()
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("members")
+    local view = ns.UI.TabView("members")
+    local settings = ns.Settings()
+    settings.memberSort = nil
+    view:LoadSort()
+    T.eq({ view.sort, view.desc }, { "level", true }) -- what Guildy ships
+    -- a click on a heading sorts by it and keeps that, a second one turns it round
+    view.Headers.name:GetScript("OnClick")(view.Headers.name)
+    T.eq(settings.memberSort, { key = "name", desc = false })
+    view.Headers.name:GetScript("OnClick")(view.Headers.name)
+    T.eq(settings.memberSort, { key = "name", desc = true })
+    -- the next session starts with it
+    view.sort, view.desc = "level", true
+    view:LoadSort()
+    T.eq({ view.sort, view.desc }, { "name", true })
+    -- a sort this Guildy does not know, or a column that cannot sort: level again
+    settings.memberSort = { key = "nonsense", desc = false }
+    view:LoadSort()
+    T.eq({ view.sort, view.desc }, { "level", true })
+    settings.memberSort = { key = "note", desc = false }
+    view:LoadSort()
+    T.eq(view.sort, "level")
+    settings.memberSort = nil
+    view:LoadSort()
+    view:Refresh()
+    T.eq(errors, {})
+  end)
+
   T.it("arranges the columns of the member list at their headings", function()
     env.CommunitiesFrame:Show()
     ns.UI.SelectTab("members")

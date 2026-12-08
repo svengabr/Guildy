@@ -143,6 +143,11 @@ function Search.Neighbours(order, key, online)
   return keys[(at - 2) % n + 1], keys[at % n + 1], at, n
 end
 
+-- True when the members list can sort by field (a saved choice of an older or newer Guildy may not be)
+function Search.CanSort(field)
+  return type(field) == "string" and GETTERS[field] ~= nil
+end
+
 -- Sorts in place by field; desc reverses. Ties by name. Default directions: level high first.
 function Search.SortMembers(list, field, desc)
   local get = GETTERS[field] or GETTERS.name
