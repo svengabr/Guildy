@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.29.1
+
+- Fixed: the Hall of Fame's equipment list shows the same item level for a member on every computer. Before,
+  each Guildy counted only the best items it had seen itself, so everyone saw their own character higher than
+  the others saw it. Now each member's Guildy sends their best item per slot along with their gear, and every
+  Guildy checks those items with the game (slot, required level, item level) before it counts them. Members
+  need this version, and their numbers line up once their gear went out again (at the latest a day later).
+
 ## 1.29.0
 
 - New: the members list remembers how you sorted it. Click a column heading and Guildy keeps that column and
