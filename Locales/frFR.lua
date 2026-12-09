@@ -315,6 +315,7 @@ ns.LocaleTables.frFR = {
   UPGRADES_NONE_YET = "Rien de mieux trouvé pour l'instant.",
   MODEL_HINT = "Glisser pour tourner · molette pour zoomer",
   MODEL_WAIT_FEMALE = "Le personnage apparaîtra dès que vous croiserez une joueuse.",
+  MODEL_LOADING = "Chargement…",
   MODEL_WAIT_MALE = "Le personnage apparaîtra dès que vous croiserez un joueur.",
   UPGRADE_EMPTY = "Emplacement vide",
   UPGRADE_COMPARE = "Par rapport à ce qui est porté :",

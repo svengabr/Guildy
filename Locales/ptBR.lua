@@ -315,6 +315,7 @@ ns.LocaleTables.ptBR = {
   UPGRADES_NONE_YET = "Nada melhor encontrado ainda.",
   MODEL_HINT = "Arraste para girar · roda para zoom",
   MODEL_WAIT_FEMALE = "A figura aparece assim que você encontrar uma jogadora.",
+  MODEL_LOADING = "Carregando…",
   MODEL_WAIT_MALE = "A figura aparece assim que você encontrar um jogador.",
   UPGRADE_EMPTY = "Espaço vazio",
   UPGRADE_COMPARE = "Comparado ao que está equipado:",

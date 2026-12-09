@@ -315,6 +315,7 @@ ns.LocaleTables.esES = {
   UPGRADES_NONE_YET = "Aún no se ha encontrado nada mejor.",
   MODEL_HINT = "Arrastra para girar · rueda para acercar",
   MODEL_WAIT_FEMALE = "La figura aparecerá en cuanto te cruces con una jugadora.",
+  MODEL_LOADING = "Cargando…",
   MODEL_WAIT_MALE = "La figura aparecerá en cuanto te cruces con un jugador.",
   UPGRADE_EMPTY = "Hueco vacío",
   UPGRADE_COMPARE = "Frente a lo que lleva puesto:",

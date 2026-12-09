@@ -316,6 +316,7 @@ ns.LocaleTables.koKR = {
   UPGRADES_NONE_YET = "아직 더 나은 것을 찾지 못했습니다.",
   MODEL_HINT = "드래그: 회전 · 휠: 확대",
   MODEL_WAIT_FEMALE = "여성 캐릭터를 한 번 마주치면 모델이 표시됩니다.",
+  MODEL_LOADING = "불러오는 중…",
   MODEL_WAIT_MALE = "남성 캐릭터를 한 번 마주치면 모델이 표시됩니다.",
   UPGRADE_EMPTY = "빈 칸",
   UPGRADE_COMPARE = "현재 착용 장비와 비교:",

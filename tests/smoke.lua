@@ -4534,6 +4534,53 @@ T.describe("The model on the character page", function()
     T.eq(errors, {})
   end)
 
+  T.it("keeps a dressed body unseen with a loading line until the client has its items, never in its underwear", function()
+    local page = ns.UI.MemberPage()
+    local calls = Watch(page)
+    local back = Units({})
+    local saved = env.C_Item
+    local cached = { [38] = true }
+    local fresh = { [1] = { id = 7001, e = 0, s = 0, l = 42, q = 3 }, [4] = { id = 38, e = 0, s = 0, l = 1, q = 1 } }
+    env.C_Item = { IsItemDataCachedByID = function(id) return cached[id] == true end, RequestLoadItemDataByID = function() end }
+    ns.UI.ShowMember(ns.Roster.Find("Ran Fred")) -- the own character shows first
+    Shown(page, true)
+    ns.GuildData().gear["au tsch"] = { ts = ns.Now() + 3, src = "seen", race = 8, sex = 3, items = fresh }
+    ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+    -- the donor's bare body is in the scene: unseen at once, though the model showed someone before
+    T.eq(page.Model:GetAlpha(), 0)
+    T.eq(page.Hero.WaitHint:IsShown(), true)
+    T.eq(page.Hero.WaitHint:GetText(), ns.L.MODEL_LOADING)
+    RunTimers(1) -- dressed, but item 7001 still loads
+    T.eq(calls.undress, 1)
+    T.eq(page.Model:GetAlpha(), 0)
+    cached[7001] = true
+    RunTimers(1)
+    T.eq(calls.undress, 2) -- dressed once more in what came late
+    T.eq(page.Model:GetAlpha(), 1)
+    T.eq(page.Hero.WaitHint:IsShown(), false)
+    Shown(page, true)
+    env.C_Item = saved
+    back()
+    T.eq(errors, {})
+  end)
+
+  T.it("shows a dressed body after two seconds even when an item never loads", function()
+    local page = ns.UI.MemberPage()
+    Watch(page)
+    local back = Units({})
+    local saved = env.C_Item
+    env.C_Item = { IsItemDataCachedByID = function() return false end, RequestLoadItemDataByID = function() end }
+    ns.GuildData().gear["au tsch"] = { ts = ns.Now() + 5, src = "seen", race = 8, sex = 3,
+      items = { [1] = { id = 7002, e = 0, s = 0, l = 42, q = 3 } } }
+    ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+    for _ = 1, 12 do RunTimers(1) end
+    T.eq(page.Model:GetAlpha(), 1)
+    Shown(page, true)
+    env.C_Item = saved
+    back()
+    T.eq(errors, {})
+  end)
+
   T.it("waits with the portrait for a player of the other sex, then dresses on them", function()
     local page = ns.UI.MemberPage()
     local calls = Watch(page)

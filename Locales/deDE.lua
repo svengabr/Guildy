@@ -315,6 +315,7 @@ ns.LocaleTables.deDE = {
   UPGRADES_NONE_YET = "Noch nichts Besseres gefunden.",
   MODEL_HINT = "Ziehen zum Drehen · Mausrad zum Zoomen",
   MODEL_WAIT_FEMALE = "Die Figur erscheint, sobald dir eine Spielerin begegnet.",
+  MODEL_LOADING = "Lädt …",
   MODEL_WAIT_MALE = "Die Figur erscheint, sobald dir ein Spieler begegnet.",
   UPGRADE_EMPTY = "Platz leer",
   UPGRADE_COMPARE = "Gegenüber dem, was jetzt getragen wird:",

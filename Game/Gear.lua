@@ -795,6 +795,21 @@ function GameGear.ModelBackground(raceFile, classFile, probe)
   return nil
 end
 
+-- How many of member m's stored items the client is still loading: a body dressed in them shows bare
+-- skin where they go until they arrive. 0 when nothing is stored or the client cannot say.
+function GameGear.StoredLoading(m)
+  local rec = Record(m)
+  if not (rec and type(rec.items) == "table") then return 0 end
+  local loading = 0
+  for slot = 1, 19 do
+    local item = rec.items[slot]
+    if item and IsItemId(item.id) and not GameGear.IsGone(item.id) and IsCached(item.id) == false then
+      loading = loading + 1
+    end
+  end
+  return loading
+end
+
 -- Undresses actor and dresses it in member m's stored items
 function GameGear.DressStored(actor, m)
   local rec = Record(m)
