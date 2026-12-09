@@ -703,10 +703,11 @@ function GameGear.PlayerActor(scene, route)
     local unitSex = ns.Try(rawget(_G, "UnitSex"), route.unit)
     if not ns.AnySecret(file, unitSex) then raceFile, sex = file, unitSex end
   elseif route.kind ~= "player" then
-    raceFile, sex = GameGear.RACE_FILES[route.race], route.sex
+    raceFile, sex = GameGear.RaceFile(route.race), route.sex
   end
   local actor
   if type(raceFile) == "string" and (sex == 2 or sex == 3) then
+    raceFile = GameGear.ActorRace(scene, raceFile, sex)
     actor = ns.Try(scene.GetPlayerActor, scene, nil, nil, raceFile, sex)
   else
     actor = ns.Try(scene.GetPlayerActor, scene)
@@ -732,6 +733,34 @@ end
 GameGear.RACE_FILES = { [1] = "Human", [2] = "Orc", [3] = "Dwarf", [4] = "NightElf", [5] = "Scourge", [6] = "Tauren",
   [7] = "Gnome", [8] = "Troll", [10] = "BloodElf", [11] = "Draenei" }
 GameGear.TILES = "Interface\\DressUpFrame\\DressUpBackground-"
+
+-- The race file of raceID: the list above, else the client's (Forever's own races, like the Skyborne
+-- elves, are not in the list; C_CreatureInfo.GetRaceInfo knows them). nil when neither knows it.
+function GameGear.RaceFile(race)
+  if type(race) ~= "number" then return nil end
+  local known = GameGear.RACE_FILES[race]
+  if known then return known end
+  local creature = rawget(_G, "C_CreatureInfo")
+  local info = creature and ns.Try(rawget(creature, "GetRaceInfo"), race)
+  local file = type(info) == "table" and info.clientFileString
+  return type(file) == "string" and file ~= "" and file or nil
+end
+
+-- Races whose body the scene may have no actor for, and the race whose actor fits them: the Skyborne
+-- stand as tall as blood elves (the game's ModelFrameMixin gives both the same camera values)
+GameGear.STAND_IN = { Skyborne = "BloodElf" }
+
+-- The race whose actor of scene a body of raceFile and sex stands in: raceFile itself when the scene
+-- has an actor tagged for it (or cannot say), else its stand-in. Without either, GetPlayerActor falls
+-- back to the viewer's actor, and a dwarf saw a Skyborne as a giant.
+function GameGear.ActorRace(scene, raceFile, sex)
+  local stand = GameGear.STAND_IN[raceFile]
+  if not stand or type(scene.GetActorByTag) ~= "function" then return raceFile end
+  local lower, gender = raceFile:lower(), sex == 2 and "male" or "female"
+  local own = ns.Try(scene.GetActorByTag, scene, lower .. "-" .. gender) or ns.Try(scene.GetActorByTag, scene, lower)
+  if type(own) == "table" then return raceFile end
+  return stand
+end
 
 -- The atlas info of name when the client has that atlas
 function GameGear.Atlas(name)

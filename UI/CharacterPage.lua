@@ -78,7 +78,7 @@ local function RaceInfo(m)
     -- the client has not seen them: race and sex from their shared gear (Core/Gear.lua), without a name
     local guild = ns.GuildData()
     local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
-    englishRace = type(rec) == "table" and ns.GameGear and ns.GameGear.RACE_FILES[rec.race] or nil
+    englishRace = type(rec) == "table" and ns.GameGear and ns.GameGear.RaceFile(rec.race) or nil
     if not englishRace or (rec.sex ~= 2 and rec.sex ~= 3) then return nil end
     localizedRace, sex = nil, rec.sex
   end
@@ -1319,7 +1319,7 @@ local function Build()
     local guild = ns.GuildData()
     local rec = guild and type(guild.gear) == "table" and guild.gear[m.key]
     local info = RaceInfo(m)
-    local raceFile = info and info.file or (type(rec) == "table" and ns.GameGear.RACE_FILES[rec.race]) or nil
+    local raceFile = info and info.file or (type(rec) == "table" and ns.GameGear.RaceFile(rec.race)) or nil
     local w, h = area:GetWidth() or 0, area:GetHeight() or 0
     local key = ("%s:%s:%s:%s"):format(tostring(raceFile), tostring(m.classFile), w, h)
     if key == self.bgKey then return end

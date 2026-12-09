@@ -4509,6 +4509,31 @@ T.describe("The model on the character page", function()
     T.eq(errors, {})
   end)
 
+  T.it("stands a Skyborne, a race Guildy's list lacks, on the blood elf actor when the scene has none of its own", function()
+    local page = ns.UI.MemberPage()
+    local calls = Watch(page)
+    local back = Units({})
+    local saved = env.C_CreatureInfo
+    env.C_CreatureInfo = { GetRaceInfo = function(id) if id == 90 then return { clientFileString = "Skyborne" } end end }
+    local tags = {}
+    rawset(page.Model, "GetActorByTag", function(_, tag) tags[#tags + 1] = tag return nil end)
+    ns.GuildData().gear["au tsch"] = { ts = ns.Now(), src = "seen", race = 90, sex = 3, items = Items() }
+    ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+    T.eq(calls.unit, { "player:90" }) -- the body is still the member's own race
+    T.eq(calls.actor, { "BloodElf:3" }) -- sized like a blood elf, never the viewer's actor
+    T.eq(tags[1], "skyborne-female")
+    -- a scene that has a Skyborne actor keeps it
+    calls.actor = {}
+    rawset(page.Model, "GetActorByTag", function(_, tag) if tag == "skyborne-female" then return {} end end)
+    ns.GuildData().gear["au tsch"].ts = ns.Now() + 1
+    ns.UI.ShowMember(ns.Roster.Find("Ran Fred"))
+    ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+    T.eq(calls.actor[#calls.actor], "Skyborne:3")
+    env.C_CreatureInfo = saved
+    back()
+    T.eq(errors, {})
+  end)
+
   T.it("waits with the portrait for a player of the other sex, then dresses on them", function()
     local page = ns.UI.MemberPage()
     local calls = Watch(page)

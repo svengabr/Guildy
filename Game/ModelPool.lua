@@ -234,7 +234,7 @@ function ModelPool.Lines()
   local lines = {}
   for _, key in ipairs(keys) do
     local b = bodies[key]
-    lines[#lines + 1] = ("modeltest pool: race %d (%s), sex %d: %s%s"):format(b.race, ns.GameGear.RACE_FILES[b.race] or "?",
+    lines[#lines + 1] = ("modeltest pool: race %d (%s), sex %d: %s%s"):format(b.race, ns.GameGear.RaceFile(b.race) or "?",
       b.sex, b.ready and "ready" or "loading", b.user and (", on the page for " .. b.user) or "")
   end
   local _, count = Wanted()
