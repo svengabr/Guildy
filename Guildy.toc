@@ -29,6 +29,7 @@ Locales\deDE.lua
 Locales\frFR.lua
 Locales\esES.lua
 Locales\ruRU.lua
+Locales\ukUA.lua
 Locales\ptBR.lua
 Locales\koKR.lua
 Locales\Locales.lua

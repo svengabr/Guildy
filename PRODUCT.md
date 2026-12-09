@@ -12,7 +12,7 @@ window. HTML and Pillow pictures exist only as mock-ups.)
 
 ## Users
 
-Members and officers of guilds on WoW Forever, playing in German, English, French, Spanish, Russian,
+Members and officers of guilds on WoW Forever, playing in German, English, French, Spanish, Russian, Ukrainian,
 Brazilian Portuguese or Korean. About 5000 installations (November 2026). The author plays in a guild of about a
 hundred members, most still levelling.
 
@@ -62,7 +62,7 @@ guild than the game shows: what one Guildy user learns reaches every Guildy user
 
 ## Evidence on Hand
 
-- Reference screenshots of every view in seven languages: `media/e2e/<language>/*.png` (git-ignored) and
+- Reference screenshots of every view in eight languages: `media/e2e/<language>/*.png` (git-ignored) and
   `media/gallery/src/crop/*.png`; the gallery JPGs in `media/gallery/`.
 - The game's font `media/gallery/fonts/FRIZQT__.TTF` and a few icons; mock scripts drawing into real
   screenshots: `media/gallery/mock_*.py`.
