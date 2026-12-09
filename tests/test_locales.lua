@@ -48,9 +48,12 @@ T.describe("Locales", function()
       for key in pairs(texts) do T.truthy(EN[key], code .. " has unknown " .. key) end
     end
   end)
-  T.it("has no middle dot in Russian: the game's Cyrillic font draws a box for it", function()
-    for key, text in pairs(ns.LocaleTables.ruRU) do
-      T.truthy(not text:find("9483", 1, true), "ruRU " .. key .. " has a middle dot")
+  T.it("has no middle dot in Cyrillic languages: the game's Cyrillic font draws a box for it", function()
+    local dot = string.char(194, 183) -- U+00B7 in UTF-8
+    for _, code in ipairs({ "ruRU", "ukUA" }) do
+      for key, text in pairs(ns.LocaleTables[code] or {}) do
+        T.truthy(not text:find(dot, 1, true), code .. " " .. key .. " has a middle dot")
+      end
     end
   end)
   T.it("keeps the placeholders and their order in every language", function()
