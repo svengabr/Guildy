@@ -934,6 +934,12 @@ local function HookHost()
   hostHooked = true
   host:HookScript("OnShow", function()
     if blizzardMode then return end
+    -- Options, General: J opens Blizzard's own window; Guildy's window is not even built until its
+    -- Guildy tab is clicked (GitHub issue #6). Everything else, sharing included, works as always.
+    if ns.Settings().blizzardWindow then
+      UI.ShowBlizzard(nil, true)
+      return
+    end
     ns.Perf.Call("open", "window", ns.SafeCall, Open)
     -- battlegrounds and instances: the game hides the guild chat from addons (chat messaging lockdown,
     -- Core/Runtime.lua), Blizzard's own window still shows it, so it opens instead; its Guildy tab brings
@@ -956,7 +962,9 @@ local function HookHost()
   hooksecurefunc(host, "SetPoint", function()
     if not placingHost and not blizzardMode and frame and host:IsShown() then C_Timer.After(0, PlaceHost) end
   end)
-  if host:IsShown() and not blizzardMode then ns.SafeCall(Open) end
+  if host:IsShown() and not blizzardMode then
+    if ns.Settings().blizzardWindow then UI.ShowBlizzard(nil, true) else ns.SafeCall(Open) end
+  end
 end
 
 local hostWatch = ns.CreateFrame("Frame")
@@ -1046,9 +1054,9 @@ end
 -- (Info tab, member menu, joining a community)
 function UI.ShowBlizzard(message, quiet) -- message: said instead of the general hint; quiet: nothing said
   local host = Host()
-  if not (host and host:IsShown() and frame) then return end
+  if not (host and host:IsShown()) then return end
   blizzardMode = true
-  frame:Hide()
+  if frame then frame:Hide() end
   if UI.Notes then ns.SafeCall(UI.Notes.Release) end -- Blizzard's member list, and with it its chat
   host:SetAlpha(1)
   HostForGamepad(false)

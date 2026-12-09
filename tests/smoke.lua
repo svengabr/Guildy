@@ -1223,6 +1223,21 @@ T.describe("Smoke", function()
     ns.UI.Show()
     T.truthy(ns.UI.IsShown(), "back to Guildy from Blizzard's window")
     T.eq(ns.UI.ReturnTab():IsShown(), false)
+    -- Options, General: J opens Blizzard's window, its Guildy tab brings Guildy back (GitHub issue #6)
+    env.CommunitiesFrame:Hide()
+    ns.Settings().blizzardWindow = true
+    env.CommunitiesFrame:Show()
+    T.eq(ns.UI.IsShown(), false)
+    T.truthy(ns.UI.ReturnTab():IsShown(), "Guildy tab on Blizzard's window")
+    ns.UI.Show()
+    T.truthy(ns.UI.IsShown(), "Guildy through its tab")
+    env.CommunitiesFrame:Hide()
+    env.CommunitiesFrame:Show()
+    T.eq(ns.UI.IsShown(), false) -- the next J is Blizzard's window again
+    env.CommunitiesFrame:Hide()
+    ns.Settings().blizzardWindow = nil
+    env.CommunitiesFrame:Show()
+    T.truthy(ns.UI.IsShown(), "Guildy with J once the option is off")
     -- Blizzard's window under Guildy's top left corner, a little lower: its close and minimize buttons
     -- stand above its top edge and, invisible, took clicks above Guildy's title bar (GitHub issue #5)
     local host, placed = env.CommunitiesFrame, nil

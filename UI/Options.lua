@@ -288,11 +288,18 @@ local function BuildGeneral(panel)
   panel.EventPost = Check(panel, L.OPTIONS_EVENT_POST, function(self) ns.Settings().eventPost = Off(self) end)
   panel.EventPost:SetPoint("TOPLEFT", panel.EventRemind, "BOTTOMLEFT", 0, -4)
 
+  -- J opens Blizzard's own guild window, Guildy's tab on it brings Guildy back (UI/Main.lua, GitHub issue #6)
+  panel.BlizzardWindow = Check(panel, L.OPTIONS_BLIZZARD_WINDOW, function(self)
+    ns.Settings().blizzardWindow = self:GetChecked() and true or nil
+  end)
+  panel.BlizzardWindow:SetPoint("TOPLEFT", panel.EventPost, "BOTTOMLEFT", 0, -4)
+  W.Tooltip(panel.BlizzardWindow, L.OPTIONS_BLIZZARD_WINDOW, L.OPTIONS_BLIZZARD_WINDOW_TIP)
+
   local blizzard = W.Button(panel, L.OPEN_BLIZZARD, function()
     options:Hide()
     UI.ShowBlizzard()
   end, 170, { small = true })
-  blizzard:SetPoint("TOPLEFT", panel.EventPost, "BOTTOMLEFT", 4, -22)
+  blizzard:SetPoint("TOPLEFT", panel.BlizzardWindow, "BOTTOMLEFT", 4, -22)
 
   -- everything this window changes back to what Guildy ships (sharing is not a look: it stays)
   local reset = W.Button(panel, L.OPTIONS_RESET_ALL, function()
@@ -301,7 +308,7 @@ local function BuildGeneral(panel)
     settings.memberOrder, settings.memberWidths = nil, nil
     settings.memberColumns, settings.memberTwinks, settings.chatProfs, settings.tooltipAnchor = nil, nil, nil, nil
     settings.memberNoNote, settings.memberSort = nil, nil
-    settings.overviewPhase, settings.bank, settings.bankOpen = nil, nil, nil
+    settings.overviewPhase, settings.bank, settings.bankOpen, settings.blizzardWindow = nil, nil, nil, nil
     settings.startTab, settings.leftTab, settings.awaySummary, settings.awayMode = nil, nil, nil, nil
     settings.ding60, settings.ding60Post = nil, nil -- ding60Post: the guild chat line of 1.9.4 and before
     UI.SetScale(nil)
@@ -331,6 +338,7 @@ local function BuildGeneral(panel)
     self.BlacklistAlert:SetChecked(ns.Settings().blacklistAlert ~= false)
     self.EventRemind:SetChecked(ns.Settings().eventRemind ~= false)
     self.EventPost:SetChecked(ns.Settings().eventPost ~= false)
+    self.BlizzardWindow:SetChecked(ns.Settings().blizzardWindow == true)
   end
 end
 
