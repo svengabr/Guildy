@@ -163,6 +163,27 @@ T.describe("Guild bank", function()
     T.eq(lines, #view.List.items, "the headings and one line per listed entry")
     T.truthy(text:find("Erheblicher Heiltrank", 1, true), text)
     T.truthy(text:find("Tränke > ", 1, true) or text:find("Kräuter > ", 1, true), "moves name both tabs")
+    -- the days to copy: typed in as the oldest listed day and today
+    local range = box.Range
+    T.eq(range:IsShown(), true)
+    T.eq(range.To:GetText(), os.date("%Y-%m-%d", ns.Now()))
+    -- a range that ends before every entry leaves only the headings
+    range.From:SetText("1.1.2020")
+    range.To:SetText("2.1.2020")
+    range.Apply:GetScript("OnClick")(range.Apply)
+    T.eq(box.Area.EditBox:GetText():find("\n"), nil)
+    T.truthy(box.Title:GetText():find("0", 1, true), box.Title:GetText())
+    -- days that are no days: the text stays, the hint says how to type them
+    range.From:SetText("gestern")
+    range.Apply:GetScript("OnClick")(range.Apply)
+    T.eq(box.Hint:GetText(), ns.L.COPY_RANGE_BAD)
+    -- up to today again: every listed entry
+    range.From:SetText("1.1.2020")
+    range.To:SetText(os.date("%d.%m.%Y", ns.Now()))
+    range.Apply:GetScript("OnClick")(range.Apply)
+    local _, again = box.Area.EditBox:GetText():gsub("\n", "")
+    T.eq(again, #view.List.items)
+    T.eq(box.Hint:GetText(), ns.L.BANK_EXPORT_HINT)
     box:Hide()
     view.filter.kind = nil
     view:Refresh()
