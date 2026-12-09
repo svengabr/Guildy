@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.30.0
+
+- New: Guildy speaks Ukrainian. Options, General, Language, "Українська" (the game itself has no Ukrainian
+  client, so it is picked there). A first translation: corrections from native speakers are welcome. Type
+  /reload after changing the language. Thanks to Wanng__ for asking!
+- New: Options, General, "J opens Blizzard's guild window". J and the guild button then show Blizzard's own
+  guild window, and the Guildy tab on its right edge brings Guildy back until the window closes. Guildy
+  keeps reading and sharing in the background, and its window is only built once you open it. Thanks to
+  Mark2xv for the idea!
+- New: the bank ledger's copy window has a row "From ... to ...". It starts at the oldest day the ledger
+  lists and today; type other days (2026-12-05 or 5.12.2026) and click Show, and only those days are copied,
+  with the ledger's filters kept. Thanks to TWeBa for the idea!
+- Fixed: on the character page a member no longer stands in their underwear for a moment. The figure stays
+  hidden with "Loading" in the picture until it wears its gear and the game has loaded the items (two
+  seconds at most). Thanks to theAnton81 for the report!
+- Fixed: Skyborne members on the character page stand at their own size, not as giants seen from a dwarf.
+  Thanks to theAnton81 for the report!
+- Fixed: nine Russian texts no longer show a box where a middle dot stood (event groups, away lines, the
+  batch window's title, the event reminder).
+
 ## 1.29.1
 
 - Fixed: the Hall of Fame's equipment list shows the same item level for a member on every computer. Before,
