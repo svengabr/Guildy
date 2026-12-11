@@ -334,6 +334,16 @@ function News.PlaceIds(loot)
   return ids
 end
 
+-- The raids' names in the clients' languages, as a bridge for entries of older versions (name only): one
+-- name of a group with a known ID gives all of them that ID. id: the instance ID, when it is sure (Onyxia's
+-- Lair is map 249 in every client). From Wowhead (2026-12-11); Forever's own raids have no translations
+-- there, the German name of the Barrow Deeps is the one Forever's German client wrote.
+News.SAME_PLACE = {
+  { id = 249, "Onyxia's Lair", "Onyxias Hort", "Repaire d'Onyxia", "Guarida de Onyxia", "Covil da Onyxia",
+    "Логово Ониксии", "오닉시아의 둥지" },
+  { "The Barrow Deeps", "Die Tiefengrabhügel" },
+}
+
 -- Gives loot entries that carry only a name (older versions) the instance ID their name is known by: from
 -- other entries with name and ID, through nameOf(id) -> the name in the player's language (the game's,
 -- optional) for every ID some entry carries, and last from names (optional: name -> ID of every instance of
@@ -358,6 +368,13 @@ function News.Repair(book, nameOf, names)
   end
   for name, id in pairs(type(names) == "table" and names or {}) do
     if not ids[name] then ids[name] = id end
+  end
+  for _, group in ipairs(News.SAME_PLACE) do
+    local id = group.id
+    for _, name in ipairs(group) do id = id or ids[name] end
+    if id then
+      for _, name in ipairs(group) do ids[name] = ids[name] or id end
+    end
   end
   local count = 0
   for _, e in ipairs(loot) do

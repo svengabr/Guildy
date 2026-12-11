@@ -113,6 +113,19 @@ T.describe("News store", function()
     T.eq(News.Digest(nil), { n = 0, m = 0, s = 0, z = 0 })
   end)
 
+  T.it("bridges the raids' names across languages: Onyxia by its known ID, the Barrow Deeps by any one name", function()
+    local book = {}
+    News.Add(book, Loot({ i = 101, at = NOW, z = "Onyxia's Lair" }), NOW + 3600)
+    News.Add(book, Loot({ i = 102, at = NOW + 600, z = "Onyxias Hort" }), NOW + 3600)
+    News.Add(book, Loot({ i = 103, at = NOW + 1200, z = "The Barrow Deeps" }), NOW + 3600)
+    News.Add(book, Loot({ i = 104, at = NOW + 1800, z = "Die Tiefengrabhügel" }), NOW + 3600)
+    T.eq(News.Repair(book), 2) -- (the Barrow Deeps wait for an ID)
+    T.eq(News.Repair(book, nil, { ["Die Tiefengrabhügel"] = 2950 }), 2)
+    local byItem = {}
+    for _, e in pairs(book) do byItem[e.i] = e.zi end
+    T.eq(byItem, { [101] = 249, [102] = 249, [103] = 2950, [104] = 2950 })
+  end)
+
   T.it("offers a store with more instance IDs to one that is otherwise the same, not to an older version", function()
     local book = {}
     News.Add(book, Loot({ z = "Molten Core" }), NOW)
@@ -253,7 +266,7 @@ T.describe("News feed", function()
     News.Add(book, Loot({ i = 101, at = EVENING, z = "Molten Core", zi = 409 }), EVENING + 3600)
     News.Add(book, Loot({ i = 102, at = EVENING + 600, z = "Molten Core" }), EVENING + 3600)
     News.Add(book, Loot({ i = 103, at = EVENING + 1200, z = "Geschmolzener Kern" }), EVENING + 3600)
-    News.Add(book, Loot({ i = 104, at = EVENING + 1800, z = "Onyxias Hort" }), EVENING + 3600)
+    News.Add(book, Loot({ i = 104, at = EVENING + 1800, z = "Stratholme" }), EVENING + 3600)
     local function German(id) return id == 409 and "Geschmolzener Kern" or nil end
     T.eq(News.Repair(book, German), 2)
     local byItem = {}
@@ -262,8 +275,8 @@ T.describe("News feed", function()
     -- kept: nothing left to do the second time
     T.eq(News.Repair(book, German), 0)
     -- the game's names of the player's language find the rest; IDs from entries go first
-    T.eq(News.Repair(book, German, { ["Onyxias Hort"] = 249, ["Molten Core"] = 1 }), 1)
-    for _, e in pairs(book) do if e.i == 104 then T.eq(e.zi, 249) end end
+    T.eq(News.Repair(book, German, { ["Stratholme"] = 329, ["Molten Core"] = 1 }), 1)
+    for _, e in pairs(book) do if e.i == 104 then T.eq(e.zi, 329) end end
   end)
 
   T.it("keeps an instance ID from the wire and fills it in on a merge", function()

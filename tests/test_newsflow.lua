@@ -255,10 +255,10 @@ T.describe("Guild news between Guildy users", function()
 
   T.it("finds the ID of an older entry's place among the game's names, in steps, once a session", function()
     Clear()
-    Receive("NEWS", { e = { { k = "loot", p = "Au Tsch", at = now - 1200, i = 19019, q = 4, z = "Onyxias Hort",
+    Receive("NEWS", { e = { { k = "loot", p = "Au Tsch", at = now - 1200, i = 19019, q = 4, z = "Stratholme",
       w = { "Au Tsch" } }, { k = "loot", p = "Au Tsch", at = now - 600, i = 19020, q = 4, z = "Scholomance",
       w = { "Au Tsch" } } } }, "Au Tsch")
-    local names = { [249] = "Onyxias Hort", [289] = "Scholomance", [1007] = "Scholomance" }
+    local names = { [329] = "Stratholme", [289] = "Scholomance", [1007] = "Scholomance" }
     local asked = 0
     rawset(env, "GetRealZoneText", function(id)
       asked = asked + 1
@@ -275,7 +275,7 @@ T.describe("Guild news between Guildy users", function()
     RunTimers()
     local byItem = {}
     for _, e in ipairs(Entries("loot")) do byItem[e.i] = e.zi or false end
-    T.eq(byItem, { [19019] = 249, [19020] = false }) -- (Scholomance has two IDs: left out)
+    T.eq(byItem, { [19019] = 329, [19020] = false }) -- (Scholomance has two IDs: left out)
     T.truthy(fired > 0, "the feed redrawn")
     asked = 0
     ns.GameNews.Fresh()
