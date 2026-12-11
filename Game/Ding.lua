@@ -1,8 +1,11 @@
 -- The game side of Core/Ding.lua: after every roster scan finds who has just reached the top level,
 -- shows the banner (UI/Ding.lua), to this player only. Guildy says nothing in guild chat about it:
 -- players want to announce their level 60 themselves, and one Guildy user's choice would speak for all.
--- The game sends the roster only when asked, so Guildy asks every POLL seconds. Nothing is saved: the
--- first roster of a session (or of another guild) only sets the levels to compare with.
+-- The game sends the roster only when asked, so Guildy asks every POLL seconds. The first roster of a
+-- session (or of another guild) sets the levels to compare with; it is held against the levels kept from
+-- the last session (guild.levels, Core/Ding.lua Keep), and who reached the top level in between gets the
+-- guild news, without a banner, at the time of this login (a Guildy user who saw it happen shares the
+-- earlier time, and that one wins, Core/News.lua).
 local _, ns = ...
 
 local GameDing = {}
@@ -28,10 +31,25 @@ ns.On("ROSTER", function()
   local key = ns.GuildKey()
   if key ~= guildKey then guildKey, levels, announced = key, nil, {} end
   if not key then return end
+  local members, guild = ns.Roster.Members(), ns.GuildData()
+  if levels == nil and guild then
+    for _, m in ipairs(D.Missed(guild.levels, members, Max())) do
+      if not announced[m.key] then
+        announced[m.key] = true
+        ns.SafeCall(ns.GameNews.OnLevel, m)
+      end
+    end
+  end
   local found
-  found, levels = D.Find(levels, ns.Roster.Members(), Max())
+  found, levels = D.Find(levels, members, Max())
   for _, m in ipairs(found) do Announce(m) end
+  if guild then guild.levels = D.Keep(guild.levels, members) end
 end)
+
+-- A new session, for tests: the next roster is compared with the levels kept
+function GameDing.ForgetSession()
+  levels, guildKey, announced = nil, nil, {}
+end
 
 -- The own character went up a level. At the top level it is announced at once, without waiting for
 -- the roster to show it (the game may not answer a request so soon after the last one); the roster

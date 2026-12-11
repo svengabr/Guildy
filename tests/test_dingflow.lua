@@ -147,6 +147,73 @@ T.describe("Level 60", function()
     T.eq(w.errors, {})
   end)
 
+  -- the next session: the roster as the game sends it after a login, compared with the levels kept
+  local function NextSession(w)
+    w.ns.GameDing.ForgetSession()
+    w.Fire("GUILD_ROSTER_UPDATE")
+    w.RunTimers()
+  end
+  local function LevelNews(w)
+    local found = {}
+    for _, e in pairs(w.ns.GuildData().news or {}) do
+      if e.k == "level" then found[#found + 1] = w.ns.Names.Key(e.p) end
+    end
+    table.sort(found)
+    return found
+  end
+
+  T.it("writes the news of a level 60 reached while the player was offline, without a banner", function()
+    local w = World()
+    T.eq(w.ns.GuildData().levels[w.ns.Names.Key("Makira-Farron")], 59) -- kept for the next login
+    w.roster[2][4] = 60 -- Makira reached 60 while the player was offline, nobody with Guildy saw it
+    w.env.GetServerTime = function() return 1765000000 end
+    NextSession(w)
+    T.eq(LevelNews(w), { w.ns.Names.Key("Makira-Farron") })
+    T.truthy(not (w.Banner() and w.Banner():IsShown()), "no banner for what happened before the login")
+    -- a witness who saw it happen knows the earlier time, and that one wins
+    local entry
+    for _, e in pairs(w.ns.GuildData().news) do if e.k == "level" then entry = e end end
+    T.eq(entry.at, 1765000000)
+    w.ns.News.Apply(w.ns.News.Book(w.ns.GuildData()),
+      { { k = "level", p = "Makira-Farron", at = 1764990000, i = 60, w = { "Au-Tsch" } } }, 1765000000)
+    local times = {}
+    for _, e in pairs(w.ns.GuildData().news) do if e.k == "level" then times[#times + 1] = e.at end end
+    T.eq(times, { 1764990000 })
+    -- and the next login does not write it again
+    NextSession(w)
+    T.eq(LevelNews(w), { w.ns.Names.Key("Makira-Farron") })
+    T.eq(w.errors, {})
+  end)
+
+  T.it("counts a level 60 after several levels while offline, not one from level 1 or of a newcomer", function()
+    local w = World()
+    local levels, key = w.ns.GuildData().levels, w.ns.Names.Key
+    T.eq(levels[key("Au-Tsch")], 59)
+    levels[key("Au-Tsch")] = 55 -- several levels missed while offline count
+    levels[key("Makira-Farron")] = 1 -- the level the roster gives for one the game did not send: no
+    w.roster[2][4], w.roster[3][4] = 60, 60
+    w.roster[4] = { "Neu-Ling", "Haifutter", 2, 60, "Krieger", "Sturmwind", "", "", true, 0, "WARRIOR",
+      nil, nil, false, nil, nil, "Player-1-04" } -- joined at 60: not seen before, no news
+    NextSession(w)
+    T.eq(LevelNews(w), { w.ns.Names.Key("Au-Tsch") })
+    T.eq(w.errors, {})
+  end)
+
+  T.it("keeps the highest level seen: a roster that falls back for a moment does not lower it", function()
+    local w = World()
+    local key = w.ns.Names.Key("Makira-Farron")
+    w.roster[2][4] = 1
+    w.Fire("GUILD_ROSTER_UPDATE")
+    w.RunTimers()
+    T.eq(w.ns.GuildData().levels[key], 59)
+    -- who left the guild is dropped
+    table.remove(w.roster, 3)
+    w.Fire("GUILD_ROSTER_UPDATE")
+    w.RunTimers()
+    T.eq(w.ns.GuildData().levels[w.ns.Names.Key("Au-Tsch")], nil)
+    T.eq(w.errors, {})
+  end)
+
   T.it("shows the banner for the own character on /guildy ding", function()
     local w = World()
     w.env.SlashCmdList.GUILDY("ding")

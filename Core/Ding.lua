@@ -22,3 +22,32 @@ function Ding.Find(before, members, max)
   end
   return found, levels
 end
+
+-- Who reached the top level while the player was offline: the members kept from the last session
+-- (saved = { [key] = level }, Ding.Keep) below max and at it now. Several levels at once count here (a
+-- session can lie days back); a kept level 1 does not, that is the roster's level for a level the game did
+-- not send. A member not kept (joined meanwhile) is not found.
+function Ding.Missed(saved, members, max)
+  local found = {}
+  if type(saved) ~= "table" then return found end
+  for _, m in ipairs(members) do
+    local was = m.key ~= nil and saved[m.key]
+    if type(was) == "number" and was >= 2 and was < max and type(m.level) == "number" and m.level >= max then
+      found[#found + 1] = m
+    end
+  end
+  return found
+end
+
+-- The levels to keep for the next session: each member's highest level seen (a roster that falls back
+-- for a moment does not lower it); who is not in the roster any more is dropped.
+function Ding.Keep(saved, members)
+  local kept = {}
+  for _, m in ipairs(members) do
+    if m.key ~= nil and type(m.level) == "number" then
+      local was = type(saved) == "table" and saved[m.key]
+      kept[m.key] = (type(was) == "number" and was > m.level) and was or m.level
+    end
+  end
+  return kept
+end
