@@ -154,7 +154,6 @@ local function Build(panel)
       self.sort, self.desc = "level", true
     end
   end
-  view:LoadSort()
 
   -- toolbar ------------------------------------------------------------------------------------
   local page = W.Page(panel)
@@ -228,7 +227,12 @@ local function Build(panel)
     check.Label:SetPoint("LEFT", check, "RIGHT", 0, 0)
     return check
   end
-  local onlineCheck = Check(L.ONLINE_ONLY, view.RankButton, function(self) view:SetFilterValue("onlineOnly", self:GetChecked() or nil) end)
+  -- online only and folded twinks are kept across sessions (settings.memberOnline, settings.memberFold:
+  -- true when ticked, nil for what Guildy ships)
+  local onlineCheck = Check(L.ONLINE_ONLY, view.RankButton, function(self)
+    ns.Settings().memberOnline = self:GetChecked() or nil
+    view:SetFilterValue("onlineOnly", self:GetChecked() or nil)
+  end)
   view.OnlineCheck = onlineCheck
   -- members whose public note is empty: who still needs one
   view.NoNoteCheck = Check(L.NO_NOTE, onlineCheck.Label, function(self) view.noNote = self:GetChecked() or nil; view:Refresh() end)
@@ -237,7 +241,23 @@ local function Build(panel)
     view.noOfficerNote = self:GetChecked() or nil
     view:Refresh()
   end)
-  view.FoldCheck = Check(L.FOLD_TWINKS, view.NoOfficerNoteCheck.Label, function(self) view.fold = self:GetChecked() or nil; view:Refresh() end)
+  view.FoldCheck = Check(L.FOLD_TWINKS, view.NoOfficerNoteCheck.Label, function(self)
+    view.fold = self:GetChecked() or nil
+    ns.Settings().memberFold = view.fold
+    view:Refresh()
+  end)
+
+  -- What the player chose last: the sort, online only and folded twinks (also after "Reset all
+  -- customizations" in the options)
+  function view:LoadSaved()
+    local settings = ns.Settings()
+    self:LoadSort()
+    self.filter.onlineOnly = settings.memberOnline == true or nil
+    self.fold = settings.memberFold == true or nil
+    onlineCheck:SetChecked(self.filter.onlineOnly == true)
+    self.FoldCheck:SetChecked(self.fold == true)
+  end
+  view:LoadSaved()
 
   -- the columns are arranged at their headings (see below)
   view.Tools = W.EditTools(page, function() view:SetEditing(not view.editing) end, function()
@@ -272,6 +292,7 @@ local function Build(panel)
   end
   function view:ResetFilters()
     self.filter, self.noNote, self.noOfficerNote, self.query = {}, nil, nil, ""
+    ns.Settings().memberOnline = nil
     search:SetText("")
     onlineCheck:SetChecked(false)
     self.NoNoteCheck:SetChecked(false)

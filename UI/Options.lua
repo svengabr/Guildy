@@ -308,7 +308,7 @@ local function BuildGeneral(panel)
     settings.memberStyle, settings.fameTiles, settings.fameCards, settings.fameLayout = nil, nil, nil, nil
     settings.memberOrder, settings.memberWidths = nil, nil
     settings.memberColumns, settings.memberTwinks, settings.chatProfs, settings.tooltipAnchor = nil, nil, nil, nil
-    settings.memberNoNote, settings.memberSort = nil, nil
+    settings.memberNoNote, settings.memberSort, settings.memberOnline, settings.memberFold = nil, nil, nil, nil
     settings.overviewPhase, settings.bank, settings.bankOpen, settings.blizzardWindow = nil, nil, nil, nil
     settings.startTab, settings.leftTab, settings.awaySummary, settings.awayMode = nil, nil, nil, nil
     settings.ding60, settings.ding60Post = nil, nil -- ding60Post: the guild chat line of 1.9.4 and before
@@ -317,6 +317,8 @@ local function BuildGeneral(panel)
     if options.Panels.bank then options.Panels.bank:Refresh() end
     panel:Refresh()
     RefreshTab("overview")
+    local members = UI.TabView("members")
+    if members and members.LoadSaved then ns.SafeCall(members.LoadSaved, members) end
     RefreshTab("members")
     RefreshTab("chat")
     RefreshTab("fame", true)

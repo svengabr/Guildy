@@ -2388,6 +2388,52 @@ T.describe("Hall of Fame", function()
     T.eq(errors, {})
   end)
 
+  T.it("remembers online only and folded twinks of the member list", function()
+    env.CommunitiesFrame:Show()
+    ns.UI.SelectTab("members")
+    local view = ns.UI.TabView("members")
+    local settings = ns.Settings()
+    settings.memberOnline, settings.memberFold = nil, nil
+    view:LoadSaved()
+    T.eq({ view.filter.onlineOnly, view.fold }, { nil, nil }) -- what Guildy ships
+    -- a tick keeps it
+    view.OnlineCheck:SetChecked(true)
+    view.OnlineCheck:GetScript("OnClick")(view.OnlineCheck)
+    view.FoldCheck:SetChecked(true)
+    view.FoldCheck:GetScript("OnClick")(view.FoldCheck)
+    T.eq({ settings.memberOnline, settings.memberFold }, { true, true })
+    -- the next session starts with both ticked
+    view.filter, view.fold = {}, nil
+    view.OnlineCheck:SetChecked(false)
+    view.FoldCheck:SetChecked(false)
+    view:LoadSaved()
+    T.eq({ view.filter.onlineOnly, view.fold }, { true, true })
+    T.eq({ view.OnlineCheck:GetChecked(), view.FoldCheck:GetChecked() }, { true, true })
+    -- a drill-down from the overview shows its members, the kept choice stays for the next session
+    view:SetFilter({ level = 60 })
+    T.eq(view.filter.onlineOnly, nil)
+    T.eq(settings.memberOnline, true)
+    -- the toolbar's reset clears online only for good, folding is no filter and stays
+    view:ResetFilters()
+    T.eq({ settings.memberOnline, settings.memberFold }, { nil, true })
+    -- unticked again: nothing kept
+    view.FoldCheck:SetChecked(false)
+    view.FoldCheck:GetScript("OnClick")(view.FoldCheck)
+    T.eq(settings.memberFold, nil)
+    -- "Reset all customizations" in the options clears both and the open list follows, sort included
+    settings.memberOnline, settings.memberFold, settings.memberSort = true, true, { key = "name", desc = false }
+    view:LoadSaved()
+    T.eq({ view.filter.onlineOnly, view.fold, view.sort }, { true, true, "name" })
+    ns.UI.ToggleOptions()
+    local options = ns.UI.Options()
+    options.Panels.general.ResetAll:GetScript("OnClick")(options.Panels.general.ResetAll)
+    ns.UI.ToggleOptions()
+    T.eq({ settings.memberOnline, settings.memberFold, settings.memberSort }, { nil, nil, nil })
+    T.eq({ view.filter.onlineOnly, view.fold, view.sort, view.desc }, { nil, nil, "level", true })
+    T.eq(view.OnlineCheck:GetChecked(), false)
+    T.eq(errors, {})
+  end)
+
   T.it("arranges the columns of the member list at their headings", function()
     env.CommunitiesFrame:Show()
     ns.UI.SelectTab("members")
