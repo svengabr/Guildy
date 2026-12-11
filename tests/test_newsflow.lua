@@ -241,6 +241,18 @@ T.describe("Guild news between Guildy users", function()
     T.eq(errors, {})
   end)
 
+  T.it("fills in the instance ID of older entries in the store, in the player's language too", function()
+    Clear()
+    Receive("NEWS", { e = { { k = "loot", p = "Au Tsch", at = now - 1200, i = 19019, q = 4, z = "Geschmolzener Kern",
+      w = { "Au Tsch" } }, { k = "loot", p = "Au Tsch", at = now - 600, i = 19020, q = 4, z = "Molten Core", zi = 409,
+      w = { "Au Tsch" } } } }, "Au Tsch")
+    rawset(env, "GetRealZoneText", function(id) return id == 409 and "Geschmolzener Kern" or "" end)
+    ns.GameNews.Fresh()
+    rawset(env, "GetRealZoneText", nil)
+    for _, e in ipairs(Entries("loot")) do T.eq(e.zi, 409) end
+    T.eq(errors, {})
+  end)
+
   T.it("puts a later gear-like message ahead of news not yet on its way", function()
     Clear()
     for n = 1, 200 do

@@ -322,6 +322,37 @@ function News.PlaceIds(loot)
   return ids
 end
 
+-- Gives loot entries that carry only a name (older versions) the instance ID their name is known by: from
+-- other entries with name and ID, and through nameOf(id) -> the name in the player's language (the game's,
+-- optional) for every ID some entry carries. Kept in the store: the repair is done once. Returns how many.
+function News.Repair(book, nameOf)
+  local loot = {}
+  for _, entry in pairs(type(book) == "table" and book or {}) do
+    if type(entry) == "table" and entry.k == "loot" then loot[#loot + 1] = entry end
+  end
+  local ids, missing = News.PlaceIds(loot), false
+  for _, e in ipairs(loot) do missing = missing or (e.zi == nil and e.z ~= nil) end
+  if not missing then return 0 end
+  if nameOf then
+    local asked = {}
+    for _, e in ipairs(loot) do
+      if e.zi and not asked[e.zi] then
+        asked[e.zi] = true
+        local name = nameOf(e.zi)
+        if type(name) == "string" and name ~= "" and not ids[name] then ids[name] = e.zi end
+      end
+    end
+  end
+  local count = 0
+  for _, e in ipairs(loot) do
+    if e.zi == nil and e.z and ids[e.z] then
+      e.zi = ids[e.z]
+      count = count + 1
+    end
+  end
+  return count
+end
+
 -- What a loot entry's place is the same by: its instance ID, else the ID its name is known by, else the name
 function News.Place(e, ids)
   return e.zi or (e.z and ids[e.z]) or e.z

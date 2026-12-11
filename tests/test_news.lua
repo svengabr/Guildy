@@ -231,6 +231,21 @@ T.describe("News feed", function()
     T.eq(News.Feed(News.Sorted(alone), {}, "all", Day)[2].zi, 409)
   end)
 
+  T.it("repairs older entries with a name only, through other entries and the player's language", function()
+    local book = {}
+    News.Add(book, Loot({ i = 101, at = EVENING, z = "Molten Core", zi = 409 }), EVENING + 3600)
+    News.Add(book, Loot({ i = 102, at = EVENING + 600, z = "Molten Core" }), EVENING + 3600)
+    News.Add(book, Loot({ i = 103, at = EVENING + 1200, z = "Geschmolzener Kern" }), EVENING + 3600)
+    News.Add(book, Loot({ i = 104, at = EVENING + 1800, z = "Onyxias Hort" }), EVENING + 3600)
+    local function German(id) return id == 409 and "Geschmolzener Kern" or nil end
+    T.eq(News.Repair(book, German), 2)
+    local byItem = {}
+    for _, e in pairs(book) do byItem[e.i] = e.zi or false end
+    T.eq(byItem, { [101] = 409, [102] = 409, [103] = 409, [104] = false })
+    -- kept: nothing left to do the second time
+    T.eq(News.Repair(book, German), 0)
+  end)
+
   T.it("keeps an instance ID from the wire and fills it in on a merge", function()
     local book = {}
     News.Add(book, Loot({ at = NOW }), NOW)

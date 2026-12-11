@@ -15,10 +15,21 @@ local function Book()
   return guild and Rules.Book(guild)
 end
 
--- The store without what has grown older than News.KEEP (nothing else removes it: Prune runs on a change)
+-- The name of an instance ID in the player's language, nil when the game has none
+local function PlaceName(id)
+  local name = ns.Try(rawget(_G, "GetRealZoneText"), id)
+  if ns.AnySecret(name) or type(name) ~= "string" or name == "" then return nil end
+  return name
+end
+
+-- The store without what has grown older than News.KEEP (nothing else removes it: Prune runs on a change),
+-- and with the instance IDs of older entries filled in where their name is known (News.Repair)
 function GameNews.Fresh()
   local book = Book()
-  if book then Rules.Prune(book, ns.Now()) end
+  if book then
+    Rules.Prune(book, ns.Now())
+    Rules.Repair(book, PlaceName)
+  end
   return book
 end
 
