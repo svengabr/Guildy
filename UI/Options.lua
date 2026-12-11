@@ -289,11 +289,12 @@ local function BuildGeneral(panel)
   panel.EventPost:SetPoint("TOPLEFT", panel.EventRemind, "BOTTOMLEFT", 0, -4)
 
   -- J opens Blizzard's own guild window, Guildy's tab on it brings Guildy back (UI/Main.lua, GitHub issue #6)
-  panel.BlizzardWindow = Check(panel, L.OPTIONS_BLIZZARD_WINDOW, function(self)
+  -- (the player's own guild key in place of J)
+  panel.BlizzardWindow = Check(panel, ns.WithGuildKey(L.OPTIONS_BLIZZARD_WINDOW), function(self)
     ns.Settings().blizzardWindow = self:GetChecked() and true or nil
   end)
   panel.BlizzardWindow:SetPoint("TOPLEFT", panel.EventPost, "BOTTOMLEFT", 0, -4)
-  W.Tooltip(panel.BlizzardWindow, L.OPTIONS_BLIZZARD_WINDOW, L.OPTIONS_BLIZZARD_WINDOW_TIP)
+  W.Tooltip(panel.BlizzardWindow, ns.WithGuildKey(L.OPTIONS_BLIZZARD_WINDOW), ns.WithGuildKey(L.OPTIONS_BLIZZARD_WINDOW_TIP))
 
   local blizzard = W.Button(panel, L.OPEN_BLIZZARD, function()
     options:Hide()
@@ -616,7 +617,7 @@ local function BuildBank(panel)
     ns.Settings().bankOpen = Off(self)
   end)
   panel.Open:SetPoint("TOPLEFT", 6, 0)
-  local openTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_BANK_OPEN_TIP)
+  local openTip = W.Text(panel, "GameFontDisableSmall", ns.WithGuildKey(L.OPTIONS_BANK_OPEN_TIP))
   openTip:SetPoint("TOPLEFT", panel.Open, "BOTTOMLEFT", 26, -2)
   openTip:SetPoint("RIGHT", -12, 0)
 

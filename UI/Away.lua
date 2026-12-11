@@ -33,7 +33,7 @@ local function OpenMember(name)
   if not m then return end
   local shown = UI.IsShown()
   UI.ShowMember(m)
-  if not shown then ns.Print(ns.L.AWAY_PRESS_J_MEMBER:format(W.ClassName(m.name, m.classFile))) end
+  if not shown then ns.Print(ns.WithGuildKey(ns.L.AWAY_PRESS_J_MEMBER):format(W.ClassName(m.name, m.classFile))) end
 end
 
 -- One line of a list: a mark (Info & Log's) or an item icon, the name, what happened, how long ago.
@@ -249,7 +249,7 @@ local function Build()
     win:Hide()
     local shown = UI.IsShown()
     UI.SelectTabLater("info")
-    if not shown then ns.Print(L.AWAY_PRESS_J_LOG) end
+    if not shown then ns.Print(ns.WithGuildKey(L.AWAY_PRESS_J_LOG)) end
   end, 160)
   win.Log:SetPoint("RIGHT", win.Close, "LEFT", -8, 0)
   win.Test = W.Text(body, "GameFontDisableSmall")

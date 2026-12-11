@@ -1250,6 +1250,43 @@ T.describe("Smoke", function()
     rawset(host, "SetPoint", nil)
     rawset(ns.UI.frame, "GetLeft", nil)
     rawset(ns.UI.frame, "GetTop", nil)
+    RunTimers()
+    -- another addon (EnhanceQoL's Mover) puts Blizzard's window back elsewhere: placed once more, and
+    -- what still sticks out takes no mouse until Blizzard's window closes (GitHub issue #5)
+    local stray = { mouse = true }
+    function stray:EnableMouse(on) self.mouse = on and true or false end
+    function stray:IsMouseEnabled() return self.mouse end
+    local holes, placings = ns.UI.Holes, 0
+    rawset(ns.UI, "Holes", function() return { { frame = stray, name = "stray", rect = { 0, 0, 1, 1 } } } end)
+    rawset(host, "SetPoint", function() placings = placings + 1 end)
+    rawset(ns.UI.frame, "GetLeft", function() return 359 end)
+    rawset(ns.UI.frame, "GetTop", function() return 928 end)
+    ns.UI.PlaceHost()
+    RunTimers()
+    RunTimers()
+    T.eq(placings, 2, "placed once more")
+    T.eq(stray:IsMouseEnabled(), false, "the stray part takes no clicks")
+    rawset(host, "SetPoint", nil)
+    rawset(ns.UI.frame, "GetLeft", nil)
+    rawset(ns.UI.frame, "GetTop", nil)
+    rawset(ns.UI, "Holes", holes)
+    env.CommunitiesFrame:Hide()
+    T.eq(stray:IsMouseEnabled(), true, "its mouse back once the window closed")
+    env.CommunitiesFrame:Show()
+    RunTimers()
+    -- the texts that name J name the player's own guild key (GitHub issue #6), in every language
+    T.eq(ns.GuildWindowKey(), "J")
+    rawset(env, "GetBindingKey", function(action) return action == "TOGGLEGUILDTAB" and "SHIFT-G" or nil end)
+    rawset(env, "GetBindingText", function(key) return key == "SHIFT-G" and "Shift-G" or key end)
+    T.eq(ns.WithGuildKey("J opens Blizzard's guild window"), "Shift-G opens Blizzard's guild window")
+    T.eq(ns.WithGuildKey("J로 블리자드 길드 창 열기"), "Shift-G로 블리자드 길드 창 열기")
+    T.eq(ns.WithGuildKey("Jaina, Joe"), "Jaina, Joe")
+    for _, key in ipairs({ "OPEN_WITH_J", "OPTIONS_BLIZZARD_WINDOW", "OPTIONS_BLIZZARD_WINDOW_TIP", "OPTIONS_BANK_OPEN_TIP",
+      "AWAY_PRESS_J_LOG", "AWAY_PRESS_J_MEMBER" }) do
+      T.truthy(ns.WithGuildKey(ns.L[key]):find("Shift-G", 1, true), key .. " names the key")
+    end
+    rawset(env, "GetBindingKey", nil)
+    rawset(env, "GetBindingText", nil)
     -- /guildy holes runs without a real screen (the stub frames have no size)
     ns.UI.PrintHoles()
     RunTimers()

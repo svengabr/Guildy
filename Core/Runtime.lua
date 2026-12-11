@@ -63,6 +63,28 @@ function ns.Print(text)
   if frame and frame.AddMessage then frame:AddMessage(line) else print(line) end
 end
 
+-- The key the player set for the guild window ("Guild & Communities", TOGGLEGUILDTAB) as the game writes
+-- it, "J" when none is set or the client cannot say (GitHub issue #6: J is only the default)
+function ns.GuildWindowKey()
+  local getKey, getText = rawget(_G, "GetBindingKey"), rawget(_G, "GetBindingText")
+  if type(getKey) ~= "function" then return "J" end
+  local ok, key = pcall(getKey, "TOGGLEGUILDTAB")
+  if not ok or type(key) ~= "string" or key == "" then return "J" end
+  if type(getText) == "function" then
+    local okText, text = pcall(getText, key)
+    if okText and type(text) == "string" and text ~= "" then return text end
+  end
+  return key
+end
+
+-- A text that names J (in every language as the letter J on its own), with the player's guild key
+function ns.WithGuildKey(text)
+  if type(text) ~= "string" then return text end
+  local key = ns.GuildWindowKey()
+  if key == "J" then return text end
+  return (text:gsub("%f[%w]J%f[%W]", (key:gsub("%%", "%%%%"))))
+end
+
 -- Runs fn and reports errors through the client's error handler instead of breaking the caller
 function ns.SafeCall(fn, ...)
   local ok, err = pcall(fn, ...)

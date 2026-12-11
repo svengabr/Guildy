@@ -116,8 +116,58 @@ local function PlaceHost()
   host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - UI.HOST_DROP)
   placingHost = false
   if UI.Notes and UI.Notes.Follow then UI.Notes.Follow() end -- Blizzard's member panel beside Guildy
+  UI.ScheduleHostCheck()
 end
 UI.PlaceHost = PlaceHost
+
+-- An addon that moves windows (EnhanceQoL's Mover, GitHub issue #5, 2026-12-09) puts Blizzard's window
+-- back where the player once dragged it, after Guildy placed it. Under Guildy nothing shows; once Guildy
+-- is dragged elsewhere the invisible window swallows the clicks there. One frame after each placing
+-- Guildy looks (UI.Holes): what sticks out is placed once more, and what still sticks out after that
+-- takes no mouse until Blizzard's window shows itself or closes (UI.RestoreHostMouse).
+local hostCheckDue, hostRetried = false, false
+local mutedHost = {} -- frame -> true: mouse switched off by Guildy
+function UI.MuteHostHoles(found)
+  if InCombatLockdown() then return end
+  for _, hole in ipairs(found) do
+    local f = hole.frame
+    if f.IsMouseEnabled and f:IsMouseEnabled() and not (f.IsProtected and f:IsProtected()) then
+      f:EnableMouse(false)
+      mutedHost[f] = true
+    end
+  end
+end
+
+function UI.RestoreHostMouse()
+  if InCombatLockdown() then return end
+  for f in pairs(mutedHost) do
+    f:EnableMouse(true)
+    mutedHost[f] = nil
+  end
+end
+
+function UI.CheckHost()
+  hostCheckDue = false
+  if blizzardMode or not (frame and frame:IsVisible()) or not UI.Holes then return end
+  local found = UI.Holes()
+  if not found or #found == 0 then
+    hostRetried = false
+    return
+  end
+  if not hostRetried then
+    hostRetried = true
+    PlaceHost() -- checks again one frame later
+    return
+  end
+  hostRetried = false
+  UI.MuteHostHoles(found)
+end
+
+function UI.ScheduleHostCheck()
+  if hostCheckDue then return end
+  hostCheckDue = true
+  C_Timer.After(0, function() ns.SafeCall(UI.CheckHost) end)
+end
 
 local function SavePosition()
   local settings = ns.Settings()
@@ -879,7 +929,7 @@ end
 -- (in a window to copy from: the lines go to a bug report)
 function UI.PrintHoles()
   local found, guildy, blizzard = UI.Holes()
-  if not found then ns.Print("holes: open Guildy's window first (J)") return end
+  if not found then ns.Print("holes: open Guildy's window first (" .. ns.GuildWindowKey() .. ")") return end
   local function Box(r) return r[1] and ("left %d bottom %d right %d top %d"):format(r[1], r[2], r[3], r[4]) or "?" end
   local host = Host()
   local lines = {
@@ -950,6 +1000,7 @@ local function HookHost()
     end
   end)
   host:HookScript("OnHide", function()
+    UI.RestoreHostMouse()
     -- next time Guildy again
     if blizzardMode then
       blizzardMode = nil
@@ -983,7 +1034,7 @@ function UI.Show()
     blizzardMode = nil
     Open()
   else
-    ns.Print(ns.L.OPEN_WITH_J)
+    ns.Print(ns.WithGuildKey(ns.L.OPEN_WITH_J))
   end
 end
 
@@ -1058,6 +1109,7 @@ function UI.ShowBlizzard(message, quiet) -- message: said instead of the general
   blizzardMode = true
   if frame then frame:Hide() end
   if UI.Notes then ns.SafeCall(UI.Notes.Release) end -- Blizzard's member list, and with it its chat
+  UI.RestoreHostMouse()
   host:SetAlpha(1)
   HostForGamepad(false)
   if hostGeometry then

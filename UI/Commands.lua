@@ -246,7 +246,7 @@ function UI.SecureAction(button, getAction, tooltip, onPlainClick)
   if button.HasScript and button:HasScript("OnClick") then
     button:SetScript("OnClick", function(self)
       if UI.AtBank and UI.AtBank() and not InCombatLockdown() then
-        ns.Print(ns.L.OPEN_WITH_J)
+        ns.Print(ns.WithGuildKey(ns.L.OPEN_WITH_J))
       elseif onPlainClick and not InCombatLockdown() then
         onPlainClick(self)
       else

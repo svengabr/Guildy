@@ -114,6 +114,14 @@ T.describe("Locales", function()
       T.truthy(dungeon.icon or dungeon.art, dungeon.key .. " has no icon")
     end
   end)
+  T.it("names J on its own wherever Guildy puts the player's guild key in (ns.WithGuildKey)", function()
+    for _, code in ipairs(ns.Locale.Languages()) do
+      for _, key in ipairs({ "OPEN_WITH_J", "OPTIONS_BLIZZARD_WINDOW", "OPTIONS_BLIZZARD_WINDOW_TIP", "OPTIONS_BANK_OPEN_TIP",
+        "AWAY_PRESS_J_LOG", "AWAY_PRESS_J_MEMBER" }) do
+        T.truthy(ns.LocaleTables[code][key]:find("%f[%w]J%f[%W]"), code .. " " .. key .. " names J")
+      end
+    end
+  end)
   T.it("has a name for every profession", function()
     local pure = T.pureNs()
     for _, key in pairs(pure.Professions.SKILL_LINES) do T.truthy(EN["PROF_" .. key], "PROF_" .. key) end
