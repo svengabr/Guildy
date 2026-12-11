@@ -22,13 +22,59 @@ local function PlaceName(id)
   return name
 end
 
+-- Every instance name of the player's language with its ID, read from the game once per session in steps
+-- (GameNews.PLACE_STEP IDs a frame, up to GameNews.PLACE_MAX) so older entries with a name only find their
+-- ID without anyone looting there again. A name the game gives two IDs is left out (which one an entry
+-- meant cannot be told), and so is what the game answers for an ID that is no map.
+GameNews.PLACE_MAX, GameNews.PLACE_STEP = 10000, 1000
+local placeNames -- name -> ID once read; false while reading
+local function ReadPlaceNames()
+  if placeNames ~= nil then return end
+  placeNames = false
+  local getName = rawget(_G, "GetRealZoneText")
+  if type(getName) ~= "function" then placeNames = {} return end
+  local none = ns.Try(getName, GameNews.PLACE_MAX * 100) -- (an ID no map has)
+  local found, twice, id = {}, {}, 1
+  local function Step()
+    local last = math.min(id + GameNews.PLACE_STEP - 1, GameNews.PLACE_MAX)
+    for n = id, last do
+      local name = ns.Try(getName, n)
+      if type(name) == "string" and name ~= "" and name ~= none and not ns.AnySecret(name) then
+        if found[name] and found[name] ~= n then twice[name] = true else found[name] = n end
+      end
+    end
+    id = last + 1
+    if id <= GameNews.PLACE_MAX then
+      C_Timer.After(0, function() ns.SafeCall(Step) end)
+      return
+    end
+    for name in pairs(twice) do found[name] = nil end
+    placeNames = found
+    local book = Book()
+    if book and Rules.Repair(book, PlaceName, placeNames) > 0 then ns.Fire("NEWS") end
+  end
+  Step()
+end
+
+-- (tests: read the names anew)
+function GameNews.ForgetPlaceNames() placeNames = nil end
+
 -- The store without what has grown older than News.KEEP (nothing else removes it: Prune runs on a change),
 -- and with the instance IDs of older entries filled in where their name is known (News.Repair)
 function GameNews.Fresh()
   local book = Book()
   if book then
     Rules.Prune(book, ns.Now())
-    Rules.Repair(book, PlaceName)
+    Rules.Repair(book, PlaceName, placeNames or nil)
+    if placeNames == nil then
+      -- names still without an ID: the game's names of the player's language (once, in steps)
+      for _, entry in pairs(book) do
+        if type(entry) == "table" and entry.k == "loot" and entry.z and not entry.zi then
+          ReadPlaceNames()
+          break
+        end
+      end
+    end
   end
   return book
 end

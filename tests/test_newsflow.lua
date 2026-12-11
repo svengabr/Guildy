@@ -253,6 +253,39 @@ T.describe("Guild news between Guildy users", function()
     T.eq(errors, {})
   end)
 
+  T.it("finds the ID of an older entry's place among the game's names, in steps, once a session", function()
+    Clear()
+    Receive("NEWS", { e = { { k = "loot", p = "Au Tsch", at = now - 1200, i = 19019, q = 4, z = "Onyxias Hort",
+      w = { "Au Tsch" } }, { k = "loot", p = "Au Tsch", at = now - 600, i = 19020, q = 4, z = "Scholomance",
+      w = { "Au Tsch" } } } }, "Au Tsch")
+    local names = { [249] = "Onyxias Hort", [289] = "Scholomance", [1007] = "Scholomance" }
+    local asked = 0
+    rawset(env, "GetRealZoneText", function(id)
+      asked = asked + 1
+      return names[id] or "Ironforge" -- (what an ID no map has may answer: the zone the player is in)
+    end)
+    local max, step = ns.GameNews.PLACE_MAX, ns.GameNews.PLACE_STEP
+    ns.GameNews.PLACE_MAX, ns.GameNews.PLACE_STEP = 1200, 500
+    ns.GameNews.ForgetPlaceNames()
+    local fired = 0
+    ns.On("NEWS", function() fired = fired + 1 end)
+    ns.GameNews.Fresh()
+    T.truthy(asked < 1200, "in steps: " .. asked)
+    RunTimers()
+    RunTimers()
+    local byItem = {}
+    for _, e in ipairs(Entries("loot")) do byItem[e.i] = e.zi or false end
+    T.eq(byItem, { [19019] = 249, [19020] = false }) -- (Scholomance has two IDs: left out)
+    T.truthy(fired > 0, "the feed redrawn")
+    asked = 0
+    ns.GameNews.Fresh()
+    RunTimers()
+    T.eq(asked <= 1, true, "not read again: " .. asked)
+    ns.GameNews.PLACE_MAX, ns.GameNews.PLACE_STEP = max, step
+    rawset(env, "GetRealZoneText", nil)
+    T.eq(errors, {})
+  end)
+
   T.it("puts a later gear-like message ahead of news not yet on its way", function()
     Clear()
     for n = 1, 200 do

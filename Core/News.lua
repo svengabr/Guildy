@@ -237,13 +237,25 @@ function News.Digest(book)
       digest.n = digest.n + 1
       digest.m = math.max(digest.m, entry.at)
       digest.s = (digest.s + entry.at + (type(entry.w) == "table" and #entry.w or 0)) % 2147483647
+      if entry.zi then digest.z = (digest.z or 0) + 1 end
     end
   end
+  digest.z = digest.z or 0
   return digest
 end
 
-News.Differs = function(mine, theirs) return ns.Blacklist.Differs(mine, theirs) end
-News.Ahead = function(mine, theirs) return ns.Blacklist.Ahead(mine, theirs) end
+-- z, the entries with an instance ID, counts apart from n, m and s: a Guildy before it reads those three only
+-- and sees nothing new in a repaired store (News.Repair), and one that sends no z is compared as before.
+-- With n, m and s the same, the side with more IDs offers its store, so a repair spreads to the others.
+function News.Differs(mine, theirs)
+  if ns.Blacklist.Differs(mine, theirs) then return true end
+  return type(theirs.z) == "number" and (mine.z or 0) ~= theirs.z
+end
+
+function News.Ahead(mine, theirs)
+  if ns.Blacklist.Differs(mine, theirs) then return ns.Blacklist.Ahead(mine, theirs) end
+  return type(theirs.z) == "number" and (mine.z or 0) > theirs.z
+end
 
 -- Loot lines -------------------------------------------------------------------------------------------------
 
@@ -323,9 +335,10 @@ function News.PlaceIds(loot)
 end
 
 -- Gives loot entries that carry only a name (older versions) the instance ID their name is known by: from
--- other entries with name and ID, and through nameOf(id) -> the name in the player's language (the game's,
--- optional) for every ID some entry carries. Kept in the store: the repair is done once. Returns how many.
-function News.Repair(book, nameOf)
+-- other entries with name and ID, through nameOf(id) -> the name in the player's language (the game's,
+-- optional) for every ID some entry carries, and last from names (optional: name -> ID of every instance of
+-- the player's language, read from the game). Kept in the store: the repair is done once. Returns how many.
+function News.Repair(book, nameOf, names)
   local loot = {}
   for _, entry in pairs(type(book) == "table" and book or {}) do
     if type(entry) == "table" and entry.k == "loot" then loot[#loot + 1] = entry end
@@ -342,6 +355,9 @@ function News.Repair(book, nameOf)
         if type(name) == "string" and name ~= "" and not ids[name] then ids[name] = e.zi end
       end
     end
+  end
+  for name, id in pairs(type(names) == "table" and names or {}) do
+    if not ids[name] then ids[name] = id end
   end
   local count = 0
   for _, e in ipairs(loot) do

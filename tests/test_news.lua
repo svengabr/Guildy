@@ -110,7 +110,24 @@ T.describe("News store", function()
     T.eq(News.Differs(after, nil), true)
     T.eq(News.Ahead({ n = 2, m = 5, s = 1 }, { n = 1, m = 5, s = 9 }), true)
     T.eq(News.Ahead({ n = 1, m = 4, s = 0 }, { n = 9, m = 5, s = 0 }), false)
-    T.eq(News.Digest(nil), { n = 0, m = 0, s = 0 })
+    T.eq(News.Digest(nil), { n = 0, m = 0, s = 0, z = 0 })
+  end)
+
+  T.it("offers a store with more instance IDs to one that is otherwise the same, not to an older version", function()
+    local book = {}
+    News.Add(book, Loot({ z = "Molten Core" }), NOW)
+    local old = News.Digest(book)
+    T.eq(old.z, 0)
+    News.Repair(book, nil, { ["Molten Core"] = 409 })
+    local repaired = News.Digest(book)
+    T.eq({ repaired.n, repaired.m, repaired.s, repaired.z }, { old.n, old.m, old.s, 1 })
+    T.eq(News.Differs(repaired, old), true)
+    T.eq(News.Ahead(repaired, old), true)
+    T.eq(News.Ahead(old, repaired), false)
+    -- a Guildy before it sends no z: nothing to offer when the rest is the same
+    T.eq(News.Differs(repaired, { n = old.n, m = old.m, s = old.s }), false)
+    -- otherwise the times decide, as before
+    T.eq(News.Ahead({ n = 1, m = 4, s = 0, z = 9 }, { n = 9, m = 5, s = 0, z = 0 }), false)
   end)
 
   T.it("wires 20 entries a message and takes them back", function()
@@ -244,6 +261,9 @@ T.describe("News feed", function()
     T.eq(byItem, { [101] = 409, [102] = 409, [103] = 409, [104] = false })
     -- kept: nothing left to do the second time
     T.eq(News.Repair(book, German), 0)
+    -- the game's names of the player's language find the rest; IDs from entries go first
+    T.eq(News.Repair(book, German, { ["Onyxias Hort"] = 249, ["Molten Core"] = 1 }), 1)
+    for _, e in pairs(book) do if e.i == 104 then T.eq(e.zi, 249) end end
   end)
 
   T.it("keeps an instance ID from the wire and fills it in on a merge", function()

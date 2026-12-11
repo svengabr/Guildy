@@ -34,7 +34,8 @@
 --   checksum of times), with the first slice only; BL {e = {entry, ...}}: entries of the guild's blacklist,
 --   one change right away or the whole list (40 entries a message). Whoever sees a summary that knows less
 --   offers the whole list once per pair of fingerprints.
---   SUM also carries n = {n, m, s} (Core/News.lua: entries, newest, a checksum of times and witnesses), with
+--   SUM also carries n = {n, m, s, z} (Core/News.lua: entries, newest, a checksum of times and witnesses,
+--   entries with an instance ID: a Guildy before 1.31 sends no z), with
 --   the first slice only; NEWS {e = {entry, ...}}: the guild's news, one new entry right away or the whole
 --   store (20 entries a message), offered the blacklist's way. Queued behind everything else.
 --   SUM also carries h = ts (Core/FameStandard.lua: when the guild standard of the Hall of Fame was published,
@@ -787,8 +788,8 @@ local function OnSummary(data, sender)
   -- the news the same way (a Guildy before them sends no n and could not use them)
   if whole and type(data.n) == "table" then
     local myNews = ns.News.Digest(ns.GameNews.Fresh())
-    local pair = myNews.n .. "/" .. myNews.m .. "/" .. myNews.s .. "|" .. tostring(data.n.n) .. "/" .. tostring(data.n.m)
-      .. "/" .. tostring(data.n.s)
+    local pair = myNews.n .. "/" .. myNews.m .. "/" .. myNews.s .. "/" .. myNews.z .. "|" .. tostring(data.n.n) .. "/"
+      .. tostring(data.n.m) .. "/" .. tostring(data.n.s) .. "/" .. tostring(data.n.z)
     if ns.News.Differs(myNews, data.n) and ns.News.Ahead(myNews, data.n) and newsOffered[senderKey] ~= pair then
       newsOffered[senderKey] = pair
       local before = newsMessages
