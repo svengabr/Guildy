@@ -25,7 +25,7 @@ local function Setup(env)
   env.LOOT_ITEM_SELF = "Ihr erhaltet Beute: %s."
   env.LOOT_ITEM_SELF_MULTIPLE = "Ihr erhaltet Beute: %sx%d."
   env.LOOT_ITEM_PUSHED_SELF = "Ihr bekommt einen Gegenstand: %s."
-  env.GetInstanceInfo = function() return "Geschmolzener Kern", "raid" end
+  env.GetInstanceInfo = function() return "Geschmolzener Kern", "raid", 9, "40 Spieler", 40, 0, false, 409 end
   env.C_MountJournal = { GetMountFromItem = function(id) return id == 13335 and 7 or nil end }
   env.GetAchievementInfo = function(id) return id, "Meister: Druide", 10, true end
   env.C_Timer.NewTicker = function() return { Cancel = function() end } end
@@ -96,7 +96,7 @@ T.describe("Guild news between Guildy users", function()
     Loot("Makira Farron bekommt Beute: " .. EPIC .. ".", "Makira Farron")
     local list = Entries("loot")
     T.eq(#list, 1)
-    T.eq({ list[1].p, list[1].q, list[1].i, list[1].z }, { "Makira Farron", 4, 19019, "Geschmolzener Kern" })
+    T.eq({ list[1].p, list[1].q, list[1].i, list[1].z, list[1].zi }, { "Makira Farron", 4, 19019, "Geschmolzener Kern", 409 })
     T.eq(list[1].w, { "Ran Fred" })
     T.eq(fired, 1)
     local messages = Messages("NEWS")
@@ -229,6 +229,15 @@ T.describe("Guild news between Guildy users", function()
     -- an item the client does not know yet: its ID in brackets, no error (Review Focus 2)
     local text = view.RowText({ row = "item", e = { k = "loot", p = "Au Tsch", at = now, i = 19019, q = 4 } })
     T.truthy(text:find("[item:19019]", 1, true), "placeholder for an unknown item: " .. tostring(text))
+    -- a place an English client named: in the player's language through its instance ID
+    rawset(env, "GetRealZoneText", function(id) return id == 409 and "Geschmolzener Kern" or "" end)
+    local block = view.RowText({ row = "block", z = "Molten Core", zi = 409, first = now, last = now, q4 = 1, q5 = 0,
+      mounts = 0 })
+    T.truthy(block:find("Geschmolzener Kern", 1, true), "German name: " .. block)
+    local alone = view.RowText({ row = "entry", zi = 777, e = { k = "loot", p = "Au Tsch", at = now, i = 19019, q = 4,
+      z = "Molten Core" } })
+    T.truthy(alone:find("Molten Core", 1, true), "the written name when the game knows no other: " .. alone)
+    rawset(env, "GetRealZoneText", nil)
     T.eq(errors, {})
   end)
 

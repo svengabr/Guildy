@@ -216,6 +216,32 @@ T.describe("News feed", function()
     T.eq(rows[9].w, { "Hanno Glutpfad", "Ylva Sturmwind", "Pell Quellgrund" })
   end)
 
+  T.it("folds drops of one raid named in two languages into one block by its instance ID", function()
+    local book = {}
+    News.Add(book, Loot({ i = 101, at = EVENING, z = "Geschmolzener Kern", zi = 409 }), EVENING + 3600)
+    News.Add(book, Loot({ i = 102, at = EVENING + 600, z = "Molten Core", zi = 409 }), EVENING + 3600)
+    -- an older version's entry, with the name only: found through the other entries' name and ID
+    News.Add(book, Loot({ i = 103, at = EVENING + 1200, z = "Molten Core" }), EVENING + 3600)
+    local rows = News.Feed(News.Sorted(book), {}, "all", Day)
+    T.eq(Kinds(rows), { "day", "block", "item", "item", "item", "seen" })
+    T.eq(rows[2].zi, 409)
+    -- a drop alone carries the ID too, for its name in the player's language
+    local alone = {}
+    News.Add(alone, Loot({ at = EVENING, z = "Molten Core", zi = 409 }), EVENING + 60)
+    T.eq(News.Feed(News.Sorted(alone), {}, "all", Day)[2].zi, 409)
+  end)
+
+  T.it("keeps an instance ID from the wire and fills it in on a merge", function()
+    local book = {}
+    News.Add(book, Loot({ at = NOW }), NOW)
+    T.eq(Only(book).zi, nil)
+    News.Add(book, Loot({ at = NOW + 5, zi = 409, w = { "Ylva Sturmwind" } }), NOW + 5)
+    T.eq(Only(book).zi, 409)
+    local other = {}
+    News.Add(other, Loot({ zi = 1.5 }), NOW)
+    T.eq(Only(other).zi, nil)
+  end)
+
   T.it("starts a new block after two hours", function()
     local book = {}
     Raid(book, EVENING, { 4, 4 }, { "Pell Quellgrund" })
