@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.31.0
+
+- New: the Members tab remembers "Online only" and "Fold twinks" for your next login. Reset in its toolbar
+  clears "Online only", Options, "Reset all customizations" clears both. Thanks to Strykkerius for the idea!
+- Fixed: a member who reaches level 60 while you are offline now shows up in Info & Log. Before, only a
+  Guildy user online at that moment wrote it down. Now Guildy keeps the levels it last saw and writes the news
+  at your next login, with your login as the time unless another Guildy user saw the moment itself. It starts
+  counting from your first login with this version. Thanks to Chucky_GG for the report!
+- Fixed: loot from one raid stacks into one block again when guild members play in different languages.
+  Each drop now carries the raid's ID next to its name, and older entries find it too (Onyxia's Lair at
+  once, the others once a Guildy user of each language has logged in). Raid names show in your language.
+- Fixed: Blizzard's guild window, kept open and invisible under Guildy's, no longer catches clicks when
+  another addon moved it (such as EnhanceQoL's mover). Guildy checks where it ended up, places it again, and
+  whatever still sticks out takes no clicks until you open Blizzard's window. Thanks to wysun7 for the report!
+- Fixed: texts that tell you to press J name the key you bound to the guild window, if it isn't J. Thanks to
+  Mark2xv for asking!
+
 ## 1.30.0
 
 - New: Guildy speaks Ukrainian. Options, General, Language, "Українська" (the game itself has no Ukrainian
