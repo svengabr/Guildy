@@ -2741,8 +2741,8 @@ T.describe("Hall of Fame", function()
     local guild, now = ns.GuildData(), env.GetServerTime()
     local ran, au = guild.members["ran fred"], guild.members["au tsch"]
     local keptRan, keptAu = ran.stats, au.stats
-    -- Ran: falls and greed rolls for two badges, 40 Shadowfang runs; Au: one badge, fire deaths
-    ran.stats = { ts = now, src = "self", v = { [114] = 12, [1043] = 150, [1092] = 40, [63570] = 3 }, months = {} }
+    -- Ran: falls and flight paths for two badges, 40 Shadowfang runs; Au: one badge, fire deaths
+    ran.stats = { ts = now, src = "self", v = { [114] = 12, [349] = 550, [1092] = 40, [63570] = 3 }, months = {} }
     au.stats = { ts = now, src = "seen", v = { [115] = 6, [108] = 20 }, months = {} }
     ns.Fire("STATS")
     ns.UI.SelectTab("fame")
@@ -2772,7 +2772,7 @@ T.describe("Hall of Fame", function()
     T.eq(items[1].key, "ran fred")
     T.eq(items[2].key, "au tsch")
     T.truthy(view.Badges.hint(items[1]):find(L.BADGE_GRAVITY, 1, true), "the tooltip names the badges")
-    T.truthy(view.Badges.hint(items[1]):find(L.BADGE_GOBLIN, 1, true), "both of them")
+    T.truthy(view.Badges.hint(items[1]):find(L.BADGE_FLYER, 1, true), "both of them")
     -- the character page lists them as icons among the facts
     ns.UI.ShowMember(ns.Roster.Find("Ran Fred"))
     local fact = ns.UI.MemberPage().Hero.Facts.badges

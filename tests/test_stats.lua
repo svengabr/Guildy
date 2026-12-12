@@ -469,7 +469,7 @@ T.describe("Stats fun page", function()
     T.truthy(fun, "fun page")
     local keys = {}
     for _, fame in ipairs(fun.titles) do keys[#keys + 1] = fame.key end
-    T.eq(keys, { "CRISPY", "QUITTER", "CRITTERS", "RESIDENT", "HEARTH", "GREED" })
+    T.eq(keys, { "CRISPY", "QUITTER", "CRITTERS", "RESIDENT", "HEARTH", "POTIONS" })
     for _, id in ipairs(Stats.TileChoices(fun)) do T.truthy(id ~= "resident", "resident as a tile") end
     -- every statistic of its tiles and titles is one Guildy asks the game for
     for _, id in ipairs(fun.headline) do T.truthy(Stats.Wanted()[id], "statistic " .. id) end
@@ -499,8 +499,8 @@ T.describe("Stats fun page", function()
     T.eq(#Stats.Badges(nil), 0)
     T.eq(#Stats.Badges({ [114] = 9 }), 0)
     local keys = {}
-    for _, badge in ipairs(Stats.Badges({ [1043] = 100, [114] = 10, [108] = 499 })) do keys[#keys + 1] = badge.key end
-    T.eq(keys, { "GRAVITY", "GOBLIN" })
+    for _, badge in ipairs(Stats.Badges({ [349] = 500, [114] = 10, [108] = 999 })) do keys[#keys + 1] = badge.key end
+    T.eq(keys, { "GRAVITY", "FLYER" })
     local seen = {}
     for _, badge in ipairs(Stats.BADGES) do
       T.eq(seen[badge.key], nil)

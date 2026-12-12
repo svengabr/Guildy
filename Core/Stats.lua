@@ -273,31 +273,33 @@ Stats.PAGES = {
   -- just for fun: the silly titles and the milestone badges (Stats.BADGES), ideas of eggntoast on CurseForge
   -- (2026-12-03). "resident" = the most end boss kills in one five-player dungeon; noTile = no guild total of
   -- it as a tile (a sum of each member's best dungeon says nothing).
-  { key = "fun", headline = { 114, 115, 112, 94, 108, 353, 1043 }, badges = true, titles = {
+  { key = "fun", headline = { 114, 115, 112, 94, 108, 353, 345 }, badges = true, titles = {
     { stat = 115, key = "CRISPY", icon = "Spell_Fire_Immolation" },
     { stat = 94, key = "QUITTER", icon = "INV_Misc_Note_01" },
     { stat = 108, key = "CRITTERS", icon = "Spell_Nature_Polymorph" },
     { stat = "resident", key = "RESIDENT", icon = "Spell_Nature_TimeStop", noTile = true },
     { stat = 353, key = "HEARTH", icon = "INV_Misc_Rune_01" },
-    { stat = 1043, key = "GREED", icon = "INV_Misc_Coin_01" },
+    { stat = 345, key = "POTIONS", icon = "INV_Potion_51" },
   } },
 }
 
 -- Milestone badges: a member holds one once the statistic reached `at` (all time). In the order shown;
--- the name is the locale's BADGE_<key>. Thresholds from the author's guild (2026-12-12): about the top tenth.
+-- the name is the locale's BADGE_<key>. Thresholds from the current values of the author's guild (128 members,
+-- 2026-12-12): about the top twentieth. No greed rolls (1043) or hugs (1042): Forever has stopped counting
+-- them, only a few readings from November have a value and the game no longer knows their names.
 Stats.BADGES = {
   { key = "GRAVITY", stat = 114, at = 10, icon = "Spell_Magic_FeatherFall" },
   { key = "WELLDONE", stat = 115, at = 5, icon = "Spell_Fire_Fire" },
   { key = "GILLS", stat = 112, at = 5, icon = "Spell_Shadow_DemonBreath" },
   { key = "HOGGER", stat = 594, at = 3, icon = "INV_Misc_MonsterClaw_04" },
-  { key = "PENPAL", stat = 60, at = 250, icon = "Spell_Holy_Resurrection" },
-  { key = "CRITTERS", stat = 108, at = 500, icon = "Spell_Nature_Polymorph" },
-  { key = "QUITTER", stat = 94, at = 100, icon = "INV_Misc_Note_01" },
-  { key = "INN", stat = 353, at = 100, icon = "INV_Misc_Rune_01" },
-  { key = "BREAKFAST", stat = 347, at = 500, icon = "INV_Misc_Food_14" },
-  { key = "THIRSTY", stat = 346, at = 1000, icon = "INV_Drink_07" },
-  { key = "GOBLIN", stat = 1043, at = 100, icon = "INV_Misc_Coin_01" },
-  { key = "HUGGER", stat = 1042, at = 25, icon = "Spell_Holy_Heal" },
+  { key = "PENPAL", stat = 60, at = 500, icon = "Spell_Holy_Resurrection" },
+  { key = "CRITTERS", stat = 108, at = 1000, icon = "Spell_Nature_Polymorph" },
+  { key = "QUITTER", stat = 94, at = 200, icon = "INV_Misc_Note_01" },
+  { key = "INN", stat = 353, at = 150, icon = "INV_Misc_Rune_01" },
+  { key = "BREAKFAST", stat = 347, at = 1000, icon = "INV_Misc_Food_14" },
+  { key = "THIRSTY", stat = 346, at = 3000, icon = "INV_Drink_07" },
+  { key = "BANDAGE", stat = 344, at = 500, icon = "INV_Misc_Bandage_12" },
+  { key = "FLYER", stat = 349, at = 500, icon = "Ability_Hunter_EagleEye" },
 }
 
 -- The badges of a record's values ({ [statID] = number }), in the order of Stats.BADGES

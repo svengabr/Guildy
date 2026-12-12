@@ -36,7 +36,7 @@ end
 local SPECIAL = { bosses = "FAME_BOSSES", dungeons = "FAME_DUNGEONS_DONE", spent = "FAME_SPENT",
   [S.GEAR.ILVL] = "FAME_GEAR_ILVL", [S.ITEM_LEVEL] = "FAME_GEAR_ILVL", [S.GEAR.EPIC] = "FAME_GEAR_EPIC", [S.GEAR.RARE] = "FAME_GEAR_RARE",
   [S.GEAR.UNCOMMON] = "FAME_GEAR_UNCOMMON", [339] = "FAME_MOUNTS", [338] = "FAME_PETS",
-  [342] = "FAME_EPICS", [1044] = "FAME_NEED_ROLLS", resident = "FAME_RESIDENT",
+  [342] = "FAME_EPICS", [1044] = "FAME_NEED_ROLLS", resident = "FAME_RESIDENT", [353] = "FAME_HEARTHS",
   [931] = "FAME_REP_931", [1466] = "FAME_REP_1466", [529] = "FAME_REP_529", [378] = "FAME_REP_378", [377] = "FAME_REP_377" }
 
 -- a round dot in an item quality color, one per equipped item (the font has no dot character). Own
