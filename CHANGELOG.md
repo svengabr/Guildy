@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.32.0
+
+- New: the Hall of Fame has a Fun page with six silly titles: Extra crispy (deaths by fire and lava),
+  Commitment issues (abandoned quests), Critter menace (critters killed), Permanent resident (most end boss
+  kills in one dungeon, its card names the dungeon), Home sweet hearth (hearthstone uses) and Greed is good
+  (Greed rolls). Like every title they also work for this month and last month.
+- New: milestone badges, such as Gravity's loyalty card after 10 deaths by falling, Hogger's chew toy or
+  Second breakfast. Twelve of them, from what the game already counts. The Fun page lists who has which, and
+  a member's badges show on their character page; hover them for the numbers. Thanks to eggntoast for all
+  these ideas!
+
 ## 1.31.0
 
 - New: the Members tab remembers "Online only" and "Fold twinks" for your next login. Reset in its toolbar
