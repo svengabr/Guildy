@@ -36,7 +36,7 @@ end
 local SPECIAL = { bosses = "FAME_BOSSES", dungeons = "FAME_DUNGEONS_DONE", spent = "FAME_SPENT",
   [S.GEAR.ILVL] = "FAME_GEAR_ILVL", [S.ITEM_LEVEL] = "FAME_GEAR_ILVL", [S.GEAR.EPIC] = "FAME_GEAR_EPIC", [S.GEAR.RARE] = "FAME_GEAR_RARE",
   [S.GEAR.UNCOMMON] = "FAME_GEAR_UNCOMMON", [339] = "FAME_MOUNTS", [338] = "FAME_PETS",
-  [342] = "FAME_EPICS", [1044] = "FAME_NEED_ROLLS",
+  [342] = "FAME_EPICS", [1044] = "FAME_NEED_ROLLS", resident = "FAME_RESIDENT",
   [931] = "FAME_REP_931", [1466] = "FAME_REP_1466", [529] = "FAME_REP_529", [378] = "FAME_REP_378", [377] = "FAME_REP_377" }
 
 -- a round dot in an item quality color, one per equipped item (the font has no dot character). Own
@@ -315,7 +315,29 @@ UI.FAME_LAYOUTS = {
   dungeons = Boxes({ "tiles", 0, 0, 12, 2 }, { "cards", 0, 2, 12, 2 }, { "dungeons", 0, 4, 12, 8 }),
   reputation = Boxes({ "tiles", 0, 0, 12, 2 }, { "cards", 0, 2, 12, 2 }, { "reputation", 0, 4, 12, 8 }),
   pvp = Boxes({ "tiles", 0, 0, 12, 2 }, { "cards", 0, 2, 12, 2 }, { "pvp", 0, 4, 12, 8 }),
+  fun = Boxes({ "tiles", 0, 0, 12, 2 }, { "cards", 0, 2, 12, 2 }, { "badges", 0, 4, 12, 8 }),
 }
+
+-- Milestone badges (Stats.BADGES) as a row of icons, for the badge table and the character page
+function UI.BadgeIcons(badges, size)
+  local parts = {}
+  for i, badge in ipairs(badges) do
+    parts[i] = "|TInterface\\Icons\\" .. badge.icon .. ":" .. size .. ":" .. size .. ":0:0:64:64:5:59:5:59|t"
+  end
+  return table.concat(parts, " ")
+end
+
+-- Tooltip lines of badges: the icon and name in gold, then the statistic with the member's value and
+-- the threshold ("Deaths from falling: 19 (badge from 10)")
+function UI.BadgeLines(badges, values)
+  local lines = {}
+  for _, badge in ipairs(badges) do
+    lines[#lines + 1] = UI.BadgeIcons({ badge }, 14) .. " |cffffd100" .. ns.L["BADGE_" .. badge.key] .. "|r"
+    lines[#lines + 1] = "|cffb0b0b0" .. ns.L.FAME_BADGE_VALUE:format(StatName(badge.stat),
+      Number(values and values[badge.stat] or 0), Number(badge.at)) .. "|r"
+  end
+  return table.concat(lines, "\n")
+end
 
 -- for the raids of the overview (UI/OverviewEndgame.lua)
 UI.DungeonIcon, UI.DungeonTitle, UI.Number = DungeonIcon, DungeonTitle, Number
@@ -757,6 +779,25 @@ local function MemberTable(titleText, cols, fill)
   end)
   view.Pvp.Empty:SetText(L.FAME_PVP_EMPTY)
 
+  -- badges: the milestone badges of each member (Stats.BADGES), all time whatever the period; the tooltip
+  -- names them with the member's value
+  view.Badges = MemberTable(L.FAME_BADGES, {
+    { key = "name", weight = 3, text = L.COL_NAME },
+    { key = "level", weight = 0.8, text = L.COL_LEVEL },
+    { key = "count", weight = 1, text = L.FAME_BADGES_COUNT },
+    { key = "icons", weight = 8.6, text = L.FAME_BADGES },
+  }, function(row, entry)
+    local badges = S.Badges(entry.rec.v)
+    row.Cols.level:SetText(entry.member and entry.member.level or "–")
+    row.Cols.count:SetText(#badges)
+    row.Cols.icons:SetText(UI.BadgeIcons(badges, 16))
+  end)
+  view.Badges.hint = function(entry)
+    return UI.BadgeLines(S.Badges(entry.rec.v), entry.rec.v) .. "\n" .. L.MEMBER_CLICK_HINT
+  end
+  view.Badges.Hint:SetText(L.FAME_BADGES_HINT)
+  view.Badges.Empty:SetText(L.FAME_BADGES_EMPTY)
+
 
   -- dungeons: end bosses per member, one narrow column per dungeon in level bands
   local NAME_WIDTH, DONE_WIDTH, BAND_GAP = 158, 56, 8
@@ -924,7 +965,8 @@ local function MemberTable(titleText, cols, fill)
   grid:Add("dungeons", dungeons, { name = L.FAME_DUNGEONS, about = L.FAME_ABOUT_DUNGEONS, size = { 12, 6 }, min = { 9, 4 } })
   grid:Add("reputation", view.Reputation, { name = L.FAME_REP_TABLE, about = L.FAME_ABOUT_REPUTATION, size = { 12, 5 }, min = { 7, 3 } })
   grid:Add("pvp", view.Pvp, { name = L.FAME_PVP_TABLE, about = L.FAME_ABOUT_PVP, size = { 12, 5 }, min = { 8, 3 } })
-  local TABLES = { gear = gear, economy = view.Economy, reputation = view.Reputation, pvp = view.Pvp }
+  grid:Add("badges", view.Badges, { name = L.FAME_BADGES, about = L.FAME_ABOUT_BADGES, size = { 12, 5 }, min = { 6, 3 } })
+  local TABLES = { gear = gear, economy = view.Economy, reputation = view.Reputation, pvp = view.Pvp, badges = view.Badges }
 
   -- (a frame of its own: the text lies over the boxes)
   local emptyLayer = ns.CreateFrame("Frame", nil, grid)
@@ -1183,7 +1225,10 @@ local function MemberTable(titleText, cols, fill)
         card.Title:SetText(L["FAME_TITLE_" .. fame.key])
         if held then
           card.Name:SetText(W.ClassName(top.name, top.classFile))
-          card.Value:SetText(Format(fame.stat, top.value) .. ns.L.SEP .. StatName(fame.stat))
+          -- the resident's card names the dungeon ("57 · Deadmines"), the others their statistic
+          local residence = fame.stat == "resident"
+            and S.Residence(top.rec, fame.current and "all" or self.period, ns.Now(), ns.GameStats.Date)
+          card.Value:SetText(Format(fame.stat, top.value) .. ns.L.SEP .. (residence and DungeonTitle(residence) or StatName(fame.stat)))
         else
           card.Name:SetText("|cff8d836e" .. L.FAME_TITLE_OPEN .. "|r")
           card.Value:SetText(StatName(fame.stat))
@@ -1255,6 +1300,23 @@ local function MemberTable(titleText, cols, fill)
     self.Pvp.Hint:SetText(L.FAME_GEAR_HINT:format(#items, #ns.Roster.Members()))
     self.Pvp.List:SetItems(items)
     self.Pvp.Empty:SetShown(#items == 0)
+  end
+
+  -- members with a badge, the most badges first
+  function view:RefreshBadges(entries)
+    local rows = {}
+    for _, entry in ipairs(entries) do
+      local count = #S.Badges(entry.rec.v)
+      if count > 0 then rows[#rows + 1] = { entry = entry, count = count } end
+    end
+    table.sort(rows, function(a, b)
+      if a.count ~= b.count then return a.count > b.count end
+      return a.entry.name < b.entry.name
+    end)
+    local items = {}
+    for i, row in ipairs(rows) do items[i] = row.entry end
+    self.Badges.List:SetItems(items)
+    self.Badges.Empty:SetShown(#items == 0)
   end
 
   function view:RefreshEconomy(entries)
@@ -1463,6 +1525,7 @@ local function MemberTable(titleText, cols, fill)
     if placed.dungeons then self:RefreshDungeons(entries) end
     if placed.reputation then self:RefreshReputation(entries) end
     if placed.pvp then self:RefreshPvp(entries) end
+    if placed.badges then self:RefreshBadges(entries) end
     grid:LayoutParts() -- (the tiles and title cards that show now)
   end
 

@@ -458,3 +458,54 @@ T.describe("Stats.FirstTitles", function()
     T.eq(Stats.FirstTitles({ Entry("a", { [107] = 0 }) }, NOV, date), {})
   end)
 end)
+
+T.describe("Stats fun page", function()
+  Stats.SetFaction(nil)
+  local fun
+  for _, page in ipairs(Stats.PAGES) do
+    if page.key == "fun" then fun = page end
+  end
+  T.it("has the silly titles, and no tile for the resident", function()
+    T.truthy(fun, "fun page")
+    local keys = {}
+    for _, fame in ipairs(fun.titles) do keys[#keys + 1] = fame.key end
+    T.eq(keys, { "CRISPY", "QUITTER", "CRITTERS", "RESIDENT", "HEARTH", "GREED" })
+    for _, id in ipairs(Stats.TileChoices(fun)) do T.truthy(id ~= "resident", "resident as a tile") end
+    -- every statistic of its tiles and titles is one Guildy asks the game for
+    for _, id in ipairs(fun.headline) do T.truthy(Stats.Wanted()[id], "statistic " .. id) end
+  end)
+  T.it("counts a resident's best five-player dungeon, raids left out", function()
+    -- Deadmines 12, Shadowfang 30, the Scarlet Monastery's two bosses 8 and 25, Onyxia 40
+    local rec = { ts = NOV, v = { [63570] = 12, [1092] = 30, [6786] = 8, [1093] = 25, [1098] = 40 }, months = {} }
+    T.eq(Stats.Value(rec, "resident", "all", NOV, date), 30)
+    local home, kills = Stats.Residence(rec, "all", NOV, date)
+    T.eq(home.key, "shadowfang")
+    T.eq(kills, 30)
+    T.eq(Stats.Value({ ts = NOV, v = {}, months = {} }, "resident", "all", NOV, date), 0)
+    T.eq((Stats.Residence({ ts = NOV, v = {}, months = {} }, "all", NOV, date)), nil)
+  end)
+  T.it("takes the dungeon with the most kills in the month, not the growth of the all-time best", function()
+    local rec = { ts = NOV, v = { [1092] = 30, [63570] = 20 },
+      months = { ["2026-11"] = { ts = NOV - 86400, v = { [1092] = 29, [63570] = 5 } } } }
+    T.eq(Stats.Value(rec, "resident", "month", NOV, date), 15)
+    local home, kills, since = Stats.Residence(rec, "month", NOV, date)
+    T.eq(home.key, "deadmines")
+    T.eq(kills, 15)
+    T.eq(since, NOV - 86400)
+    -- no snapshot of the month: unknown
+    T.eq(Stats.Value({ ts = NOV, v = { [1092] = 3 }, months = {} }, "resident", "month", NOV, date), nil)
+  end)
+  T.it("hands out a badge from its threshold on, in the list's order", function()
+    T.eq(#Stats.Badges(nil), 0)
+    T.eq(#Stats.Badges({ [114] = 9 }), 0)
+    local keys = {}
+    for _, badge in ipairs(Stats.Badges({ [1043] = 100, [114] = 10, [108] = 499 })) do keys[#keys + 1] = badge.key end
+    T.eq(keys, { "GRAVITY", "GOBLIN" })
+    local seen = {}
+    for _, badge in ipairs(Stats.BADGES) do
+      T.eq(seen[badge.key], nil)
+      seen[badge.key] = true
+      T.truthy(Stats.Wanted()[badge.stat], "badge statistic " .. badge.stat)
+    end
+  end)
+end)

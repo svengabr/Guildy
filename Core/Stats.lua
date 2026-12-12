@@ -270,7 +270,46 @@ Stats.PAGES = {
     { stat = 839, key = "FRONTLINE", icon = "Ability_Warrior_Challange" },
     { stat = 320, key = "PUNCHBAG", icon = "Spell_Holy_SealOfSacrifice" },
   } },
+  -- just for fun: the silly titles and the milestone badges (Stats.BADGES), ideas of eggntoast on CurseForge
+  -- (2026-12-03). "resident" = the most end boss kills in one five-player dungeon; noTile = no guild total of
+  -- it as a tile (a sum of each member's best dungeon says nothing).
+  { key = "fun", headline = { 114, 115, 112, 94, 108, 353, 1043 }, badges = true, titles = {
+    { stat = 115, key = "CRISPY", icon = "Spell_Fire_Immolation" },
+    { stat = 94, key = "QUITTER", icon = "INV_Misc_Note_01" },
+    { stat = 108, key = "CRITTERS", icon = "Spell_Nature_Polymorph" },
+    { stat = "resident", key = "RESIDENT", icon = "Spell_Nature_TimeStop", noTile = true },
+    { stat = 353, key = "HEARTH", icon = "INV_Misc_Rune_01" },
+    { stat = 1043, key = "GREED", icon = "INV_Misc_Coin_01" },
+  } },
 }
+
+-- Milestone badges: a member holds one once the statistic reached `at` (all time). In the order shown;
+-- the name is the locale's BADGE_<key>. Thresholds from the author's guild (2026-12-12): about the top tenth.
+Stats.BADGES = {
+  { key = "GRAVITY", stat = 114, at = 10, icon = "Spell_Magic_FeatherFall" },
+  { key = "WELLDONE", stat = 115, at = 5, icon = "Spell_Fire_Fire" },
+  { key = "GILLS", stat = 112, at = 5, icon = "Spell_Shadow_DemonBreath" },
+  { key = "HOGGER", stat = 594, at = 3, icon = "INV_Misc_MonsterClaw_04" },
+  { key = "PENPAL", stat = 60, at = 250, icon = "Spell_Holy_Resurrection" },
+  { key = "CRITTERS", stat = 108, at = 500, icon = "Spell_Nature_Polymorph" },
+  { key = "QUITTER", stat = 94, at = 100, icon = "INV_Misc_Note_01" },
+  { key = "INN", stat = 353, at = 100, icon = "INV_Misc_Rune_01" },
+  { key = "BREAKFAST", stat = 347, at = 500, icon = "INV_Misc_Food_14" },
+  { key = "THIRSTY", stat = 346, at = 1000, icon = "INV_Drink_07" },
+  { key = "GOBLIN", stat = 1043, at = 100, icon = "INV_Misc_Coin_01" },
+  { key = "HUGGER", stat = 1042, at = 25, icon = "Spell_Holy_Heal" },
+}
+
+-- The badges of a record's values ({ [statID] = number }), in the order of Stats.BADGES
+function Stats.Badges(values)
+  local list = {}
+  if type(values) ~= "table" then return list end
+  for _, badge in ipairs(Stats.BADGES) do
+    local value = values[badge.stat]
+    if type(value) == "number" and value >= badge.at then list[#list + 1] = badge end
+  end
+  return list
+end
 
 -- The tiles and title cards of a page are the player's choice (settings.fameTiles[page.key]
 -- and settings.fameCards[page.key], UI/FamePicker.lua), else the guild standard's (Core/FameStandard.lua)
@@ -288,7 +327,7 @@ function Stats.TileChoices(page)
       if not seen[id] then list[#list + 1] = id; seen[id] = true end
     end
     for _, fame in ipairs(from.titles) do
-      if not fame.current and not seen[fame.stat] then list[#list + 1] = fame.stat; seen[fame.stat] = true end
+      if not fame.current and not fame.noTile and not seen[fame.stat] then list[#list + 1] = fame.stat; seen[fame.stat] = true end
     end
   end
   Add(page)
@@ -727,6 +766,16 @@ local function StatValue(values, id)
     return sum
   end
   if id == "spent" then return Sum(values, Stats.SPENDING) end
+  if id == "resident" then
+    -- (a dungeon with two end boss statistics counts its higher one, as the dungeon table does)
+    local best = 0
+    for _, dungeon in ipairs(Stats.DUNGEONS) do
+      if not dungeon.raid then
+        for _, stat in ipairs(dungeon.stats) do best = math.max(best, values[stat] or 0) end
+      end
+    end
+    return best
+  end
   if id == Stats.ITEM_LEVEL then return Stats.GearLevel(values) end
   if id == "dungeons" then
     local count = 0
@@ -748,6 +797,11 @@ function Stats.Value(rec, id, period, now, date)
   if type(rec) ~= "table" or not rec.v then return nil end
   local current = StatValue(rec.v, id)
   if period == "all" or not period then return current, nil end
+  -- in a month: the dungeon with the most kills in that month, not the growth of the all-time best one
+  if id == "resident" then
+    local _, best, ts = Stats.Residence(rec, period, now, date)
+    return best, ts
+  end
   local months = rec.months or {}
   local this = Stats.MonthKey(now, date)
   if period == "month" then
@@ -760,6 +814,28 @@ function Stats.Value(rec, id, period, now, date)
   local to = after and StatValue(after.v, id)
   if not from or not to then return nil end
   return math.max(0, to - from), ts
+end
+
+-- Where a member is a "resident" in a period: the five-player dungeon with the most end boss kills
+-- (its Stats.DUNGEONS entry, the first in table order on a tie; nil while it has no kill), those kills
+-- (0 when known but none, nil when unknown in the period) and the time the period's count starts at
+function Stats.Residence(rec, period, now, date)
+  local home, best, since
+  for _, dungeon in ipairs(Stats.DUNGEONS) do
+    if not dungeon.raid then
+      for _, stat in ipairs(dungeon.stats) do
+        local kills, ts = Stats.Value(rec, stat, period, now, date)
+        if kills then
+          since = since or ts
+          if not best or kills > best then
+            best = kills
+            if kills > 0 then home = dungeon end
+          end
+        end
+      end
+    end
+  end
+  return home, best, since
 end
 
 -- Value of id at the start of month and the timestamp it was read: the first values seen in the

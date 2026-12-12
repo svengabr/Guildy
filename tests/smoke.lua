@@ -2736,6 +2736,58 @@ T.describe("Hall of Fame", function()
     T.eq(errors, {})
   end)
 
+  T.it("shows the fun page: silly titles, the resident's dungeon and the badge table", function()
+    env.CommunitiesFrame:Show()
+    local guild, now = ns.GuildData(), env.GetServerTime()
+    local ran, au = guild.members["ran fred"], guild.members["au tsch"]
+    local keptRan, keptAu = ran.stats, au.stats
+    -- Ran: falls and greed rolls for two badges, 40 Shadowfang runs; Au: one badge, fire deaths
+    ran.stats = { ts = now, src = "self", v = { [114] = 12, [1043] = 150, [1092] = 40, [63570] = 3 }, months = {} }
+    au.stats = { ts = now, src = "seen", v = { [115] = 6, [108] = 20 }, months = {} }
+    ns.Fire("STATS")
+    ns.UI.SelectTab("fame")
+    local view = ns.UI.TabView("fame")
+    view.board:SetSize(1100, 520)
+    view.page, view.mode, view.period = "fun", "home", "all"
+    view:Refresh()
+    local L = ns.L
+    T.eq(view.Cards[1].Title:GetText(), L.FAME_TITLE_CRISPY)
+    T.truthy(view.Cards[1].Name:GetText():find("Au", 1, true), "Au is extra crispy")
+    local resident = view.Cards[4]
+    T.eq(resident.stat, "resident")
+    T.truthy(resident.Name:GetText():find("Ran", 1, true), "Ran is the resident")
+    -- the dungeon's name in place of the statistic's
+    T.truthy(resident.Value:GetText():find("^40" .. L.SEP:gsub("%p", "%%%0")), resident.Value:GetText())
+    T.eq(resident.Value:GetText():find(L.FAME_RESIDENT, 1, true), nil)
+    -- its ranking, in this month too
+    view:ShowDetail("resident")
+    T.eq(view.BoardTitle:GetText(), L.FAME_RESIDENT)
+    view.period = "month"
+    view:Refresh()
+    view.period = "all"
+    view:ShowHome()
+    -- the badge table: Ran with two badges before Au with one
+    local items = view.Badges.List.items
+    T.eq(#items, 2)
+    T.eq(items[1].key, "ran fred")
+    T.eq(items[2].key, "au tsch")
+    T.truthy(view.Badges.hint(items[1]):find(L.BADGE_GRAVITY, 1, true), "the tooltip names the badges")
+    T.truthy(view.Badges.hint(items[1]):find(L.BADGE_GOBLIN, 1, true), "both of them")
+    -- the character page lists them as icons among the facts
+    ns.UI.ShowMember(ns.Roster.Find("Ran Fred"))
+    local fact = ns.UI.MemberPage().Hero.Facts.badges
+    T.eq(fact.Label:GetText(), L.CHAR_BADGES)
+    T.eq(fact.Value:GetText(), ns.UI.BadgeIcons(ns.Stats.Badges(ran.stats.v), 16))
+    T.truthy(fact.Value:GetText():find("Spell_Magic_FeatherFall", 1, true), "the falling badge")
+    fact:GetScript("OnEnter")(fact)
+    ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+    T.truthy(fact.Value:GetText():find("Spell_Fire_Fire", 1, true), "the fire badge")
+    ran.stats, au.stats = keptRan, keptAu
+    ns.Fire("STATS")
+    ns.UI.Hide()
+    T.eq(errors, {})
+  end)
+
   T.it("keeps the boxes of every Hall of Fame page on a board of its own", function()
     env.CommunitiesFrame:Show()
     ns.UI.SelectTab("fame")
@@ -2750,7 +2802,8 @@ T.describe("Hall of Fame", function()
     end
     -- each page as Guildy ships it
     local shipped = { general = "cards gear tiles", economy = "cards economy income spending tiles",
-      dungeons = "cards dungeons tiles", reputation = "cards reputation tiles", pvp = "cards pvp tiles" }
+      dungeons = "cards dungeons tiles", reputation = "cards reputation tiles", pvp = "cards pvp tiles",
+      fun = "badges cards tiles" }
     for _, page in ipairs(ns.Stats.PAGES) do
       view.page, view.mode = page.key, "home"
       view:Refresh()
@@ -2759,6 +2812,10 @@ T.describe("Hall of Fame", function()
       T.eq(#ns.Grid.Clean(ns.UI.FAME_LAYOUTS[page.key], function(key) return board.defs[key] and board.defs[key].min end),
         #ns.UI.FAME_LAYOUTS[page.key], page.key)
     end
+    T.eq(view.Badges:IsShown(), true)
+    -- back to the PvP page for what follows
+    view.page = "pvp"
+    view:Refresh()
     T.eq(ns.Settings().fameLayout, nil)
     T.eq(view.Gear:IsShown(), false)
     T.eq(view.Pvp:IsShown(), true)

@@ -20,7 +20,7 @@ local PROF_H = 18       -- a profession row
 local UPGRADE_H = 42    -- an upgrade block: icon, item name, slot and makers, the gain at the right
 local UPGRADE_TOP = 28  -- the heading line above the upgrade rows
 local UPGRADE_ICON = 32 -- the icon with its quality border
-local FACTS = { "since", "last", "guildy", "pvp" }
+local FACTS = { "since", "last", "guildy", "pvp", "badges" }
 local NOTE_LINES = 3
 local NOTE_KEYS = { "note", "officer", "mine" } -- the note blocks from the top
 local MODEL_SHARE = 0.6 -- the model area takes at most this share of the card
@@ -712,6 +712,18 @@ local function Build()
     row.Value:SetJustifyH("RIGHT")
     row.Value:SetSpacing(1)
     if row.Value.SetMaxLines then row.Value:SetMaxLines(2) end
+    if key == "badges" then
+      -- the milestone badges as icons; the tooltip names them with the member's values
+      row:EnableMouse(true)
+      row:SetScript("OnEnter", function(self)
+        if not self.badges or #self.badges == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L.CHAR_BADGES)
+        for line in (UI.BadgeLines(self.badges, self.values) .. "\n"):gmatch("(.-)\n") do GameTooltip:AddLine(line, 1, 1, 1) end
+        GameTooltip:Show()
+      end)
+      row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     row:Hide()
     hero.Facts[key] = row
   end
@@ -996,7 +1008,12 @@ local function Build()
       pvp = pvpRank and (pvpRank == 0 and UI.PvpRankTitle(0)
         or L.FAME_PVP_RANK_VALUE:format(pvpRank, UI.PvpRankTitle(pvpRank, ns.Names.Same(m.name or "", ns.PlayerName())))) or nil,
     }
-    local labels = { since = L.MEMBER_SINCE, last = L.LAST_ONLINE, guildy = L.COL_GUILDY, pvp = L.CHAR_PVP_RANK }
+    local statValues = record and type(record.stats) == "table" and record.stats.v or nil
+    local badges = ns.Stats.Badges(statValues)
+    values.badges = #badges > 0 and UI.BadgeIcons(badges, 16) or nil
+    hero.Facts.badges.badges, hero.Facts.badges.values = badges, statValues
+    local labels = { since = L.MEMBER_SINCE, last = L.LAST_ONLINE, guildy = L.COL_GUILDY, pvp = L.CHAR_PVP_RANK,
+      badges = L.CHAR_BADGES }
     local labelW = 0
     for _, key in ipairs(FACTS) do
       local row = hero.Facts[key]
