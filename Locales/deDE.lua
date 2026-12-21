@@ -712,6 +712,7 @@ ns.LocaleTables.deDE = {
   SHARE_TIP = "Schickt Berufe, Rezepte, Cooldowns, Ausrüstung, Talente und Statistiken deiner Charaktere sowie die Liste deiner Charaktere an Gildenmitglieder mit Guildy. Deren Daten bekommst du auch, wenn das aus ist.",
   GUILD_CONTROL = "Ränge & Rechte",
   OPEN_BLIZZARD = "Blizzard-Gildenfenster",
+  OPEN_BLIZZARD_TIP = "Zu Blizzards eigenem Gildenfenster wechseln. Der Guildy-Reiter an seinem rechten Rand bringt dich zurück.",
   EVENT_INVITE = "%s hat %s eingeladen",
   EVENT_JOIN = "%s ist der Gilde beigetreten",
   EVENT_PROMOTE = "%s hat %s zu %s befördert",

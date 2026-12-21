@@ -713,6 +713,7 @@ ns.LocaleTables.enUS = {
   SHARE_TIP = "Sends your characters' professions, recipes, cooldowns, gear, talents, statistics and the list of your characters to guild members who use Guildy. You still receive theirs when this is off.",
   GUILD_CONTROL = "Ranks & permissions",
   OPEN_BLIZZARD = "Blizzard guild window",
+  OPEN_BLIZZARD_TIP = "Switch to Blizzard's own guild window. The Guildy tab on its right edge brings you back.",
   EVENT_INVITE = "%s invited %s",
   EVENT_JOIN = "%s joined the guild",
   EVENT_PROMOTE = "%s promoted %s to %s",

@@ -713,6 +713,7 @@ ns.LocaleTables.koKR = {
   SHARE_TIP = "Guildy를 사용하는 길드원에게 내 캐릭터들의 전문 기술, 레시피, 재사용 대기시간, 장비, 특성, 통계와 캐릭터 목록을 보냅니다. 꺼도 다른 길드원의 정보는 계속 받습니다.",
   GUILD_CONTROL = "직책 및 권한",
   OPEN_BLIZZARD = "블리자드 길드 창",
+  OPEN_BLIZZARD_TIP = "블리자드 기본 길드 창으로 전환합니다. 창 오른쪽 가장자리의 Guildy 탭을 누르면 돌아옵니다.",
   EVENT_INVITE = "%s님이 %s님을 초대했습니다.",
   EVENT_JOIN = "%s님이 길드에 가입했습니다",
   EVENT_PROMOTE = "%s님이 %s님을 %s(으)로 승급했습니다.",

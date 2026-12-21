@@ -712,6 +712,7 @@ ns.LocaleTables.esES = {
   SHARE_TIP = "Envía las profesiones, recetas, tiempos de reutilización, equipo, talentos y estadísticas de tus personajes, y la lista de tus personajes, a los miembros de la hermandad que usan Guildy. Sigues recibiendo los suyos aunque esté desactivado.",
   GUILD_CONTROL = "Rangos y permisos",
   OPEN_BLIZZARD = "Ventana de Blizzard",
+  OPEN_BLIZZARD_TIP = "Cambia a la ventana de hermandad de Blizzard. La pestaña de Guildy en su borde derecho te trae de vuelta.",
   EVENT_INVITE = "%s ha invitado a %s",
   EVENT_JOIN = "%s se ha unido a la hermandad",
   EVENT_PROMOTE = "%s ha ascendido a %s a %s",

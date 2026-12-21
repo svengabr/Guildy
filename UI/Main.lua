@@ -348,6 +348,7 @@ local function UpdateTitle()
   if frame.SetTitle then frame:SetTitle(title) elseif frame.TitleText then frame.TitleText:SetText(title) end
   if frame.Emblem then frame.Emblem:Update() end
   if frame.GuildTab and frame.GuildTab.Emblem then frame.GuildTab.Emblem:Update() end
+  if frame.BlizzardButton then frame.BlizzardButton:SetShown(not bankMode) end
 end
 
 -- The shown tab is hidden: it lets go of what it watched (club streams)
@@ -458,6 +459,19 @@ local function Build()
     frame.OptionsButton:SetPoint("TOPRIGHT", -30, -1)
     frame.OptionsButton:SetFrameLevel(frame:GetFrameLevel() + 510)
   end
+
+  -- left of the gear: over to Blizzard's own guild window, whose Guildy side tab leads back (UI.ShowBlizzard).
+  -- The way there was only in the Info tab and the options (CurseForge, yellowravenink). Not at the bank:
+  -- there is no Blizzard window under Guildy then.
+  local tabard = "Interface\\GossipFrame\\TabardGossipIcon"
+  if not W.TextureExists(tabard) then tabard = "Interface\\Icons\\INV_Shirt_GuildTabard_01" end
+  frame.BlizzardButton = W.IconButton(frame, tabard, 22, function() UI.ShowBlizzard() end, ns.L.OPEN_BLIZZARD,
+    ns.L.OPEN_BLIZZARD_TIP)
+  frame.BlizzardButton:SetSize(28, 22)
+  frame.BlizzardButton.Icon:SetSize(15, 15)
+  frame.BlizzardButton:SetPoint("RIGHT", frame.OptionsButton, "LEFT", -1, 0)
+  frame.BlizzardButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+  frame:HookScript("OnShow", function() frame.BlizzardButton:SetShown(not bankMode) end)
 
   -- guild emblem in the portrait (Blizzard's own drawing; the grey helmet when the guild has none)
   frame.Emblem = UI.GuildEmblem(frame, 60)

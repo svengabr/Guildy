@@ -712,6 +712,7 @@ ns.LocaleTables.frFR = {
   SHARE_TIP = "Envoie les métiers, recettes, temps de recharge, équipement, talents et statistiques de vos personnages, ainsi que la liste de vos personnages, aux membres de la guilde qui utilisent Guildy. Vous recevez toujours les leurs quand c'est désactivé.",
   GUILD_CONTROL = "Rangs & permissions",
   OPEN_BLIZZARD = "Fenêtre Blizzard",
+  OPEN_BLIZZARD_TIP = "Passer à la fenêtre de guilde de Blizzard. L'onglet Guildy sur son bord droit vous ramène ici.",
   EVENT_INVITE = "%s a invité %s",
   EVENT_JOIN = "%s a rejoint la guilde",
   EVENT_PROMOTE = "%s a promu %s au rang %s",

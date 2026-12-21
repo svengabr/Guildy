@@ -712,6 +712,7 @@ ns.LocaleTables.ptBR = {
   SHARE_TIP = "Envia profissões, receitas, recargas, equipamento, talentos e estatísticas dos seus personagens, e a lista dos seus personagens, aos membros da guilda que usam o Guildy. Você continua recebendo os deles com isto desligado.",
   GUILD_CONTROL = "Postos e permissões",
   OPEN_BLIZZARD = "Janela da Blizzard",
+  OPEN_BLIZZARD_TIP = "Muda para a janela de guilda da Blizzard. A aba do Guildy na borda direita traz você de volta.",
   EVENT_INVITE = "%s convidou %s",
   EVENT_JOIN = "%s entrou na guilda",
   EVENT_PROMOTE = "%s promoveu %s a %s",

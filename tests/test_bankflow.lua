@@ -1145,6 +1145,7 @@ T.describe("Guild bank opens Guildy", function()
     T.eq(UI.Current(), "bank")
     T.eq(UI.AtBank(), true)
     T.eq(UI.frame:GetParent(), other.env.UIParent)
+    T.eq(UI.frame.BlizzardButton:IsShown(), false) -- no Blizzard window under Guildy at the bank
     T.eq(#UI.TabView("bank").List.items, 6)
     -- the other tabs are there to read
     for _, key in ipairs({ "members", "overview", "fame", "professions", "info", "ranks", "chat", "bank" }) do
@@ -1158,6 +1159,7 @@ T.describe("Guild bank opens Guildy", function()
     -- J afterwards: the whole window, on the chat as after every login
     other.env.CommunitiesFrame:Show()
     T.eq(UI.Current(), "chat")
+    T.eq(UI.frame.BlizzardButton:IsShown(), true)
     T.eq(UI.frame:GetParent(), other.env.CommunitiesFrame)
     T.eq(other.errors, {})
   end)
