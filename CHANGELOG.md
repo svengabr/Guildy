@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.37.0
+
+- Changed: the level 60 banner and the blacklist warning now play their sound on the game's sound effects
+  channel, so the effects volume in the game's sound settings sets how loud they are. Each also has its own
+  "Sound" box in the options (General), to keep the banner or the warning without the sound. Thanks to
+  thatf1girl for the report!
+- New: the option "Main online while an alt is" (Options, Members). Switch it off and only the characters that
+  are logged in stand under Online; an offline main no longer moves up there for an alt. Thanks to theAnton81
+  for the idea!
+- Changed: "Read online members" in the Professions tab now also looks for cooking and first aid, even when
+  Guildy already knows a member's two primary professions. What someone doesn't have is remembered for a week,
+  so only the first run takes a bit longer. Fishing and the gathering professions have no recipe book the game
+  can open for others, so they can't be read. Thanks to theAnton81 for asking!
+
 ## 1.36.0
 
 - Fixed: communities loaded slowly or stayed empty. Guildy now asks the game for a community's members and
