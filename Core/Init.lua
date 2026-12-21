@@ -130,7 +130,13 @@ local HANDLERS = {
     ns.Chat.OnWhisper(sender)
     ns.TradeSkill.OnChatMessage(text, sender, select(10, ...))
   end,
-  CHAT_MSG_CHANNEL = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
+  CHAT_MSG_CHANNEL = function(text, sender, ...)
+    -- (... = languageName, channelName, playerName2, specialFlags, zoneChannelID, channelIndex, channelBaseName,
+    -- languageID, lineID, guid)
+    local _, channelName, _, _, zoneChannelID, _, baseName = ...
+    ns.Chat.OnChannelMessage(text, sender, channelName, zoneChannelID, baseName, select(10, ...))
+    ns.TradeSkill.OnChatMessage(text, sender, select(10, ...))
+  end,
   CHAT_MSG_SAY = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
   CHAT_MSG_PARTY = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
   CHAT_MSG_ADDON = function(...) ns.Sync.OnAddonMessage(...) end,

@@ -91,7 +91,74 @@ end
 -- In battlegrounds and instances the club's ids are secret (Warsong Gulch, 1.9.6: "attempted to index a
 -- table that cannot be indexed with secret keys"): Guildy then reads no club stream, the chat shows the
 -- lines captured since login.
+-- Custom chat channels (/join Name): a channel a guild makes for itself, an in-character one say
+-- (CurseForge, yellowravenink). Their kind is "channel:" and the channel's name. The server keeps no
+-- history of them: the chat tab shows what came in since login.
+local CHANNEL = "channel:"
+local channelNames = {} -- kind -> the channel's name as the game writes it
+
+function Chat.ChannelKind(name)
+  if type(name) ~= "string" or name == "" then return nil end
+  local kind = CHANNEL .. name:lower()
+  channelNames[kind] = name
+  return kind
+end
+
+function Chat.IsChannel(kind)
+  return type(kind) == "string" and kind:sub(1, #CHANNEL) == CHANNEL
+end
+
+function Chat.ChannelName(kind)
+  return channelNames[kind] or (Chat.IsChannel(kind) and kind:sub(#CHANNEL + 1)) or nil
+end
+
+-- The custom channels the player is in, as the game's channel list shows them (category "custom":
+-- not General, Trade and the other world channels): { name, number, kind }, by number. Also those a line
+-- came in from this session that the player is still in: a heading collapsed in the game's channel
+-- list may leave its channels out of it.
+function Chat.CustomChannels()
+  local count = tonumber((ns.Try(rawget(_G, "GetNumDisplayChannels")))) or 0
+  local info = rawget(_G, "GetChannelDisplayInfo")
+  local list, listed = {}, {}
+  for i = 1, count do
+    local name, header, _, number, _, _, category = ns.Try(info, i)
+    if not header and type(name) == "string" and not ns.AnySecret(name, number) and type(number) == "number"
+      and category == "CHANNEL_CATEGORY_CUSTOM" then
+      local kind = Chat.ChannelKind(name)
+      list[#list + 1] = { name = name, number = number, kind = kind }
+      listed[kind] = true
+    end
+  end
+  for kind in pairs(buffers) do
+    if Chat.IsChannel(kind) and not listed[kind] then
+      local name = Chat.ChannelName(kind)
+      local number = tonumber((ns.Try(rawget(_G, "GetChannelName"), name)))
+      if number and number > 0 then list[#list + 1] = { name = name, number = number, kind = kind } end
+    end
+  end
+  table.sort(list, function(a, b) return a.number < b.number end)
+  return list
+end
+
+-- CHAT_MSG_CHANNEL: a line in a custom channel (zoneChannelID 0; world channels have their zone's)
+function Chat.OnChannelMessage(text, sender, channelName, zoneChannelID, baseName, guid)
+  if ns.AnySecret(text, sender, channelName, zoneChannelID, baseName, guid) then return end
+  if zoneChannelID ~= 0 or type(text) ~= "string" or type(sender) ~= "string" then return end
+  local name = (type(baseName) == "string" and baseName ~= "" and baseName)
+    or (type(channelName) == "string" and channelName:match("^%d+%.%s*(.+)$")) or channelName
+  local kind = Chat.ChannelKind(name)
+  if not kind then return end
+  buffers[kind] = buffers[kind] or {}
+  local member = ns.Roster.Find(sender)
+  Push(buffers[kind], {
+    kind = kind, sender = ns.Names.Normalize(sender), senderFull = sender, text = text, ts = ns.Now(),
+    classFile = (member and member.classFile) or ClassOfGuid(guid),
+  })
+  ns.Fire("CHAT", kind)
+end
+
 local function GuildStream(kind)
+  if Chat.IsChannel(kind) then return nil end -- a custom channel: no club stream behind it
   if not (C_Club and C_Club.GetGuildClubId and C_Club.GetStreams) or ns.ChatLockdown() then return nil end
   local clubId = ns.Try(C_Club.GetGuildClubId)
   if not clubId or ns.IsSecret(clubId) then return nil end
@@ -459,5 +526,16 @@ end
 function Chat.Send(kind, text)
   if type(text) ~= "string" or text:match("^%s*$") then return end
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or rawget(_G, "SendChatMessage")
-  if send then pcall(send, text, kind == "officer" and "OFFICER" or "GUILD") end
+  if not send then return end
+  if Chat.IsChannel(kind) then
+    -- by the channel's number now: it changes when the player leaves and joins channels
+    local number = tonumber((ns.Try(rawget(_G, "GetChannelName"), Chat.ChannelName(kind))))
+    if not number or number <= 0 then
+      ns.Print(ns.L.CHAT_CHANNEL_GONE:format(Chat.ChannelName(kind) or "?"))
+      return
+    end
+    pcall(send, text, "CHANNEL", nil, number)
+    return
+  end
+  pcall(send, text, kind == "officer" and "OFFICER" or "GUILD")
 end

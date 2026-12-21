@@ -1067,6 +1067,55 @@ T.describe("Smoke", function()
     T.eq(errors, {})
   end)
 
+  T.it("shows the guild's custom chat channels in the chat tab (CurseForge, yellowravenink)", function()
+    local channels = {
+      { "General", false, false, 1, 0, true, "CHANNEL_CATEGORY_WORLD" },
+      { "GildeIC", false, false, 5, 0, true, "CHANNEL_CATEGORY_CUSTOM" },
+      { "Custom", true, false, nil, 0, true, "CHANNEL_CATEGORY_CUSTOM" }, -- a heading of the list
+    }
+    env.GetNumDisplayChannels = function() return #channels end
+    env.GetChannelDisplayInfo = function(i) return unpack(channels[i]) end
+    local joined = { GildeIC = 5 }
+    env.GetChannelName = function(name) return joined[name] or 0, joined[name] and name or nil end
+    local sent = {}
+    local keptSend = env.C_ChatInfo.SendChatMessage
+    env.C_ChatInfo.SendChatMessage = function(...) sent[#sent + 1] = { ... } end
+    -- only custom channels: world channels (General, Trade) stay out
+    local list = ns.Chat.CustomChannels()
+    T.eq(#list, 1)
+    T.eq({ list[1].name, list[1].number }, { "GildeIC", 5 })
+    Fire("CHAT_MSG_CHANNEL", "*verbeugt sich*", "Au-Tsch", "", "5. GildeIC", "", "", 0, 5, "GildeIC", 0, 1, "Player-1-03")
+    Fire("CHAT_MSG_CHANNEL", "wts stuff", "Xii-Lightspark", "", "1. General - Elwynn", "", "", 12, 1, "General", 0, 2, "Player-1-04")
+    Fire("CHAT_MSG_CHANNEL", SECRET, "Au-Tsch", "", "5. GildeIC", "", "", 0, 5, "GildeIC", 0, 3, "Player-1-03")
+    local kind = list[1].kind
+    local lines = ns.Chat.History(kind)
+    T.eq(#lines, 1)
+    T.eq({ lines[1].sender, lines[1].text }, { "Au Tsch", "*verbeugt sich*" })
+    T.eq(ns.Chat.HistoryState(kind), nil) -- no club stream behind it
+    T.eq(ns.Chat.LoadOlder(kind), false)
+    ns.UI.SelectTab("chat")
+    local view = ns.UI.TabView("chat")
+    view:SetKind(kind)
+    T.eq(view.Channel:GetText(), "GildeIC")
+    -- the channel's heading collapsed in the game's list: still offered, from the lines that came in
+    local keptCount = env.GetNumDisplayChannels
+    env.GetNumDisplayChannels = function() return 1 end
+    T.eq(#ns.Chat.CustomChannels(), 1)
+    env.GetNumDisplayChannels = keptCount
+    -- sent by the channel's number as it is now
+    ns.Chat.Send(kind, "Hallo zusammen")
+    T.eq(sent[#sent], { "Hallo zusammen", "CHANNEL", nil, 5 })
+    joined.GildeIC = nil -- left the channel
+    local count = #sent
+    ns.Chat.Send(kind, "noch da?")
+    T.eq(#sent, count)
+    view:SetKind("guild")
+    T.eq(view.Channel:GetText(), ns.L.CHANNEL_GUILD)
+    env.C_ChatInfo.SendChatMessage = keptSend
+    env.GetNumDisplayChannels, env.GetChannelDisplayInfo, env.GetChannelName = nil, nil, nil
+    T.eq(errors, {})
+  end)
+
   T.it("handles chat, links and sync messages", function()
     Fire("CHAT_MSG_GUILD", "hallo |Htrade:Player-1-03:3908:197|h[Schneiderei]|h", "Au-Tsch", "", "", "", "", 0, 0, "", 0, 1, "Player-1-03")
     Fire("CHAT_MSG_SYSTEM", "Xii Lightspark ist der Gilde beigetreten.")

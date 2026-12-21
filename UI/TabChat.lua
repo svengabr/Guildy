@@ -10,6 +10,13 @@ local ROW = 18
 local date = rawget(_G, "date") or os.date
 
 local function ChatColor(kind)
+  if ns.Chat.IsChannel(kind) then
+    -- the color the player gave the channel in the game's chat settings
+    local number = tonumber((ns.Try(rawget(_G, "GetChannelName"), ns.Chat.ChannelName(kind))))
+    local info = ChatTypeInfo and ((number and ChatTypeInfo["CHANNEL" .. number]) or ChatTypeInfo.CHANNEL)
+    if info then return info.r, info.g, info.b end
+    return 1, 0.75, 0.75
+  end
   local info = ChatTypeInfo and ChatTypeInfo[kind == "officer" and "OFFICER" or "GUILD"]
   if info then return info.r, info.g, info.b end
   if kind == "officer" then return 0.25, 0.75, 0.25 end
@@ -358,6 +365,11 @@ local function Build(panel)
     if ns.Roster.Can().officerChat then
       items[#items + 1] = { text = L.CHANNEL_OFFICER, checked = view.kind == "officer", onClick = function() view:SetKind("officer") end }
     end
+    -- the custom channels the player is in (/join Name), lines since login (CurseForge, yellowravenink)
+    for _, channel in ipairs(ns.Chat.CustomChannels()) do
+      items[#items + 1] = { text = channel.number .. ". " .. channel.name, checked = view.kind == channel.kind,
+        onClick = function() view:SetKind(channel.kind) end }
+    end
     return items
   end, 130)
   page:Left(view.Channel)
@@ -403,16 +415,21 @@ local function Build(panel)
   view.Messages = view.Pane.Messages
   view.Timeline = view.Pane.Timeline
   view.Input = UI.ChatInput(left, function(text) ns.Chat.Send(view.kind, text) end)
+  local function KindName(kind)
+    if ns.Chat.IsChannel(kind) then return ns.Chat.ChannelName(kind) end
+    return kind == "officer" and L.CHANNEL_OFFICER or L.CHANNEL_GUILD
+  end
   function view.Input:ShowKind(kind)
     local r, g, b = ChatColor(kind)
-    self:ShowChannel(kind == "officer" and L.CHANNEL_OFFICER or L.CHANNEL_GUILD, r, g, b,
-      kind == "officer" and L.CHAT_PLACEHOLDER_OFFICER or L.CHAT_PLACEHOLDER_GUILD)
+    local placeholder = ns.Chat.IsChannel(kind) and L.CHAT_PLACEHOLDER_CHANNEL:format(KindName(kind))
+      or kind == "officer" and L.CHAT_PLACEHOLDER_OFFICER or L.CHAT_PLACEHOLDER_GUILD
+    self:ShowChannel(KindName(kind), r, g, b, placeholder)
   end
   view.Input:ShowKind("guild")
 
   function view:SetKind(kind)
     self.kind = kind
-    self.Channel:SetText(kind == "officer" and L.CHANNEL_OFFICER or L.CHANNEL_GUILD)
+    self.Channel:SetText(KindName(kind))
     self.Input:ShowKind(kind)
     ns.Chat.Focus(true, kind)
     self.Pane:Reset()
