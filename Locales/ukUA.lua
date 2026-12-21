@@ -451,6 +451,7 @@ ns.LocaleTables.ukUA = {
   COL_MAIN = "Основа",
   COL_JOINED = "У гільдії",
   COL_CLASS = "Клас",
+  COL_ROLE = "Роль",
   MEMBER_SINCE = "У гільдії",
   SINCE_AT_LEAST = "щонайменше з %s",
   SINCE_AT_LEAST_TODAY = "щонайменше від сьогодні",

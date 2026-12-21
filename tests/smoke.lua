@@ -2367,8 +2367,12 @@ T.describe("Hall of Fame", function()
     Toggle(lists.Twinks, false)
     T.eq(ns.Settings().memberTwinks, false)
     local marked, plain
+    local part, mainPart, twinkPart
     for _, row in ipairs(members.List.rows) do
-      if row:IsShown() and row.member then
+      if row:IsShown() and row.Section:IsShown() then
+        part = row.Section:GetText():find(ns.L.SECTION_ONLINE:match("^(.-)%%d"), 1, true) == 1 and "online" or "offline"
+      elseif row:IsShown() and row.member then
+        if row.member.key == main.key then mainPart = part elseif row.member.key == twink.key then twinkPart = part end
         local text = row.Cells.name:GetText()
         T.eq(text:find("^      ") == nil, true)
         if row.member.key == twink.key then
@@ -2380,27 +2384,25 @@ T.describe("Hall of Fame", function()
           env.GameTooltip:Hide()
           world.calls.texts = nil
         elseif row.member.key == main.key then
-          -- the main is offline but its twink is not: the player counts as online
+          -- on their own, an offline main stays offline while its twink plays (CurseForge, theAnton81)
           plain = text:find(ns.L.TWINK, 1, true) == nil
-            and row.Cells.lastOnline:GetText() == ns.L.ONLINE_ON_ALT
+            and row.Cells.lastOnline:GetText() ~= ns.L.ONLINE_ON_ALT
         end
       end
     end
     T.eq({ marked, plain }, { true, true })
-    -- with "Main online while an alt is" off, the offline main stays offline (CurseForge, theAnton81)
-    ns.Settings().memberMainViaAlt = false
-    members:Refresh()
+    T.eq({ mainPart, twinkPart }, { "offline", "online" })
+    members:SetFilterValue("onlineOnly", true)
     for _, row in ipairs(members.List.rows) do
-      if row:IsShown() and row.member and row.member.key == main.key then
-        T.truthy(row.Cells.lastOnline:GetText() ~= ns.L.ONLINE_ON_ALT, "no 'on alt' with the option off")
-      end
+      T.eq(row:IsShown() and row.member and row.member.key == main.key or false, false)
     end
-    ns.Settings().memberMainViaAlt = nil
-    members:Refresh()
+    members:SetFilterValue("onlineOnly", nil)
     -- the Main column: an alt names its main there instead of the tag after its name, the main says so,
     -- and sorting by it puts a player's characters together (CurseForge, theAnton81)
     members:ToggleColumn("main")
     local cells, places = {}, {}
+    local keptStyle = ns.Settings().memberStyle
+    ns.Settings().memberStyle = "dot" -- one list: the two stand in different sections otherwise
     members.sort, members.desc = "main", false
     members:Refresh()
     for i, row in ipairs(members.List.rows) do
@@ -2414,8 +2416,43 @@ T.describe("Hall of Fame", function()
     end
     T.eq({ cells[twink.key], cells[main.key] }, { main.name, ns.L.COL_MAIN })
     T.eq(math.abs(places[twink.key] - places[main.key]), 1)
+    ns.Settings().memberStyle = keptStyle
     members:LoadSort()
     members:ToggleColumn("main")
+    -- the Role column: by the talents, by the class where every spec is the same, else empty; sorting by
+    -- it puts those not known last (CurseForge, owlicious)
+    members:ToggleColumn("role")
+    local guild = ns.GuildData()
+    local keptTalents, roster = guild.talents, ns.Roster.Members()
+    local keptClass = {}
+    for i, class in ipairs({ "PRIEST", "MAGE", "WARRIOR" }) do
+      keptClass[i] = roster[i].classFile
+      roster[i].classFile = class
+    end
+    local healer, mage, unknown = roster[1].key, roster[2].key, roster[3].key
+    guild.talents = { [healer] = { ts = ns.Now(), src = "self", trees = { 0, 31, 5 } } }
+    local keptLevel = roster[1].level
+    roster[1].level = 60
+    local order = {}
+    ns.Settings().memberStyle = "dot"
+    members.sort, members.desc = "role", false
+    members:Refresh()
+    for _, row in ipairs(members.List.rows) do
+      if row:IsShown() and row.member then
+        local key = row.member.key
+        if key == healer or key == mage or key == unknown then
+          order[#order + 1] = key
+          order[#order + 1] = row.Cells.role:GetText()
+        end
+      end
+    end
+    T.eq(order, { healer, ns.L.EV_PICK_HEAL, mage, ns.L.EV_PICK_DPS, unknown, "" })
+    for i, class in pairs(keptClass) do roster[i].classFile = class end
+    roster[1].level = keptLevel
+    ns.Settings().memberStyle = keptStyle
+    guild.talents = keptTalents
+    members:LoadSort()
+    members:ToggleColumn("role")
     Toggle(lists.Twinks, true)
     -- in sections, the main stands under Online with the online twink right under it; the header
     -- still counts characters online
@@ -2441,6 +2478,21 @@ T.describe("Hall of Fame", function()
     end
     T.eq(kept, true)
     members:SetFilterValue("onlineOnly", nil)
+    -- with "Main online while an alt is" off, the offline main stays under Offline (CurseForge, theAnton81)
+    ns.Settings().memberMainViaAlt = false
+    members:Refresh()
+    local mainOnline
+    for _, row in ipairs(members.List.rows) do
+      if row:IsShown() and row.Section:IsShown() then
+        section = row.Section:GetText():find(ns.L.SECTION_ONLINE:match("^(.-)%%d"), 1, true) == 1
+      elseif row:IsShown() and row.member and row.member.key == main.key then
+        mainOnline = section
+        T.truthy(row.Cells.lastOnline:GetText() ~= ns.L.ONLINE_ON_ALT, "no 'on alt' with the option off")
+      end
+    end
+    T.eq(mainOnline, false)
+    ns.Settings().memberMainViaAlt = nil
+    members:Refresh()
     -- the chat tab's online list names the main after the alt, and only there
     ns.UI.SelectTab("chat")
     local chat, behind = ns.UI.TabView("chat"), nil
@@ -2695,7 +2747,11 @@ T.describe("Hall of Fame", function()
     T.eq(view.AddColumn:IsShown(), true) -- the main is still to add
     view:ToggleColumn("main")
     T.truthy(Shown():find("name main class ", 1, true), Shown())
+    T.eq(view.AddColumn:IsShown(), true) -- the role is still to add
+    view:ToggleColumn("role")
+    T.truthy(Shown():find("class role rank ", 1, true), Shown())
     T.eq(view.AddColumn:IsShown(), false) -- nothing is hidden: nothing to add
+    view:ToggleColumn("role")
     view:ToggleColumn("main")
     view:ToggleColumn("myNote")
     view:ToggleColumn("class")
@@ -2713,9 +2769,9 @@ T.describe("Hall of Fame", function()
     T.eq(Shown():find("rank", 1, true), nil)
     T.eq(view.AddColumn:IsShown(), true)
     local items = view:ColumnItems()
-    T.eq({ #items, items[1].isTitle, items[2].text, items[3].text, items[4].text, items[5].text, items[6].text },
-      { 6, true, ns.L.COL_MAIN, ns.L.COL_CLASS, ns.L.COL_RANK, ns.L.COL_JOINED, ns.L.COL_MYNOTE })
-    items[4].onClick()
+    T.eq({ #items, items[1].isTitle, items[2].text, items[3].text, items[4].text, items[5].text, items[6].text, items[7].text },
+      { 7, true, ns.L.COL_MAIN, ns.L.COL_CLASS, ns.L.COL_ROLE, ns.L.COL_RANK, ns.L.COL_JOINED, ns.L.COL_MYNOTE })
+    items[5].onClick()
     T.eq(view.AddColumn:IsShown(), true)
     T.eq(settings.memberColumns, nil)
     T.eq(view.Headers.rank:IsShown(), true)

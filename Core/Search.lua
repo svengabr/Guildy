@@ -108,6 +108,7 @@ local function LastOnlineValue(m)
   return type(m.daysOffline) == "number" and m.daysOffline or math.huge
 end
 
+local ROLE_ORDER = { tank = 1, heal = 2, dps = 3 }
 local GETTERS = {
   level = function(m) return tonumber(m.level) or 0 end,
   name = function(m) return ns.Names.Lower(m.name or "") end,
@@ -126,6 +127,8 @@ local GETTERS = {
   -- set by the members tab: the player's main, so a player's characters stand together; those without
   -- alts after everyone
   main = function(m) return m.mainName and ns.Names.Lower(m.mainName) or "\255" end,
+  -- set by the members tab: tanks, healers, damage, then those whose role is not known
+  role = function(m) return ROLE_ORDER[m.role] or 4 end,
 }
 
 -- Browsing the character pages (UI/CharacterPage.lua): order is the member keys as the members list

@@ -449,6 +449,7 @@ ns.LocaleTables.ptBR = {
   COL_MAIN = "Principal",
   COL_JOINED = "Antiguidade",
   COL_CLASS = "Classe",
+  COL_ROLE = "Função",
   MEMBER_SINCE = "Membro desde",
   SINCE_AT_LEAST = "pelo menos %s",
   SINCE_AT_LEAST_TODAY = "pelo menos hoje",

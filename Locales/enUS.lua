@@ -449,6 +449,7 @@ ns.LocaleTables.enUS = {
   COL_MAIN = "Main",
   COL_JOINED = "Member for",
   COL_CLASS = "Class",
+  COL_ROLE = "Role",
   MEMBER_SINCE = "Member since",
   SINCE_AT_LEAST = "at least %s",
   SINCE_AT_LEAST_TODAY = "at least today",

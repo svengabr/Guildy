@@ -18,6 +18,7 @@ local COLUMNS = {
   { key = "name", width = 175, fixed = true },
   { key = "main", width = 120 }, -- an alt's main (CurseForge, theAnton81); hidden until the player adds it
   { key = "class", width = 80 }, -- hidden until the player adds it
+  { key = "role", width = 80 }, -- tank, healer or damage by their talents (CurseForge, owlicious); hidden at first
   { key = "rank", width = 100 },
   { key = "ilvl", width = 44, desc = true },
   { key = "score", width = 40, desc = true }, -- the activity score of the player (Core/Activity.lua)
@@ -33,9 +34,9 @@ local UNSORTED = { note = true, officerNote = true, myNote = true }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
-UI.MEMBER_COLUMNS = { "main", "class", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
+UI.MEMBER_COLUMNS = { "main", "class", "role", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true)
-local OPTIONAL = { main = true, joined = true, class = true, myNote = true }
+local OPTIONAL = { main = true, joined = true, class = true, role = true, myNote = true }
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -714,6 +715,7 @@ local function Build(panel)
     local isAlt = m.mainKey and m.mainKey ~= m.key
     c.main:SetText(isAlt and ns.DisplayName(m.mainName) or m.mainKey and L.COL_MAIN or "")
     c.class:SetText(m.classFile and ClassLabel(m.classFile) or "")
+    c.role:SetText(m.role and L["EV_PICK_" .. m.role:upper()] or "")
     c.ilvl:SetText(m.ilvl and (string.format("%.1f", m.ilvl / 10):gsub("%.", L.DECIMAL_MARK)) or "")
     -- the score belongs to the player: on the main (or a character without family), not on its twinks
     local score = m.score and not (m.mainKey and m.mainKey ~= m.key)
@@ -963,11 +965,13 @@ local function Build(panel)
     local guild, db = ns.GuildData(), ns.DB()
     local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.Family.Manual(db))
     local rankNames, noNote, noOfficerNote, byKey = {}, 0, 0, {}
+    local roles = not self.hidden.role or self.sort == "role"
     for _, m in ipairs(members) do
       byKey[m.key] = m
       m.guildy = m.online and ns.Sync.UserVersion(m.name) or nil
       m.ilvl = ItemLevel(guild, m)
       m.mainKey = mains[m.key]
+      m.role = roles and ns.GameEvents.MemberRole(m) or nil
       m.score = ns.GameActivity.ScoreOf(m.key)
       m.scoreBucket = ns.Activity.Bucket(m.score)
       m.myNote = ns.MyNotes.Get(db, m.key)
@@ -995,11 +999,12 @@ local function Build(panel)
     end
     -- the player is online even when only a twink is: an offline main with an online twink counts as
     -- online, its row says on which twink (Ran Fred stayed under Offline while on Forever Andy, 2026-12-14).
-    -- Off in the options (settings.memberMainViaAlt = false): only who is logged in stands under Online
-    -- (CurseForge, theAnton81)
+    -- Off in the options (settings.memberMainViaAlt = false): only who is logged in stands under Online.
+    -- Never in the flat list: there the twink stands elsewhere, and the main only read as someone offline
+    -- among those online (CurseForge, theAnton81)
     local onlineVia = {}
     for _, m in ipairs(ns.Settings().memberMainViaAlt == false and {} or members) do
-      local mainOf = m.online and m.mainKey and m.mainKey ~= m.key and byKey[m.mainKey]
+      local mainOf = not self.flat and m.online and m.mainKey and m.mainKey ~= m.key and byKey[m.mainKey]
       if mainOf and not mainOf.online and not onlineVia[mainOf.key] then onlineVia[mainOf.key] = m end
     end
     local filter = { onlineVia = onlineVia }

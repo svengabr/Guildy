@@ -333,14 +333,7 @@ local function RoleOfInvite(invite, eventKey)
   local chosen = eventKey and GE.Role(eventKey, invite.name)
   if chosen then return chosen end
   local m = ns.Roster and ns.Roster.Find and ns.Roster.Find(invite.name)
-  local spec
-  if m and ns.GameGear and ns.GameGear.SpecFor then
-    local guild = ns.GuildData()
-    local tal = guild and type(guild.talents) == "table" and guild.talents[m.key] or nil
-    local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
-    spec = ns.GameGear.SpecFor(m, rec, tal)
-  end
-  return E.RoleOf(spec, invite.classFile or (m and m.classFile))
+  return GE.MemberRole(m, invite.classFile)
 end
 
 -- The game's small role icons (tank, healer, damage), nothing where the client lacks them

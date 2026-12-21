@@ -405,6 +405,19 @@ end
 
 -- Roles for an event (Core/EventRoles.lua) ------------------------------------------------------------------
 
+-- The role a member plays ("tank" | "heal" | "dps"): their talent spec as Guildy knows it, else the class
+-- where every spec is the same (Core/Events.lua RoleOf); nil when not known. m may be nil (not a member).
+function GE.MemberRole(m, classFile)
+  local spec
+  if m and ns.GameGear and ns.GameGear.SpecFor then
+    local guild = ns.GuildData()
+    local tal = guild and type(guild.talents) == "table" and guild.talents[m.key] or nil
+    local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
+    spec = ns.GameGear.SpecFor(m, rec, tal)
+  end
+  return E.RoleOf(spec, classFile or (m and m.classFile))
+end
+
 -- Whether by may set the role of someone else for an event: an officer, or the event's creator or a
 -- moderator as the opened event names them
 function GE.RoleAllowed(by, _, eventKey)

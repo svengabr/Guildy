@@ -449,6 +449,7 @@ ns.LocaleTables.frFR = {
   COL_MAIN = "Main",
   COL_JOINED = "Ancienneté",
   COL_CLASS = "Classe",
+  COL_ROLE = "Rôle",
   MEMBER_SINCE = "Membre depuis",
   SINCE_AT_LEAST = "au moins le %s",
   SINCE_AT_LEAST_TODAY = "au moins aujourd'hui",

@@ -449,6 +449,7 @@ ns.LocaleTables.deDE = {
   COL_MAIN = "Main",
   COL_JOINED = "Dabei seit",
   COL_CLASS = "Klasse",
+  COL_ROLE = "Rolle",
   MEMBER_SINCE = "Mitglied seit",
   SINCE_AT_LEAST = "mindestens %s",
   SINCE_AT_LEAST_TODAY = "mindestens heute",

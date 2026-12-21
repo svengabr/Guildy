@@ -450,6 +450,7 @@ ns.LocaleTables.koKR = {
   COL_MAIN = "본캐",
   COL_JOINED = "가입 기간",
   COL_CLASS = "직업",
+  COL_ROLE = "역할",
   MEMBER_SINCE = "가입일",
   SINCE_AT_LEAST = "최소 %s",
   SINCE_AT_LEAST_TODAY = "최소 오늘",
