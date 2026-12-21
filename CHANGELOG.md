@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.38.0
+
+- New: your guild's own chat channels in the Chat tab. Channels you joined with /join, an in-character channel
+  for example, now stand in the channel menu above the chat next to Guild and Officers. Guildy shows what was
+  written there since you logged in, in the channel's color, and you can write there too. General, Trade and
+  the other world channels stay out. Thanks to yellowravenink for the idea!
+- New: a button left of the gear in Guildy's title bar switches to Blizzard's own guild window. The Guildy tab
+  on that window's right edge brings you back. Thanks to yellowravenink for the idea!
+- New: a "Role" column in the Members tab: tank, healer or damage by a member's talents, or by the class where
+  every spec plays the same. Sorting by it lists tanks, then healers, then damage. Click "Customize" above the
+  list, then the + at the end of the headings. Thanks to owlicious for the idea!
+- Changed: with alts not shown under their main, an offline main no longer stands under Online for its alt.
+  Thanks to theAnton81!
+
 ## 1.37.0
 
 - Changed: the level 60 banner and the blacklist warning now play their sound on the game's sound effects
