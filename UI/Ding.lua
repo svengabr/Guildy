@@ -156,8 +156,9 @@ function Next()
   Place(banner, 0)
   banner:SetAlpha(1)
   banner:Show()
+  -- on the sound effects channel, so the game's effects volume sets how loud it is (CurseForge, thatf1girl)
   local play, kit = rawget(_G, "PlaySound"), rawget(_G, "SOUNDKIT")
-  if play then pcall(play, kit and kit.LEVEL_UP or LEVEL_UP_SOUND, "Master") end
+  if play and ns.Settings().dingSound ~= false then pcall(play, kit and kit.LEVEL_UP or LEVEL_UP_SOUND, "SFX") end
 end
 
 -- Shows the banner for member m (name, classFile), after the ones already waiting

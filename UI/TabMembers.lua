@@ -994,9 +994,11 @@ local function Build(panel)
       m.mainName = mainOf and mainOf.name or nil
     end
     -- the player is online even when only a twink is: an offline main with an online twink counts as
-    -- online, its row says on which twink (Ran Fred stayed under Offline while on Forever Andy, 2026-12-14)
+    -- online, its row says on which twink (Ran Fred stayed under Offline while on Forever Andy, 2026-12-14).
+    -- Off in the options (settings.memberMainViaAlt = false): only who is logged in stands under Online
+    -- (CurseForge, theAnton81)
     local onlineVia = {}
-    for _, m in ipairs(members) do
+    for _, m in ipairs(ns.Settings().memberMainViaAlt == false and {} or members) do
       local mainOf = m.online and m.mainKey and m.mainKey ~= m.key and byKey[m.mainKey]
       if mainOf and not mainOf.online and not onlineVia[mainOf.key] then onlineVia[mainOf.key] = m end
     end

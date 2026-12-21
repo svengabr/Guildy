@@ -68,6 +68,22 @@ T.describe("Level 60", function()
     T.eq(w.errors, {})
   end)
 
+  T.it("plays the sound on the effects channel, and not with the sound option off", function()
+    local w = World()
+    local played = {}
+    w.env.PlaySound = function(sound, channel) played[#played + 1] = { sound, channel } end
+    w.Reach({ 2 })
+    T.eq(#played, 1)
+    T.eq(played[1][2], "SFX")
+    local banner = w.Banner()
+    banner:GetScript("OnUpdate")(banner, 60)
+    w.ns.Settings().dingSound = false
+    w.Reach({ 3 })
+    T.truthy(w.Banner():IsShown(), "the banner shows without its sound")
+    T.eq(#played, 1)
+    T.eq(w.errors, {})
+  end)
+
   T.it("shows nothing with the banner option off", function()
     local w = World()
     w.ns.Settings().ding60 = false
@@ -236,9 +252,14 @@ T.describe("Level 60", function()
     w.ns.Settings().ding60 = false
     panel:Refresh()
     T.eq(panel.Ding:GetChecked(), false)
+    -- the sound has its own box on the same line
+    T.eq(panel.DingSound:GetChecked(), true)
+    panel.DingSound:SetChecked(false)
+    panel.DingSound:GetScript("OnClick")(panel.DingSound)
+    T.eq(w.ns.Settings().dingSound, false)
     w.ns.Settings().ding60Post = false -- left over from 1.9.4
     panel.ResetAll:GetScript("OnClick")(panel.ResetAll)
-    T.eq({ w.ns.Settings().ding60, w.ns.Settings().ding60Post }, {})
+    T.eq({ w.ns.Settings().ding60, w.ns.Settings().ding60Post, w.ns.Settings().dingSound }, {})
     T.eq(w.errors, {})
   end)
 end)

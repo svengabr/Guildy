@@ -278,9 +278,20 @@ local function BuildGeneral(panel)
   panel.Ding = Check(panel, L.OPTIONS_DING, function(self) ns.Settings().ding60 = Off(self) end)
   panel.Ding:SetPoint("TOPLEFT", scaleLabel, "BOTTOMLEFT", -4, -18)
 
-  -- someone from the guild's blacklist shows up (Game/Blacklist.lua): chat line and sound
+  -- someone from the guild's blacklist shows up (Game/Blacklist.lua): the chat line
   panel.BlacklistAlert = Check(panel, L.OPTIONS_BLACKLIST_ALERT, function(self) ns.Settings().blacklistAlert = Off(self) end)
   panel.BlacklistAlert:SetPoint("TOPLEFT", panel.Ding, "BOTTOMLEFT", 0, -4)
+
+  -- the sound of each, on its line at the right (the panel has no room for more lines); both play on the
+  -- sound effects channel, so the game's effects volume sets how loud they are (CurseForge, thatf1girl)
+  panel.DingSound = Check(panel, L.OPTIONS_SOUND, function(self) ns.Settings().dingSound = Off(self) end)
+  panel.DingSound:SetPoint("TOP", panel.Ding, "TOP", 0, 0)
+  panel.DingSound:SetPoint("RIGHT", panel, "RIGHT", -56, 0)
+  W.Tooltip(panel.DingSound, L.OPTIONS_SOUND, L.OPTIONS_SOUND_TIP)
+  panel.BlacklistSound = Check(panel, L.OPTIONS_SOUND, function(self) ns.Settings().blacklistSound = Off(self) end)
+  panel.BlacklistSound:SetPoint("TOP", panel.BlacklistAlert, "TOP", 0, 0)
+  panel.BlacklistSound:SetPoint("RIGHT", panel, "RIGHT", -56, 0)
+  W.Tooltip(panel.BlacklistSound, L.OPTIONS_SOUND, L.OPTIONS_SOUND_TIP)
 
   -- guild events (Game/Events.lua): the reminder 30 minutes before, and taking part in posting it
   panel.EventRemind = Check(panel, L.OPTIONS_EVENT_REMIND, function(self) ns.Settings().eventRemind = Off(self) end)
@@ -314,10 +325,12 @@ local function BuildGeneral(panel)
     settings.memberStyle, settings.fameTiles, settings.fameCards, settings.fameLayout = nil, nil, nil, nil
     settings.memberOrder, settings.memberWidths = nil, nil
     settings.memberColumns, settings.memberTwinks, settings.chatProfs, settings.tooltipAnchor = nil, nil, nil, nil
+    settings.memberMainViaAlt = nil
     settings.memberNoNote, settings.memberSort, settings.memberOnline, settings.memberFold = nil, nil, nil, nil
     settings.overviewPhase, settings.bank, settings.bankOpen, settings.blizzardWindow = nil, nil, nil, nil
     settings.startTab, settings.leftTab, settings.awaySummary, settings.awayMode = nil, nil, nil, nil
     settings.ding60, settings.ding60Post, settings.rankMarkRight = nil, nil, nil -- ding60Post: the guild chat line of 1.9.4 and before
+    settings.dingSound = nil
     UI.SetScale(nil)
     RefreshTab("bank")
     if options.Panels.bank then options.Panels.bank:Refresh() end
@@ -345,6 +358,8 @@ local function BuildGeneral(panel)
     self.Ding:SetChecked(ns.Settings().ding60 ~= false)
     self.Away:SetText(UI.AwayModeText(ns.Away.Mode(ns.Settings())))
     self.BlacklistAlert:SetChecked(ns.Settings().blacklistAlert ~= false)
+    self.DingSound:SetChecked(ns.Settings().dingSound ~= false)
+    self.BlacklistSound:SetChecked(ns.Settings().blacklistSound ~= false)
     self.EventRemind:SetChecked(ns.Settings().eventRemind ~= false)
     self.EventPost:SetChecked(ns.Settings().eventPost ~= false)
     self.BlizzardWindow:SetChecked(ns.Settings().blizzardWindow == true)
@@ -470,6 +485,15 @@ local function BuildColumns(panel)
     RefreshTab("members")
   end)
   panel.Twinks:SetPoint("TOPLEFT", 6, 0)
+  -- an offline main counts as online while one of its alts is (settings.memberMainViaAlt, UI/TabMembers.lua);
+  -- on the twinks line, the page has no room for another (CurseForge, theAnton81)
+  panel.MainViaAlt = Check(panel, L.OPTIONS_MAIN_VIA_ALT, function(self)
+    ns.Settings().memberMainViaAlt = Off(self)
+    RefreshTab("members")
+  end)
+  panel.MainViaAlt:SetPoint("TOP", panel.Twinks, "TOP", 0, 0)
+  panel.MainViaAlt:SetPoint("LEFT", panel, "LEFT", 270, 0)
+  W.Tooltip(panel.MainViaAlt, L.OPTIONS_MAIN_VIA_ALT, L.OPTIONS_MAIN_VIA_ALT_TIP)
   local twinksTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_TWINKS_TIP)
   twinksTip:SetPoint("TOPLEFT", panel.Twinks, "BOTTOMLEFT", 26, -2)
   twinksTip:SetPoint("RIGHT", -12, 0)
@@ -501,6 +525,7 @@ local function BuildColumns(panel)
 
   function panel:Refresh()
     self.Twinks:SetChecked(ns.Settings().memberTwinks ~= false)
+    self.MainViaAlt:SetChecked(ns.Settings().memberMainViaAlt ~= false)
     self.NoNoteMark:SetChecked(ns.Settings().memberNoNote ~= false)
     self.RankRight:SetChecked(ns.Settings().rankMarkRight ~= false)
   end
@@ -604,6 +629,7 @@ local function BuildMembers(panel)
   panel.Cards = style.Cards
   panel.Twinks = columns.Twinks
   panel.NoNoteMark = columns.NoNoteMark
+  panel.MainViaAlt = columns.MainViaAlt
   panel.RankRight = columns.RankRight
   panel.Players = players
 

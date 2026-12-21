@@ -195,7 +195,8 @@ T.describe("Seeing blacklisted players", function()
   env.IsInRaid = function() return false end
   env.GetNumGroupMembers = function() return 2 end
   env.SOUNDKIT = { RAID_WARNING = 8959 }
-  env.PlaySound = function() sounds = sounds + 1 end
+  local channels = {}
+  env.PlaySound = function(_, channel) sounds = sounds + 1; channels[#channels + 1] = channel end
   rawset(env.DEFAULT_CHAT_FRAME, "AddMessage", function(_, text) lines[#lines + 1] = text end)
   local function Reset() lines, sounds = {}, 0 end
 
@@ -219,6 +220,17 @@ T.describe("Seeing blacklisted players", function()
     Fire("PLAYER_TARGET_CHANGED")
     T.eq(#lines, 2)
     T.eq(sounds, 2)
+    T.eq(channels, { "SFX", "SFX" }) -- the game's effects volume sets how loud
+  end)
+
+  T.it("warns in chat without the sound when the sound option is off", function()
+    Reset()
+    ns.Settings().blacklistSound = false
+    now = now + 300
+    Fire("PLAYER_TARGET_CHANGED")
+    T.eq(#lines, 1)
+    T.eq(sounds, 0)
+    ns.Settings().blacklistSound = nil
   end)
 
   T.it("fills class, level and faction from a seen unit", function()

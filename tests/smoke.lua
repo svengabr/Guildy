@@ -1877,11 +1877,14 @@ T.describe("Harvest", function()
     local zoned = ns.Harvest.BuildQueue(shards, { members = {} }, now, function() return false end, "6949", nil, "Dun Morogh")
     T.eq(zoned[1].member.key, "x")
     T.eq(zoned[#zoned].member.key, "z")
-    -- A is known to have alchemy (fresh): only primary professions besides it are tried, a second one may
-    -- be missing; no secondary ones, and blacksmithing is known absent
-    local primaries = 0
-    for _, skillLine in ipairs(ns.Harvest.ORDER) do if ns.Professions.PRIMARY[skillLine] then primaries = primaries + 1 end end
-    T.eq(#queue, primaries - 2)
+    -- A is known to have alchemy (fresh): the other primary professions are tried, a second one may be
+    -- missing, and the secondary ones (cooking, first aid); blacksmithing is known absent
+    local primaries, secondaries = 0, 0
+    for _, skillLine in ipairs(ns.Harvest.ORDER) do
+      if ns.Professions.PRIMARY[skillLine] then primaries = primaries + 1 else secondaries = secondaries + 1 end
+    end
+    T.eq(secondaries, 2)
+    T.eq(#queue, primaries - 2 + secondaries)
     -- members who run Guildy share their recipes themselves: not read, only counted
     local _, userTotal, users = ns.Harvest.BuildQueue(members, guild, now, function(m) return m.key == "me" end, nil,
       function(m) return m.key == "a" end)
@@ -1890,12 +1893,17 @@ T.describe("Harvest", function()
     -- after /guildy scanreset fresh data counts as old: alchemy is read again
     guild.scanResetAt = now
     local again = ns.Harvest.BuildQueue(members, guild, now, function(m) return m.key == "me" end)
-    T.eq(#again, primaries - 1)
-    -- two known primary professions: only the known ones are read
+    T.eq(#again, primaries - 1 + secondaries)
+    -- two known primary professions: no other primary one, but the secondary ones are still read
     local two = { members = { a = { profs = { [171] = { rank = 100 }, [182] = { rank = 50 }, [185] = { src = "note" } } } } }
     local twoQueue = ns.Harvest.BuildQueue(members, two, now, function(m) return m.key == "me" end)
-    T.eq(#twoQueue, 2) -- alchemy and cooking (herbalism has no book)
+    T.eq(#twoQueue, 3) -- alchemy and cooking (known, herbalism has no book), then first aid
     T.eq(twoQueue[1].skillLine, 171)
+    T.eq(twoQueue[2].skillLine, 185)
+    T.eq(twoQueue[3].skillLine, 129)
+    -- first aid known absent: not tried again within the week
+    two.absent = { a = { [129] = now - 100 } }
+    T.eq(#ns.Harvest.BuildQueue(members, two, now, function(m) return m.key == "me" end), 2)
     for _, entry in ipairs(queue) do T.eq(entry.member.key, "a") end
   end)
 
@@ -2379,6 +2387,16 @@ T.describe("Hall of Fame", function()
       end
     end
     T.eq({ marked, plain }, { true, true })
+    -- with "Main online while an alt is" off, the offline main stays offline (CurseForge, theAnton81)
+    ns.Settings().memberMainViaAlt = false
+    members:Refresh()
+    for _, row in ipairs(members.List.rows) do
+      if row:IsShown() and row.member and row.member.key == main.key then
+        T.truthy(row.Cells.lastOnline:GetText() ~= ns.L.ONLINE_ON_ALT, "no 'on alt' with the option off")
+      end
+    end
+    ns.Settings().memberMainViaAlt = nil
+    members:Refresh()
     -- the Main column: an alt names its main there instead of the tag after its name, the main says so,
     -- and sorting by it puts a player's characters together (CurseForge, theAnton81)
     members:ToggleColumn("main")

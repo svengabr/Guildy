@@ -122,7 +122,8 @@ function GameBlacklist.Alert(entry, trigger)
   local kit = rawget(_G, "SOUNDKIT")
   local sound = kit and kit.RAID_WARNING
   local play = rawget(_G, "PlaySound")
-  if sound and play then pcall(play, sound, "Master") end
+  -- on the sound effects channel, so the game's effects volume sets how loud it is (CurseForge, thatf1girl)
+  if sound and play and ns.Settings().blacklistSound ~= false then pcall(play, sound, "SFX") end
 end
 
 local FACTIONS = { Alliance = "A", Horde = "H" }

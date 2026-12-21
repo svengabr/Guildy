@@ -80,9 +80,11 @@ local function Known(prof)
   return prof ~= nil and (prof.rank ~= nil or prof.recipes ~= nil or prof.src == "note")
 end
 
--- Professions to look at for one member: when Guildy knows any of their professions, only those, plus
--- the other book professions while fewer than MAX_PRIMARY primary ones are known (a second one may be
--- missing); known ones first. Members Guildy knows nothing about get every book profession.
+-- Professions to look at for one member: when Guildy knows any of their professions, those, the other
+-- primary book professions while fewer than MAX_PRIMARY primary ones are known (a second one may be
+-- missing), and the secondary ones (cooking, first aid: anyone may have them besides two primary ones;
+-- CurseForge, theAnton81); known ones first. Members Guildy knows nothing about get every book profession.
+-- What a member doesn't have is remembered as absent for a week, so they are looked at once a week at most.
 function Harvest.Professions(record)
   local profs = record and record.profs or {}
   local knownAny, knownPrimary = false, 0
@@ -98,7 +100,7 @@ function Harvest.Professions(record)
   end
   for _, skillLine in ipairs(Harvest.ORDER) do
     if not Known(profs[skillLine]) then
-      if not knownAny or (P.PRIMARY[skillLine] and knownPrimary < Harvest.MAX_PRIMARY) then
+      if not knownAny or not P.PRIMARY[skillLine] or knownPrimary < Harvest.MAX_PRIMARY then
         list[#list + 1] = skillLine
       end
     end
