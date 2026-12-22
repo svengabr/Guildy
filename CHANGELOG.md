@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.40.0
+
+- New: your own note on a member now stands under Blizzard's panel with the public and the officer note, next to
+  the character page. A click on it edits it. Thanks to Nyxi for the idea!
+- Fixed: with several columns added to the members list, the last ones ran out of the window and lay over the +,
+  which could no longer be clicked. The columns now share the width there is. Thanks to Nyxi for the report!
+- Fixed: the notes of offline members could not be edited when another addon loaded Blizzard's guild window before
+  Guildy, because Blizzard's list then left them out. This works from the second login with this version on.
+
 ## 1.39.0
 
 - New: take over events from the Discord bot Raid-Helper. "Raid-Helper..." in the form for a new event shows the
