@@ -1176,6 +1176,36 @@ end
 local WarmStep
 local function WarmLater(seconds) C_Timer.After(seconds, function() ns.SafeCall(WarmStep) end) end
 
+-- Works out the best item level of the members with gear who have none yet (new statistics written by
+-- tools/bnet-sync). Done when the warm-up begins, mostly from the levels already stored, so the lists don't show
+-- the worn average until its end; members with items still loading are worked out again then (bestWaiting).
+local function MissingBest()
+  local guild = ns.GuildData()
+  if type(guild) ~= "table" or type(guild.members) ~= "table" then return end
+  for key in pairs(type(guild.gear) == "table" and guild.gear or {}) do
+    local member = guild.members[key]
+    local values = type(member) == "table" and type(member.stats) == "table" and member.stats.v
+    if type(values) == "table" and values[ns.Stats.GEAR.BEST] == nil then ns.SafeCall(GameGear.RefreshBest, key) end
+  end
+end
+
+-- What tools/bnet-sync leaves open, once the stored gear is loaded: it writes item level 0 where the Battle.net
+-- API has none (filled with the game's); then the best item levels still missing
+local function CompleteGear()
+  local guild = ns.GuildData()
+  for key, rec in pairs(type(guild) == "table" and type(guild.gear) == "table" and guild.gear or {}) do
+    local filled = false
+    for _, item in pairs(type(rec) == "table" and type(rec.items) == "table" and rec.items or {}) do
+      if type(item) == "table" and item.l == 0 and IsItemId(item.id) then
+        local info = GameGear.CachedItemInfo(item.id)
+        if info and type(info.level) == "number" and info.level > 0 then item.l, filled = info.level, true end
+      end
+    end
+    if filled then ns.Fire("GEAR", key) end
+  end
+  MissingBest()
+end
+
 -- One step; measured as "warm-up: step" while /guildy perf runs, and the end as "warm-up: done ..."
 -- with how long it took, so a measurement shows whether the caches were in yet
 local function WarmBody()
@@ -1184,6 +1214,7 @@ local function WarmBody()
   if not warm.list then
     warm.list = WarmList()
     warm.items = #warm.list
+    ns.SafeCall(MissingBest)
   end
   for _ = 1, GameGear.WARM_BATCH do
     local entry = warm.list[warm.pos]
@@ -1203,6 +1234,7 @@ local function WarmBody()
   local waiting = {}
   for key in pairs(bestWaiting) do waiting[#waiting + 1] = key end
   for _, key in ipairs(waiting) do ns.SafeCall(GameGear.RefreshBest, key) end
+  ns.SafeCall(CompleteGear)
   ns.Perf.Count("warm-up:", ("done after %.0f s (begun %d s after login), %d items, %d passes"):format(took,
     GameGear.WARM_DELAY, items, passes))
 end

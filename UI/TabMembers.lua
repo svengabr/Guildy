@@ -18,7 +18,7 @@ local COLUMNS = {
   { key = "name", width = 175, fixed = true },
   { key = "main", width = 120 }, -- an alt's main (CurseForge, theAnton81); hidden until the player adds it
   { key = "class", width = 80 }, -- hidden until the player adds it
-  { key = "role", width = 80 }, -- tank, healer or damage by their talents (CurseForge, owlicious); hidden at first
+  { key = "role", width = 110 }, -- tank, healer or damage by their talents (CurseForge, owlicious); hidden at first
   { key = "rank", width = 100 },
   { key = "ilvl", width = 44, desc = true },
   { key = "score", width = 40, desc = true }, -- the activity score of the player (Core/Activity.lua)
@@ -715,7 +715,9 @@ local function Build(panel)
     local isAlt = m.mainKey and m.mainKey ~= m.key
     c.main:SetText(isAlt and ns.DisplayName(m.mainName) or m.mainKey and L.COL_MAIN or "")
     c.class:SetText(m.classFile and ClassLabel(m.classFile) or "")
-    c.role:SetText(m.role and L["EV_PICK_" .. m.role:upper()] or "")
+    -- the active specialization first, then the other one of a dual specialization
+    local role, role2 = m.role and L["EV_PICK_" .. m.role:upper()], m.role2 and L["EV_PICK_" .. m.role2:upper()]
+    c.role:SetText(role and role2 and role .. " / " .. role2 or role or role2 or "")
     c.ilvl:SetText(m.ilvl and (string.format("%.1f", m.ilvl / 10):gsub("%.", L.DECIMAL_MARK)) or "")
     -- the score belongs to the player: on the main (or a character without family), not on its twinks
     local score = m.score and not (m.mainKey and m.mainKey ~= m.key)
@@ -937,6 +939,28 @@ local function Build(panel)
     for kind, button in pairs(self.BatchButtons) do button:SetEnabled(count > 0 and can[kind] and true or false) end
   end
 
+  -- How many members are shown, right of the filters. A narrow window leaves less room there: then only the
+  -- numbers, and none at all where even they would lie over the last filter.
+  function view:FitSummary()
+    local summary = self.Summary
+    summary:SetShown(not self.managing)
+    if self.editing then
+      summary:SetText(L.MEMBERS_HINT)
+      return
+    end
+    if not self.memberCount then return end
+    local last = (self.FoldCheck.Label:IsShown() and self.FoldCheck.Label)
+      or (self.viewOfficer and self.NoOfficerNoteCheck.Label) or self.NoNoteCheck.Label
+    local right, lastRight = self.Reset:GetLeft(), last:GetRight()
+    local room = right and lastRight and right - 10 - lastRight - 8 or math.huge
+    for _, text in ipairs({ L.SHOWN_COUNT:format(self.keptCount, self.memberCount), self.keptCount .. " / " .. self.memberCount }) do
+      summary:SetText(text)
+      if (summary:GetStringWidth() or 0) <= room then return end
+    end
+    summary:SetText("")
+  end
+  bar:HookScript("OnSizeChanged", function() view:FitSummary() end)
+
   function view:Refresh()
     -- officer note column and filter only for those who may read officer notes
     self.viewOfficer = ns.Roster.Can().viewOfficer and true or false
@@ -972,6 +996,7 @@ local function Build(panel)
       m.ilvl = ItemLevel(guild, m)
       m.mainKey = mains[m.key]
       m.role = roles and ns.GameEvents.MemberRole(m) or nil
+      m.role2 = roles and ns.GameEvents.SecondRole(m, m.role) or nil
       m.score = ns.GameActivity.ScoreOf(m.key)
       m.scoreBucket = ns.Activity.Bucket(m.score)
       m.myNote = ns.MyNotes.Get(db, m.key)
@@ -1088,19 +1113,11 @@ local function Build(panel)
     own[#own + 1] = self.noNote and L.NO_NOTE or nil
     own[#own + 1] = (self.noOfficerNote and self.viewOfficer) and L.NO_OFFICER_NOTE or nil
     self:RefreshDrill(own)
-    local summary = L.SHOWN_COUNT:format(#kept, #members)
-    self.Summary:SetText(self.editing and L.MEMBERS_HINT or summary)
-    self.Summary:SetShown(not self.managing)
     self:RefreshManage(ns.Roster.Can())
-    -- at a narrow window a long language fills the row with the filters: then only the numbers
-    local last = (self.FoldCheck.Label:IsShown() and self.FoldCheck.Label)
-      or (self.viewOfficer and self.NoOfficerNoteCheck.Label) or self.NoNoteCheck.Label
-    local right, lastRight = self.Summary:GetRight(), last:GetRight()
-    if not self.editing and right and lastRight and right - (self.Summary:GetStringWidth() or 0) < lastRight + 8 then
-      self.Summary:SetText(#kept .. " / " .. #members)
-    end
     self.NoNoteCheck.Label:SetText(L.NO_NOTE .. " |cffffd100" .. noNote .. "|r")
     self.NoOfficerNoteCheck.Label:SetText(L.NO_OFFICER_NOTE .. " |cffffd100" .. noOfficerNote .. "|r")
+    self.keptCount, self.memberCount = #kept, #members
+    self:FitSummary() -- (measures the filters: after their texts)
     Label(self.RankButton, L.FILTER_RANK, (self.filter.rankIndex and rankNames[self.filter.rankIndex])
       or Hidden(self.ranks, self.filter.notRank, function(rank) return rank.index, rank.name end))
     Label(self.ClassButton, L.FILTER_CLASS, (self.filter.classFile and ClassLabel(self.filter.classFile))

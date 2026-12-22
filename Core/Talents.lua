@@ -3,8 +3,10 @@
 -- (Talent specs, not the profession specializations of Core/Specs.lua.)
 --   guild.talents[nameKey] = { ts = when read, src = "self"|"seen"|"relay"|"api", trees = { p1, p2, p3 } }
 --   p1..p3: points spent in the class's three talent trees, in the game's tab order
+--   optional second: the points of the other talent group (dual specialization), { p1, p2, p3 }. The game
+--   tells it only for the own character, so it comes from the member's own Guildy or from tools/bnet-sync.
 --   optional spec: the specialization ID of the main tree (tools/bnet-sync knows it from the API)
--- On the wire it rides in the GEAR message as k = { ts, src, p = { p1, p2, p3 }, s = specID? }
+-- On the wire it rides in the GEAR message as k = { ts, src, p = { p1, p2, p3 }, s = specID?, d = second? }
 -- (Game/Sync.lua); older Guildy versions ignore the field, and records without s parse as before.
 local _, ns = ...
 
@@ -68,13 +70,31 @@ function Talents.Validate(raw, now)
   if not trees then return nil end
   local rec = { ts = raw.ts, src = Talents.SOURCES[raw.src] and raw.src or "relay", trees = trees }
   if IsInt(raw.s) and raw.s > 0 then rec.spec = raw.s end
+  rec.second = Trees(raw.d)
   return rec
 end
 
 -- The wire form of a stored record (s: the main tree's specialization ID, where known)
 function Talents.Wire(rec)
   return { ts = rec.ts, src = rec.src, p = { rec.trees[1], rec.trees[2], rec.trees[3] },
-    s = IsInt(rec.spec) and rec.spec > 0 and rec.spec or nil }
+    s = IsInt(rec.spec) and rec.spec > 0 and rec.spec or nil, d = Trees(rec.second) }
+end
+
+local function SamePoints(a, b)
+  return a[1] == b[1] and a[2] == b[2] and a[3] == b[3]
+end
+
+-- A reading by someone else (an inspect, the script, an older Guildy) shows the active group only. What the
+-- member's own Guildy told of the other group stays while the points still fit: unchanged, or switched over.
+local function KeepSecond(have, rec)
+  if rec.second or rec.src == "self" or type(have) ~= "table" then return end
+  local first, second = Trees(have.trees), Trees(have.second)
+  if not (first and second) then return end
+  if SamePoints(rec.trees, first) then
+    rec.second = second
+  elseif SamePoints(rec.trees, second) then
+    rec.second = first
+  end
 end
 
 -- Newer wins; at the same time the member's own reading wins. True when rec was taken.
@@ -83,8 +103,11 @@ function Talents.Merge(book, key, rec)
   local have = book[key]
   if type(have) == "table" and type(have.ts) == "number" then
     if have.ts > rec.ts then return false end
-    if have.ts == rec.ts and (rec.src ~= "self" or have.src == "self") then return false end
+    -- (an older Guildy passes a record on without the second group: the full one still completes it)
+    local completes = Trees(rec.second) ~= nil and not have.second and Talents.Same({ trees = rec.trees }, { trees = have.trees })
+    if have.ts == rec.ts and not completes and (rec.src ~= "self" or have.src == "self") then return false end
   end
+  KeepSecond(have, rec)
   book[key] = rec
   return true
 end
@@ -95,7 +118,9 @@ function Talents.Same(a, b)
   for i = 1, 3 do
     if a.trees[i] ~= b.trees[i] then return false end
   end
-  return true
+  local x, y = Trees(a.second), Trees(b.second)
+  if not (x and y) then return x == y end
+  return SamePoints(x, y)
 end
 
 -- { [nameKey] = ts } of the records younger than MAX_AGE
@@ -151,4 +176,13 @@ function Talents.Decide(classFile, level, rec, worn)
   end
   if spec == "DRUID_FERAL" then spec = Feral(worn) end
   return spec, tree
+end
+
+-- The spec of the other talent group, nil without one. A second feral spec stays unknown: cat or bear is
+-- told by the worn gear, and that belongs to the active group.
+function Talents.DecideSecond(classFile, level, rec)
+  local second = type(rec) == "table" and Trees(rec.second)
+  local spec = second and Talents.Decide(classFile, level, { trees = second })
+  if spec == "DRUID_CAT" or spec == "DRUID_BEAR" then return nil end
+  return spec
 end

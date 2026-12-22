@@ -716,6 +716,67 @@ local FORM_LABEL = 100
 local PICK_ROW = 24
 local DATE_DAYS = 90 -- (also the fit of the Create button: "Erstellen" / "Speichern") -- how far ahead the date can be moved (Blizzard allows more; this keeps the arrows short)
 
+-- An event of the Discord bot Raid-Helper (Core/RaidHelper.lua): the address of its page to copy, a field to
+-- paste that page into; "Use" fills the form, nothing is created before the player clicks Create
+local importBox
+local function OpenImport(use)
+  local L = ns.L
+  if not importBox then
+    importBox = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
+    importBox:SetFrameStrata("DIALOG")
+    importBox:SetSize(460, 270)
+    importBox:EnableMouse(true)
+    importBox.Title = W.Text(importBox, "GameFontNormalSmall", L.EV_RH_TITLE)
+    importBox.Title:SetPoint("TOPLEFT", 14, -12)
+    importBox.Help = W.Text(importBox, "GameFontHighlightSmall", L.EV_RH_HELP)
+    importBox.Help:SetPoint("TOPLEFT", importBox.Title, "BOTTOMLEFT", 0, -6)
+    importBox.Help:SetPoint("RIGHT", -14, 0)
+    importBox.Help:SetJustifyH("LEFT")
+    importBox.Url = W.EditBox(importBox, 426)
+    importBox.Url:SetPoint("TOPLEFT", importBox.Help, "BOTTOMLEFT", 4, -8)
+    importBox.Url:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    importBox.Url:SetScript("OnEscapePressed", function() importBox:Hide() end)
+    importBox.PasteBox = W.Box(importBox)
+    importBox.PasteBox:SetPoint("TOPLEFT", importBox.Url, "BOTTOMLEFT", -4, -8)
+    importBox.PasteBox:SetPoint("BOTTOMRIGHT", -14, 44)
+    importBox.Paste = W.InputArea(importBox.PasteBox)
+    importBox.Paste:SetPoint("TOPLEFT", 6, -6)
+    importBox.Paste:SetPoint("BOTTOMRIGHT", -26, 6)
+    importBox.Paste.EditBox:SetScript("OnEscapePressed", function() importBox:Hide() end)
+    importBox.Error = W.Text(importBox, "GameFontNormalSmall")
+    importBox.Error:SetPoint("BOTTOMLEFT", 14, 16)
+    importBox.Error:SetPoint("RIGHT", importBox, "RIGHT", -136, 0)
+    importBox.Error:SetJustifyH("LEFT")
+    importBox.Error:SetTextColor(1, 0.35, 0.3)
+    importBox.Use = W.Button(importBox, L.EV_RH_USE, function()
+      local event = ns.RaidHelper.Parse(importBox.Paste.EditBox:GetText())
+      if not event then
+        importBox.Error:SetText(L.EV_RH_ERROR)
+        return
+      end
+      importBox:Hide()
+      importBox.use(event)
+    end, 110, { small = true })
+    importBox.Use:SetPoint("BOTTOMRIGHT", -12, 10)
+    importBox:HookScript("OnHide", function()
+      importBox.Url:ClearFocus()
+      importBox.Paste.EditBox:ClearFocus()
+      importBox.Paste.EditBox:SetText("") -- (a page can be long)
+    end)
+    tinsert(UISpecialFrames, "GuildyRaidHelperBox")
+    _G.GuildyRaidHelperBox = importBox
+  end
+  importBox.use = use
+  importBox:ClearAllPoints()
+  importBox:SetPoint("TOPLEFT", UI.CursorAnchor(), "TOPLEFT", -20, 20)
+  importBox:SetClampedToScreen(true)
+  importBox.Url:SetText(ns.RaidHelper.URL)
+  importBox.Paste.EditBox:SetText("")
+  importBox.Error:SetText("")
+  importBox:Show()
+  importBox.Paste.EditBox:SetFocus()
+end
+
 local function BuildForm(view, box)
   local L = ns.L
   local f = ns.CreateFrame("Frame", nil, box)
@@ -728,6 +789,10 @@ local function BuildForm(view, box)
   f.Heading:SetPoint("TOPLEFT", 0, 0)
   f.Heading.Divider:ClearAllPoints()
   f.Heading.Divider:SetPoint("TOPLEFT", f.Heading, "BOTTOMLEFT", -4, -2)
+
+  f.Import = W.Button(f, "Raid-Helper...", function() OpenImport(function(event) view:FillForm(event) end) end, 130,
+    { small = true })
+  f.Import:SetPoint("TOPRIGHT", 0, 0)
 
   local function Label(text, anchor, gap)
     local label = W.Text(f, "GameFontNormalSmall", text)
@@ -1370,6 +1435,7 @@ local function Build(panel)
     f.Review.Label:SetShown(not editing or editing.answerable)
     f.Announce:SetChecked(not editing)
     f.Announce:SetShown(not editing)
+    f.Import:SetShown(not editing)
     f.Announce.Label:SetShown(not editing)
     f.Error:SetText("")
     f.Create:SetEnabled(true)
@@ -1379,6 +1445,21 @@ local function Build(panel)
     self.Intro:Hide()
     self:FormChanged()
     f.Name:SetFocus()
+  end
+
+  -- An event from Raid-Helper into the open form: the start in the player's own time, like the form's
+  function view:FillForm(event)
+    if not f:IsShown() or f.editing then return end
+    local t = date("*t", event.start - event.start % 300) -- (the form knows steps of five minutes)
+    f.day, f.hour, f.minute = math.floor(E.Stamp(t.year, t.month, t.day) / 1440), t.hour, t.min
+    f.dungeon = DungeonOf(event.title)
+    f.kind = f.dungeon and not f.dungeon.raid and "dungeon" or "raid"
+    f.autoName = nil
+    f.Type:SetValue(f.kind)
+    f.Name:SetText(event.title)
+    f.Desc.EditBox:SetText(event.description)
+    f.Error:SetText("")
+    self:FormChanged()
   end
 
   function view:CloseForm(quiet)

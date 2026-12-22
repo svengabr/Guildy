@@ -217,6 +217,20 @@ local function TraitTabs(inspect)
   return (TabsOf(configID, ReadConfig(configID)))
 end
 
+-- The points of the player's other talent group (dual specialization, as Blizzard's talent window reads its
+-- second tab), nil without one, with no points in it or on a client that has no talent groups
+local function SecondTrees()
+  local groups = ns.Try(rawget(_G, "GetNumSpecGroups"))
+  if ns.IsSecret(groups) or type(groups) ~= "number" or groups < 2 then return nil end
+  local active = ns.Try(Api("C_SpecializationInfo", "GetActiveSpecGroup"))
+  if ns.IsSecret(active) or (active ~= 1 and active ~= 2) then return nil end
+  local configID = ns.Try(Api("C_SpecializationInfo", "GetCombatConfigIDForSpecGroup"), 3 - active)
+  if ns.IsSecret(configID) or type(configID) ~= "number" then return nil end
+  local trees = Tal.FromTabs((TabsOf(configID, ReadConfig(configID))))
+  if not trees or trees[1] + trees[2] + trees[3] == 0 then return nil end
+  return trees
+end
+
 -- The three talent tabs of the player (inspect false) or of the inspected unit (inspect true): { { name?,
 -- points } }, nil without a talent API, with anything secret or with other than three tabs
 local function ReadTabs(inspect)
@@ -301,7 +315,7 @@ function GameTalents.ReadOwn(force)
   local key = ns.Names.Key(ns.PlayerName())
   local book = Book(guild)
   local have = book[key]
-  local rec = { src = "self", trees = trees }
+  local rec = { src = "self", trees = trees, second = SecondTrees() }
   if not force and type(have) == "table" and have.src == "self" and Tal.Same(have, rec) and type(have.ts) == "number"
     and ns.Now() - have.ts < REFRESH then return end
   rec.ts = math.max(ns.Now(), type(have) == "table" and type(have.ts) == "number" and have.ts + 1 or 0)

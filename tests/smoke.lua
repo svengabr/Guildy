@@ -2900,6 +2900,20 @@ T.describe("Hall of Fame", function()
     T.eq(view.Reset:IsShown(), true)
     T.eq(view.OnlineCheck:IsShown(), true)
     T.truthy(view.Summary:GetText() ~= ns.L.MEMBERS_HINT, "the count again")
+    -- the count gives way to the filters: whole, numbers only, nothing
+    local summary, full = view.Summary, ns.L.SHOWN_COUNT:format(view.keptCount, view.memberCount)
+    local short = view.keptCount .. " / " .. view.memberCount
+    summary.GetStringWidth = function(self) return self:GetText() == full and 130 or self:GetText() == short and 55 or 0 end
+    view.Reset.GetLeft = function() return 700 end
+    for _, case in ipairs({ { 500, full }, { 600, short }, { 670, "" }, { 500, full } }) do
+      for _, check in ipairs({ view.FoldCheck, view.NoOfficerNoteCheck, view.NoNoteCheck }) do
+        check.Label.GetRight = function() return case[1] end
+      end
+      view:FitSummary()
+      T.eq(summary:GetText(), case[2])
+    end
+    summary.GetStringWidth, view.Reset.GetLeft = nil, nil
+    for _, check in ipairs({ view.FoldCheck, view.NoOfficerNoteCheck, view.NoNoteCheck }) do check.Label.GetRight = nil end
     view:StartDrag("move", "zone") -- nothing to drag outside customizing
     view:Track()
     T.eq(settings.memberOrder, nil)

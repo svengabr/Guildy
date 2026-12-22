@@ -456,6 +456,15 @@ function GE.MemberRole(m, classFile)
   return E.RoleOf(spec, classFile or (m and m.classFile))
 end
 
+-- The role of a member's second specialization where it is another one than role; nil when not known
+function GE.SecondRole(m, role)
+  local guild = ns.GuildData()
+  local tal = guild and type(guild.talents) == "table" and guild.talents[m.key] or nil
+  local spec = ns.Talents.DecideSecond(m.classFile, m.level, tal)
+  local second = spec and E.RoleOf(spec, m.classFile) or nil
+  return second ~= role and second or nil
+end
+
 -- Whether by may set the role of someone else for an event: an officer, or the event's creator or a
 -- moderator as the opened event names them
 function GE.RoleAllowed(by, _, eventKey)

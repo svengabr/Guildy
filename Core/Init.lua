@@ -92,6 +92,7 @@ local HANDLERS = {
   CHARACTER_POINTS_CHANGED = function() ns.GameTalents.OnPointsChanged() end,
   TRAIT_CONFIG_UPDATED = function() ns.GameTalents.OnPointsChanged() end, -- WoW Forever's trait talents
   TRAIT_CONFIG_LIST_UPDATED = function() ns.GameTalents.OnPointsChanged() end, -- the config is ready
+  ACTIVE_TALENT_GROUP_CHANGED = function() ns.GameTalents.OnPointsChanged() end, -- dual specialization
   UPDATE_MOUSEOVER_UNIT = function()
     ns.GameStats.TryUnit("mouseover")
     ns.GameBlacklist.OnUnit("mouseover", "seen")

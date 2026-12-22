@@ -869,3 +869,51 @@ T.describe("Own gear against a newer record of oneself", function()
     T.eq(w.errors, {})
   end)
 end)
+
+T.describe("Dual specialization on WoW Forever", function()
+  local HOLY = { 0, 0, 0, 0, 10, 10, 11, 0, 5, 5, 5, 5 }
+  local function Groups(w, count, active)
+    w.env.GetNumSpecGroups = function() return count end
+    w.env.C_SpecializationInfo = w.env.C_SpecializationInfo or {}
+    w.env.C_SpecializationInfo.GetActiveSpecGroup = function() return active end
+    w.env.C_SpecializationInfo.GetCombatConfigIDForSpecGroup = function(group) return group == active and 1280196 or 88 end
+  end
+
+  T.it("reads the points of the other group beside the active one and sends them", function()
+    local w = World()
+    TraitsByX(w, { [1280196] = FERAL, [88] = HOLY })
+    Groups(w, 2, 1)
+    w.ns.GuildData().talents = nil
+    w.ns.GameTalents.ReadOwn()
+    local rec = w.ns.GuildData().talents["ran fred"]
+    T.eq({ rec.trees, rec.second }, { { 7, 31, 0 }, { 0, 31, 20 } })
+    T.eq(w.ns.Talents.Wire(rec).d, { 0, 31, 20 })
+    T.eq(w.errors, {})
+  end)
+
+  T.it("has none without dual specialization, with an empty group or a secret answer", function()
+    for _, case in ipairs({ { 1, HOLY }, { 2, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } }, { "secret", HOLY } }) do
+      local w = World()
+      TraitsByX(w, { [1280196] = FERAL, [88] = case[2] })
+      Groups(w, case[1] == "secret" and w.SECRET or case[1], 1)
+      w.ns.GuildData().talents = nil
+      w.ns.GameTalents.ReadOwn()
+      local rec = w.ns.GuildData().talents["ran fred"]
+      T.eq({ rec.trees, rec.second }, { { 7, 31, 0 } })
+      T.eq(w.errors, {})
+    end
+  end)
+
+  T.it("names the second role only where it differs from the first", function()
+    local w = World()
+    local m = w.ns.Roster.Find("Makira Farron")
+    local book = { [m.key] = { ts = 1, src = "self", trees = { 51, 0, 0 }, second = { 0, 51, 0 } } }
+    w.ns.GuildData().talents = book
+    local GE = w.ns.GameEvents
+    T.eq({ GE.MemberRole(m), GE.SecondRole(m, GE.MemberRole(m)) }, { "heal", "tank" })
+    book[m.key].second = { 40, 11, 0 }
+    T.eq(GE.SecondRole(m, "heal"), nil)
+    book[m.key].second = nil
+    T.eq(GE.SecondRole(m, "heal"), nil)
+  end)
+end)

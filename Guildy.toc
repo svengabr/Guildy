@@ -59,6 +59,7 @@ Core\Ding.lua
 Core\Tenure.lua
 Core\Blacklist.lua
 Core\Events.lua
+Core\RaidHelper.lua
 Core\EventRoles.lua
 Core\GuildLog.lua
 Core\News.lua

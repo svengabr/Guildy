@@ -424,3 +424,45 @@ T.describe("Guild upgrades: no crafted piece stays waiting", function()
     T.eq(w.errors, {})
   end)
 end)
+
+T.describe("Gear written by tools/bnet-sync", function()
+  T.it("gets the missing item levels and the best item level once the warm-up is done", function()
+    local w = World()
+    local guild, GEAR = w.ns.GuildData(), w.ns.Stats.GEAR
+    local rec = guild.gear["au tsch"]
+    rec.src = "api"
+    local slots = {}
+    for slot, item in pairs(rec.items) do
+      item.l = 0
+      slots[#slots + 1] = slot
+    end
+    T.truthy(#slots > 0)
+    local member = w.ns.Store.Member(guild, "Au-Tsch")
+    member.stats = { ts = w.ns.Now(), src = "seen", v = { [GEAR.ILVL] = 123 }, months = {} }
+    T.eq(w.ns.Stats.GearLevel(member.stats.v), 123)
+    w.Warm()
+    T.eq(w.ns.GameGear.WarmDone(), true)
+    for _, slot in ipairs(slots) do
+      local info = w.ns.GameGear.CachedItemInfo(rec.items[slot].id)
+      T.eq(rec.items[slot].l, info and info.level or 0)
+    end
+    T.truthy((member.stats.v[GEAR.BEST] or 0) > 0, "the best item level is worked out")
+    T.eq(w.ns.Stats.GearLevel(member.stats.v), member.stats.v[GEAR.BEST])
+    T.eq(w.errors, {})
+  end)
+
+  T.it("shows the best item level from the stored levels as soon as the warm-up begins", function()
+    local w = World()
+    local guild, GEAR = w.ns.GuildData(), w.ns.Stats.GEAR
+    local member = w.ns.Store.Member(guild, "Au-Tsch")
+    member.stats = { ts = w.ns.Now(), src = "seen", v = { [GEAR.ILVL] = 123 }, months = {} }
+    guild.gear["au tsch"].src = "api"
+    guild.gear["au tsch"].claim = { ["1"] = { [990001] = { l = 63, n = 1 } } }
+    guild.gearBest = { ["au tsch"] = { [1] = { [990002] = { l = 65, n = 1 } } } }
+    w.ns.GameGear.WarmUp()
+    w.RunTimers(1)
+    T.eq(w.ns.GameGear.WarmDone(), false)
+    T.truthy((member.stats.v[GEAR.BEST] or 0) > 0, "before the walk is over")
+    T.eq(w.errors, {})
+  end)
+end)
