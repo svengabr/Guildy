@@ -512,8 +512,9 @@ end
 -- An offer counts when it fits the slot, level, armour and binding, its requirements are met and it beats
 -- the worn piece's score by MIN_RATIO and MIN_SCORE; with a weak profile and no spec weights (fewer than STRONG_ITEMS pieces with
 -- stats) instead when its top primary stat is the worn piece's (empty slot: the profile's) and its level is
--- MIN_GAIN higher. Returns rows { { slot, itemID, quality, have, offer, gain, diff, makers = { { key, skillLine,
--- online } } } } (at most MAX_ROWS, largest gain first, one per slot), missing { itemID } (info or stats
+-- MIN_GAIN higher. Returns rows { { slot, itemID, quality, have, offer, gain, percent, rated, diff, makers = { { key,
+-- skillLine, online } } } } (at most MAX_ROWS, largest gain first, one per slot; rated: by score, not by item level;
+-- percent: how much higher the score is than the worn piece's, nil when that has none), missing { itemID } (info or stats
 -- not loaded yet, or the tooltip of a piece that would be taken) and unknown (true when a slot with crafted
 -- pieces for it was skipped because its worn piece's stats cannot be known). A tooltip is read only for a piece that
 -- would be taken (better than the best so far): its requirements decide then.
@@ -712,6 +713,9 @@ function Upgrades.ForIndex(member, gearRec, index, itemInfo, game, trace)
     local info = entry.info
     local row = { slot = slot, itemID = entry.itemID, quality = info.quality, have = bestHave[slot], offer = info.level,
       gain = bestGain[slot], diff = Upgrades.Diff(game.stats(entry.itemID), wornStats[slot], weights), makers = {} }
+    row.rated = strong
+    local before = bestScore[slot] - bestGain[slot]
+    if strong and before > 0 then row.percent = math.floor(bestGain[slot] / before * 100 + 0.5) end
     local sorted = {}
     for _, m in ipairs(entry.makers) do
       if m.key ~= memberKey then sorted[#sorted + 1] = m end

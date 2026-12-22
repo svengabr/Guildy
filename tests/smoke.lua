@@ -4621,6 +4621,36 @@ T.describe("Upgrades from the guild on the character page", function()
     T.eq(errors, {})
   end)
 
+  T.it("shows how much better the stats are, not a minus, for a better piece of a lower item level", function()
+    local restore = Stubs()
+    local guild, real = ns.GuildData(), ns.Upgrades.ForIndex
+    guild.gear["au tsch"] = { ts = ns.Now(), src = "seen", items = { [6] = { id = 7000, e = 0, s = 0, l = 60, q = 2 } } }
+    guild.members["makira farron"].profs[197] = { ts = ns.Now(), src = "relay", rank = 250, max = 300, recipes = { 99001 } }
+    env.GuildyDB.craftItems = { [99001] = 50001 }
+    local percent = 14
+    ns.Upgrades.ForIndex = function()
+      return { { slot = 6, itemID = 50001, quality = 3, have = 60, offer = 58, gain = 5, percent = percent, rated = true,
+        makers = { { key = "makira farron", skillLine = 197 } } } }, {}
+    end
+    local function Shown()
+      ns.UI.ShowMember(ns.Roster.Find("Makira Farron"))
+      guild.gear["au tsch"].ts = guild.gear["au tsch"].ts + 1
+      ns.UI.ShowMember(ns.Roster.Find("Au Tsch"))
+      return ns.UI.MemberPage().Upgrades.Rows[1]
+    end
+    local row = Shown()
+    T.eq(row.Gain:GetText(), L.UPGRADE_PERCENT:format(14))
+    T.eq(row.GainSub:GetText(), L.UPGRADE_GAIN:format("60", 58))
+    T.eq(row.percent, 14)
+    percent = nil -- (the worn piece has no rated stats)
+    T.eq(Shown().Gain:GetText(), L.UPGRADE_BETTER)
+    ns.Upgrades.ForIndex = real
+    restore()
+    guild.members["makira farron"].profs[197] = nil
+    env.GuildyDB.craftItems = {}
+    T.eq(errors, {})
+  end)
+
   T.it("shows the gain big and the levels small under it", function()
     local restore = Stubs()
     local guild = ns.GuildData()

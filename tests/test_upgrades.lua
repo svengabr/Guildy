@@ -59,6 +59,25 @@ T.describe("Upgrades", function()
     T.eq(missing, {})
   end)
 
+  T.it("says how much better the stats are, also for a piece of a lower item level", function()
+    INFO[506] = { equipLoc = "INVTYPE_WAIST", level = 45, reqLevel = 40, classID = 4, subclassID = 1, bind = 2, quality = 3 }
+    STATS[506] = { [INT] = 12 }
+    local weights = { [INT] = 1 }
+    local member = { key = "me", level = 52, classFile = "MAGE", weights = weights }
+    local gear = caster({ [6] = item(507, 47) })
+    STATS[507] = { [INT] = 10 }
+    local row = For(member, gear, { maker("tailor", { 9001 }) }, { [9001] = 506 })[1]
+    T.eq({ row.have, row.offer, row.percent, row.rated }, { 47, 45, 20, true })
+    -- nothing to compare with: an empty slot, a worn piece without rated stats
+    T.eq(For(member, { items = {} }, { maker("tailor", { 9001 }) }, { [9001] = 506 })[1].percent, nil)
+    STATS[507] = { [SPI] = 10 }
+    T.eq(For(member, gear, { maker("tailor", { 9001 }) }, { [9001] = 506 })[1].percent, nil)
+    -- a weak profile chooses by item level: no percentage
+    local weak = For(MEMBER, { items = { [6] = item(1, 47) } }, { maker("tailor", { 9001 }) }, { [9001] = 500 })[1]
+    T.eq({ weak.offer, weak.percent, weak.rated }, { 58, nil, false })
+    INFO[506], STATS[506], STATS[507] = nil, nil, nil
+  end)
+
   T.it("needs a clearly better score, not a higher item level", function()
     local makers = { maker("tailor", { 9002, 9003 }) }
     -- 502 has the worn waist's stats at a higher level: no gain, not offered

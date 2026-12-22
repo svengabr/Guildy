@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Changed: "Upgrades from the guild" on the character page now shows in percent how much better a piece's stats are
+  for the member's spec. Until now the big number was the difference in item level, so a better piece of a lower
+  level stood there with a green minus. The item levels are still under it.
+
 ## 1.38.0
 
 - New: your guild's own chat channels in the Chat tab. Channels you joined with /join, an in-character channel

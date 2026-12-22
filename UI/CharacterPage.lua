@@ -875,17 +875,21 @@ local function Build()
     tip:SetOwner(self, "ANCHOR_RIGHT")
     tip:SetHyperlink("item:" .. itemID)
     local text = ns.Upgrades.DiffText(row.diff, ns.GameGear.StatName)
-    if text then
+    if text or row.percent then
       tip:AddLine(" ")
       tip:AddLine(L.UPGRADE_COMPARE, W.GOLD[1], W.GOLD[2], W.GOLD[3])
-      tip:AddLine(text, 1, 1, 1, true)
+      -- what the big percentage says, and for which spec it holds
+      if row.percent then
+        tip:AddLine(L.UPGRADE_SCORE:format(row.percent) .. " (" .. (upgrades.Basis:GetText() or "") .. ")", 0.3, 0.9, 0.3, true)
+      end
+      if text then tip:AddLine(text, 1, 1, 1, true) end
     end
     tip:Show()
     local m = page.member
     UI.ItemTips.Worn(worn, tip, m and m.name, row.worn)
   end
   -- a block per piece: the icon in its quality border, the item name over slot and makers, the gain
-  -- big at the right over the levels it is made of
+  -- big at the right over the item levels
   for i = 1, ns.Upgrades.MAX_ROWS do
     local row = ns.CreateFrame("Frame", nil, upgrades)
     row:SetHeight(UPGRADE_H)
@@ -1758,9 +1762,12 @@ local function Build()
         line.Icon:Show()
         line.Border:SetColorTexture(color[1], color[2], color[3], 1)
         local have = row.have or 0
-        -- the item level difference stays the big number; a better piece may also be of a lower level
+        -- how much better its stats are is the big number: a better piece may be of a lower item level. The levels
+        -- only where they made the choice (no rating) or there is nothing to compare with (an empty slot)
         local levels = row.offer - have
-        line.Gain:SetText(levels > 0 and ("+" .. levels) or levels < 0 and ("−" .. -levels) or "±0")
+        line.percent = row.percent
+        line.Gain:SetText(row.percent and L.UPGRADE_PERCENT:format(row.percent) or levels > 0 and ("+" .. levels)
+          or L.UPGRADE_BETTER)
         line.GainSub:SetText(have > 0 and L.UPGRADE_GAIN:format(tostring(have), row.offer) or L.UPGRADE_EMPTY)
         local gainW = math.ceil(math.max(TextWidth(line.Gain), TextWidth(line.GainSub)))
         local x0 = UPGRADE_ICON + 8
@@ -1770,7 +1777,7 @@ local function Build()
         MakerLine(line, row, x0, width)
         line:Show()
       else
-        line.itemID, line.diff, line.worn = nil, nil, nil
+        line.itemID, line.diff, line.worn, line.percent = nil, nil, nil, nil
         line:Hide()
       end
     end
