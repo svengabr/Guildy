@@ -12,6 +12,7 @@ local floor = math.floor
 Events.TYPES = { "raid", "dungeon", "pvp", "meeting", "other" }
 Events.LEAD = 30       -- minutes before the start the reminder comes (Blizzard's event has no field for it)
 Events.TITLE_MAX = 31  -- the calendar's title length
+Events.DESC_MAX = 255
 Events.POST_ROOM = 25  -- the reminder is posted in guild chat only while at least this many minutes are left
 
 -- Enum.CalendarEventType: Raid 0, Dungeon 1, PvP 2, Meeting 3, Other 4, HeroicDeprecated 5
@@ -93,13 +94,58 @@ function Events.Answer(status)
   return ANSWERS[status] or "open"
 end
 
-function Events.Counts(invites)
+-- The first count letters of a text (UTF-8)
+function Events.Letters(text, count)
+  local n = 0
+  for i = 1, #text do
+    local byte = text:byte(i)
+    if byte < 128 or byte >= 192 then
+      n = n + 1
+      if n > count then return text:sub(1, i - 1) end
+    end
+  end
+  return text
+end
+
+-- Older events also have auto-approval off, so use a marker.
+local REVIEW = "[Guildy:R]"
+local LEGACY_REVIEW = "[Guildy: Confirmation required]"
+
+function Events.Description(text, review)
+  text = text or ""
+  if not review then return text end
+  local description = REVIEW .. (text ~= "" and "\n" .. text or "")
+  if Events.Letters(description, Events.DESC_MAX) ~= description then return nil end
+  return description
+end
+
+function Events.ReadDescription(text)
+  text = text or ""
+  local first = text:match("^[^\n]*")
+  if first == REVIEW or first == LEGACY_REVIEW then return text:sub(#first + 2), true end
+  return text, false
+end
+
+Events.CONFIRMED, Events.STANDBY = 3, 5
+
+function Events.Pending(status)
+  return status == 1 or status == 6 -- Available or Signed up
+end
+
+function Events.Counts(invites, review)
   local counts = { yes = 0, maybe = 0, no = 0, open = 0 }
+  if review then counts.pending = 0 end
   for _, invite in ipairs(invites or {}) do
     local answer = counts[invite.answer] and invite.answer or "open"
+    if review and Events.Pending(invite.status) then answer = "pending" end
     counts[answer] = counts[answer] + 1
   end
   return counts
+end
+
+-- Match invitations by title and server time.
+function Events.InvitationRef(title, stamp)
+  return ("%s (%04d-%02d-%02d %02d:%02d)"):format(title, Events.Civil(stamp))
 end
 
 -- true, or nil and "name" | "past"

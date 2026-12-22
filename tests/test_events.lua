@@ -38,6 +38,48 @@ T.describe("Events", function()
       { yes = 2, maybe = 1, no = 1, open = 1 })
   end)
 
+  T.it("keeps an opt-in confirmation notice separate from the description", function()
+    for _, text in ipairs({ "", "Be ready\nat the gate", "  Привіт  ", "ordinary [Guildy: Confirmation required]" }) do
+      T.eq({ E.ReadDescription(E.Description(text, true)) }, { text, true })
+      T.eq({ E.ReadDescription(E.Description(text, false)) }, { text, false })
+    end
+    local room = E.DESC_MAX - #E.Description("a", true) + 1
+    T.eq(#E.Description(string.rep("a", room), true), E.DESC_MAX)
+    T.eq(E.Description(string.rep("a", room) .. "b", true), nil)
+    T.eq(E.Description(string.rep("a", E.DESC_MAX), false), string.rep("a", E.DESC_MAX))
+  end)
+
+  T.it("writes the short marker and recognizes either marker only as the entire first line", function()
+    T.eq(E.Description("", true), "[Guildy:R]")
+    T.eq(E.Description("Raid", true), "[Guildy:R]\nRaid")
+    for _, marker in ipairs({ "[Guildy:R]", "[Guildy: Confirmation required]" }) do
+      T.eq({ E.ReadDescription(marker) }, { "", true })
+      local text, review = E.ReadDescription(marker .. "\nRaid\nBring water")
+      T.eq({ text, review }, { "Raid\nBring water", true })
+      T.eq(E.Description(text, review), "[Guildy:R]\nRaid\nBring water")
+      for _, ordinary in ipairs({ marker .. " Raid", "Raid\n" .. marker }) do
+        T.eq({ E.ReadDescription(ordinary) }, { ordinary, false })
+      end
+    end
+  end)
+
+  T.it("counts UTF-8 letters including the confirmation notice and newline", function()
+    local room = E.DESC_MAX - #E.Description("", true) - 1
+    T.eq(room, 244)
+    for _, letter in ipairs({ "Ж", "한", "🌙" }) do
+      local text = string.rep(letter, room)
+      T.eq({ E.ReadDescription(E.Description(text, true)) }, { text, true })
+      T.eq(E.Description(text .. letter, true), nil)
+    end
+  end)
+
+  T.it("counts only confirmed players toward a reviewed roster", function()
+    local invites = {}
+    for status = 0, 8 do invites[#invites + 1] = { status = status, answer = E.Answer(status) } end
+    T.eq(E.Counts(invites, true), { yes = 1, pending = 2, maybe = 2, no = 2, open = 2 })
+    T.eq(E.Counts(invites, false), { yes = 3, maybe = 2, no = 2, open = 2 })
+  end)
+
   T.it("is due 30 minutes before the start, until it starts", function()
     local start = E.Stamp(2026, 12, 4, 20, 0)
     T.eq(E.Due(start, start - 31), nil)
