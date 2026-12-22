@@ -1,10 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.39.0
 
+- New: take over events from the Discord bot Raid-Helper. "Raid-Helper..." in the form for a new event shows the
+  address of the event's page; copy that page from your browser, paste it, and title, date, time and description
+  are filled in, in your own time zone. Thanks to BenchTHv for the idea!
+- New: events can require confirmation. Members sign up as usual, and only players an event editor confirms count
+  toward the roster. "Invite" on a saved event whispers a guild member or sends a calendar invitation to a guest
+  outside the guild. Thanks to DeniedWorks for building it!
+- New: the Role column shows both roles of members with dual specialization, the active one first. The game tells
+  the second specialization only to the player themselves, so it appears for members who use Guildy 1.39.0 or
+  newer. Thanks to theAnton81 for the idea!
 - Changed: "Upgrades from the guild" on the character page now shows in percent how much better a piece's stats are
   for the member's spec. Until now the big number was the difference in item level, so a better piece of a lower
   level stood there with a green minus. The item levels are still under it.
+- Fixed: in a narrow window the count of shown members no longer lies over "Fold alts" in the members list.
+- Fixed: item levels that came from the Battle.net API stayed at 0 where the API has none, and the member's item
+  level stayed too low. Guildy now fills both in from the game shortly after login.
 
 ## 1.38.0
 
