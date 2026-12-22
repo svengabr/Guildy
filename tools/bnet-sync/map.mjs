@@ -106,8 +106,50 @@ export function updateGear(guild, key, record) {
   // stats came later), never a member's own or seen reading
   if (typeof stored === 'number' && stored === record.ts
     && (have.get('src') !== 'api' || detail(have) >= detail(record))) return false
-  book.set(key, toLua(record))
+  const next = toLua(record)
+  // the best items the member's own Guildy sent (Core/Gear.lua, rec.claim) stay, as in Gear.Merge
+  const claim = have instanceof LuaTable ? have.get('claim') : undefined
+  if (claim instanceof LuaTable) next.set('claim', claim)
+  book.set(key, next)
   return true
+}
+
+// Calls visit(itemID, item) for every item table in the guilds' gear (guild.gear)
+function eachGearItem(db, visit) {
+  const guilds = db?.get?.('guilds')
+  for (const guildKey of guilds instanceof LuaTable ? guilds.keys() : []) {
+    const book = guilds.get(guildKey)?.get?.('gear')
+    for (const key of book instanceof LuaTable ? book.keys() : []) {
+      const items = book.get(key)?.get?.('items')
+      // (the game writes the first slots without keys)
+      for (const item of items instanceof LuaTable ? [...items.arr, ...items.hash.values()] : []) {
+        if (item instanceof LuaTable && Number.isInteger(item.get('id'))) visit(item.get('id'), item)
+      }
+    }
+  }
+}
+
+// Map of itemID -> item level as Guildy read it in the game (every level above 0 in the guilds' gear; the
+// highest where readings differ)
+export function knownLevels(db) {
+  const levels = new Map()
+  eachGearItem(db, (id, item) => {
+    const l = item.get('l')
+    if (Number.isInteger(l) && l > (levels.get(id) ?? 0)) levels.set(id, l)
+  })
+  return levels
+}
+
+// Fills the level 0 earlier runs stored (the API left it out) from levels; the number of items filled
+export function repairLevels(db, levels) {
+  let filled = 0
+  eachGearItem(db, (id, item) => {
+    if (item.get('l') === 0 && levels.has(id)) {
+      item.set('l', levels.get(id))
+      filled++
+    }
+  })
+  return filled
 }
 
 // How many worn items of a gear record (Lua table or plain object) carry bonus IDs or stored stats
@@ -621,9 +663,12 @@ export function classSpecs(body) {
 // listing only the trees with points. Each is placed by its specialization ID in the class's tab order
 // (specs: classSpecs of the class), a missing tree counts 0. Without specs the trees are placed by the names
 // Guildy knows for the class (known: three names in the response's language), else nothing is taken.
-export function talentTrees(response, known = null, specs = null) {
+// second: the group that is not active (dual specialization), null unless one of exactly two is marked active.
+export function talentTrees(response, known = null, specs = null, second = false) {
   const groups = Array.isArray(response?.specialization_groups) ? response.specialization_groups : []
-  const group = groups.find(g => g?.is_active) ?? groups[0]
+  const active = groups.find(g => g?.is_active)
+  if (second && !(active && groups.length === 2)) return null
+  const group = second ? groups.find(g => g !== active) : active ?? groups[0]
   const list = Array.isArray(group?.specializations) ? group.specializations : null
   if (!list || list.length > 3) return null
   const points = s => Number.isInteger(s?.spent_points) ? s.spent_points
@@ -650,7 +695,8 @@ export function talentTrees(response, known = null, specs = null) {
 }
 
 // Core/Talents.lua's record: { ts, src: 'api', trees, spec? }, null without three valid trees; spec is the
-// specialization ID of the tree with the most points (the first of a tie), left out without points
+// specialization ID of the tree with the most points (the first of a tie), left out without points; second the
+// points of the other talent group, left out when there is none or it is empty
 export function talentRecord(response, ts, known = null, specs = null) {
   const found = talentTrees(response, known, specs)
   if (!found || !found.trees.every(p => Number.isInteger(p) && p >= 0 && p <= MAX_TREE_POINTS)) return null
@@ -658,17 +704,27 @@ export function talentRecord(response, ts, known = null, specs = null) {
   const top = Math.max(...found.trees)
   const spec = top > 0 ? found.ids?.[found.trees.indexOf(top)] : null
   if (Number.isInteger(spec) && spec > 0) rec.spec = spec
+  const second = talentTrees(response, known, specs, true)?.trees
+  if (second?.every(p => Number.isInteger(p) && p >= 0 && p <= MAX_TREE_POINTS) && second.some(p => p > 0)) rec.second = second
   return rec
 }
 
-// Writes record into guild.talents[key] when it is newer than what is there; true when written
+// Writes record into guild.talents[key] when it is newer than what is there; true when written. With the same
+// active points a second group is only ever added: to a stored record without one, or kept from it.
 export function updateTalents(guild, key, record) {
   if (!record) return false
   const book = guild.table('talents')
   const have = book.get(key)
   const stored = have instanceof LuaTable ? have.get('ts') : undefined
-  if (typeof stored === 'number' && stored >= record.ts) return false
-  book.set(key, toLua(record))
+  const list = name => { const t = have instanceof LuaTable ? have.get(name) : null; return t instanceof LuaTable ? t.arr : null }
+  const same = String(list('trees')) === String(record.trees)
+  if (typeof stored === 'number' && stored >= record.ts) {
+    if (!same || !record.second || list('second')) return false
+    have.set('second', toLua(record.second))
+    return true
+  }
+  const kept = same && !record.second ? list('second') : null
+  book.set(key, toLua(kept ? { ...record, second: [...kept] } : record))
   return true
 }
 

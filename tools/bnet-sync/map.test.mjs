@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LuaTable, toLua } from './lua.mjs'
-import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, BOOK_SKILLS, GEAR, nameKey, slugOf, guildSlug, monthKey, gearRecord, updateGear, enchantTexts, craftItems, talentTrees, talentRecord, classSpecs, staticNamespaceOf, updateTalents, talentNames, knownTreeNames, CLASS_FILES, treeNamesLua, TREE_LOCALES } from './map.mjs'
+import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, BOOK_SKILLS, GEAR, nameKey, slugOf, guildSlug, monthKey, gearRecord, updateGear, knownLevels, repairLevels, enchantTexts, craftItems, talentTrees, talentRecord, classSpecs, staticNamespaceOf, updateTalents, talentNames, knownTreeNames, CLASS_FILES, treeNamesLua, TREE_LOCALES } from './map.mjs'
 
 const item = (slot, level, quality, inv = slot) => ({ slot: { type: slot }, level: { value: level }, quality: { type: quality }, inventory_type: { type: inv } })
 
@@ -531,7 +531,7 @@ test('talentTrees falls back to the tree names Guildy knows only without the cla
 })
 
 test('talentRecord mirrors Core/Talents.lua and the trees decide the spec there', () => {
-  assert.deepEqual(talentRecord(specializations([0, 31, 20]), 1800000000, null, DRUID_SPECS), { ts: 1800000000, src: 'api', trees: [0, 31, 20], spec: 134 })
+  assert.deepEqual(talentRecord(specializations([0, 31, 20]), 1800000000, null, DRUID_SPECS), { ts: 1800000000, src: 'api', trees: [0, 31, 20], spec: 134, second: [51, 0, 0] })
   assert.equal(talentRecord(specializations([0, 101, 0]), 1, null, DRUID_SPECS), null) // more than a tree can hold
   assert.equal(talentRecord({}, 1), null)
 })
@@ -556,6 +556,59 @@ test('updateTalents writes only a newer record', () => {
   assert.equal(updateTalents(guild, 'au tsch', { ...rec, ts: 100 }), false)
   assert.equal(updateTalents(guild, 'au tsch', { ...rec, ts: 101 }), true)
   assert.equal(updateTalents(guild, 'au tsch', null), false)
+})
+
+test('talentRecord takes the group that is not active as the second one', () => {
+  assert.deepEqual(talentRecord(specializations([0, 31, 20]), 1, null, DRUID_SPECS).second, [51, 0, 0])
+  const empty = specializations([0, 31, 20])
+  empty.specialization_groups[0].specializations = []
+  assert.equal('second' in talentRecord(empty, 1, null, DRUID_SPECS), false)
+  const single = specializations([0, 31, 20])
+  single.specialization_groups.shift()
+  assert.equal('second' in talentRecord(single, 1, null, DRUID_SPECS), false)
+  const unmarked = specializations([0, 31, 20])
+  for (const g of unmarked.specialization_groups) delete g.is_active
+  assert.equal('second' in talentRecord(unmarked, 1, null, DRUID_SPECS), false)
+})
+
+test('updateTalents adds or keeps the second group while the active points are the same', () => {
+  const guild = new LuaTable()
+  const plain = { ts: 100, src: 'api', trees: [0, 31, 20] }
+  const second = () => guild.get('talents').get('x').get('second')?.arr
+  updateTalents(guild, 'x', plain)
+  assert.equal(updateTalents(guild, 'x', { ...plain, second: [51, 0, 0] }), true) // same login, now with it
+  assert.deepEqual(second(), [51, 0, 0])
+  assert.equal(updateTalents(guild, 'x', { ...plain, second: [51, 0, 0] }), false)
+  assert.equal(updateTalents(guild, 'x', { ...plain, ts: 200 }), true)
+  assert.deepEqual(second(), [51, 0, 0])
+  assert.equal(updateTalents(guild, 'x', { ...plain, ts: 150, trees: [51, 0, 0], second: [0, 31, 20] }), false) // older
+  assert.equal(updateTalents(guild, 'x', { ...plain, ts: 300, trees: [0, 0, 51] }), true)
+  assert.equal(second(), undefined)
+})
+
+test('updateGear keeps the best items the member sent about themselves', () => {
+  const guild = toLua({ gear: { a: { ts: 1, src: 'self', items: { 1: { id: 10, l: 65 } }, claim: { ring: { 77: { l: 65, n: 1 } } } } } })
+  assert.equal(updateGear(guild, 'a', { ts: 2, src: 'api', items: { 1: { id: 11, l: 60 } } }), true)
+  const rec = guild.get('gear').get('a')
+  assert.equal(rec.get('src'), 'api')
+  assert.equal(rec.get('claim').get('ring').get(77).get('l'), 65)
+})
+
+test('knownLevels and repairLevels fill the levels the API left out from the gear read in the game', () => {
+  const db = toLua({ guilds: { g: { gear: {
+    a: { ts: 1, src: 'self', items: { 1: { id: 10, l: 65 }, 2: { id: 11, l: 60 } } },
+    b: { ts: 2, src: 'api', items: { 1: { id: 10, l: 0 }, 2: { id: 12, l: 0 } } },
+  } } } })
+  const levels = knownLevels(db)
+  assert.deepEqual([...levels].sort((x, y) => x[0] - y[0]), [[10, 65], [11, 60]])
+  assert.equal(repairLevels(db, levels), 1)
+  const items = db.get('guilds').get('g').get('gear').get('b').get('items')
+  assert.deepEqual([items.get(1).get('l'), items.get(2).get('l')], [65, 0]) // never guessed
+  assert.equal(repairLevels(toLua({}), levels), 0)
+  // as the game writes it: the first slots without keys
+  const saved = toLua({ guilds: { g: { gear: { a: { items: [{ id: 10, l: 65 }, { id: 11, l: 0 }] }, b: { items: { 5: { id: 11, l: 60 } } } } } } })
+  assert.equal(knownLevels(saved).get(10), 65)
+  assert.equal(repairLevels(saved, knownLevels(saved)), 1)
 })
 
 test('talentNames keeps the trees names per class, in the client language only', () => {

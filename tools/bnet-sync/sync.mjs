@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parse, serialize, LuaTable } from './lua.mjs'
 import * as log from './log.mjs'
-import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, translate, BOOK_SKILLS, EN_PROFESSIONS, nameKey, slugOf, guildSlug, toBytes, fromBytes, gearRecord, updateGear, enchantTexts, craftItems, talentRecord, talentTrees, classSpecs, staticNamespaceOf, updateTalents, talentNames, knownTreeNames, CLASS_FILES } from './map.mjs'
+import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, translate, BOOK_SKILLS, EN_PROFESSIONS, nameKey, slugOf, guildSlug, toBytes, fromBytes, gearRecord, updateGear, enchantTexts, craftItems, talentRecord, talentTrees, classSpecs, staticNamespaceOf, updateTalents, knownLevels, repairLevels, talentNames, knownTreeNames, CLASS_FILES } from './map.mjs'
 
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
@@ -165,7 +165,8 @@ function specsOfClass(classId) {
   return specLookups.get(classId)
 }
 
-// Item levels the /equipment answer leaves out (it does for some characters, seen 2026-12-08): looked up in
+// Item levels the /equipment answer leaves out (it does for some characters, seen 2026-12-08): taken from the
+// gear Guildy read in the game (WoW Forever's new items are in no item data), else looked up in
 // the game version's static item data, else in Classic's (WoW Forever's own lacks many items; Classic's level
 // can be one or two off, so it only stands in where the answer has none). Kept in out/, levels never change.
 const LEVELS_FILE = join(dirname(NAMES_FILE), 'item-levels.json')
@@ -173,7 +174,10 @@ const itemLevels = new Map(existsSync(LEVELS_FILE)
   ? Object.entries(JSON.parse(readFileSync(LEVELS_FILE, 'utf8'))).map(([id, level]) => [Number(id), level]) : [])
 const levelLookups = new Map()
 let levelsLooked = 0
+const gameLevels = knownLevels(db)
+repairLevels(db, gameLevels)
 function itemLevel(id, namespace) {
+  if (gameLevels.has(id)) return Promise.resolve(gameLevels.get(id))
   if (itemLevels.has(id)) return Promise.resolve(itemLevels.get(id))
   if (!levelLookups.has(id)) {
     levelLookups.set(id, (async () => {
@@ -204,7 +208,7 @@ async function fillLevels(equipment) {
 
 accessToken = await token()
 const now = Math.floor(Date.now() / 1000)
-const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0, left: 0, empty: [], bookCandidates: 0, gear: 0, talents: 0, ranks: 0, missing: [], failed: [], noLevel: [], filled: 0 }
+const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0, left: 0, empty: [], bookCandidates: 0, gear: 0, talents: 0, second: 0, ranks: 0, missing: [], failed: [], noLevel: [], filled: 0 }
 const notes = [] // remarks found on the way, shown with the result
 log.section('Gilden')
 let rankShapeShown = false
@@ -266,7 +270,9 @@ for (const guildKey of db.get('guilds').keys()) {
         const tabs = await specsOfClass(classId)
         // the names Guildy knows only stand in when the class's list could not be had
         const known = tabs ? null : knownTreeNames(db, classFile, CLIENT_LOCALE)
-        if (updateTalents(guild, key, talentRecord(specs, ts, known, tabs))) totals.talents++
+        const talents = talentRecord(specs, ts, known, tabs)
+        if (updateTalents(guild, key, talents)) totals.talents++
+        if (talents?.second) totals.second++
         const found = talentTrees(specs, known, tabs)
         if (found) talentNames(db, classFile, found.names, CLIENT_LOCALE)
       }
@@ -335,7 +341,7 @@ log.row('Statistiken & Ausrüstung', totals.stats, 'aktualisiert')
 log.row('Ausrüstung Stück für Stück', totals.gear, 'Charaktere')
 if (totals.filled) log.row('Item-Level nachgeschlagen', totals.filled, `Charaktere, deren Ausrüstung ohne Level kam · ${levelsLooked} Gegenstände neu`)
 log.row('Berufe', totals.profs, 'aktualisiert')
-log.row('Talente', totals.talents, 'aktualisiert')
+log.row('Talente', totals.talents, `aktualisiert, ${totals.second} Charaktere mit zweiter Skillung`)
 log.row('PvP-Rang', totals.ranks, `von ${totals.members} gefunden`)
 log.row('Neu aus dem Roster', totals.added)
 log.row('Verzauberungstexte', enchants)
