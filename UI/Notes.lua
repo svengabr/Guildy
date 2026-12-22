@@ -591,11 +591,11 @@ end
 -- ticked there (CommunitiesMemberListMixin:ShouldShowOfflinePlayers): no row, nothing to pick, and
 -- Blizzard's member panel never showed for them (reported 2026-11-16). Its list reads that setting
 -- from the cvar once, when Blizzard_Communities loads (on demand, after Guildy): set before that, it
--- is Blizzard's own untainted value. Guildy writes nothing of Blizzard's list.
+-- is Blizzard's own untainted value. Guildy writes nothing of Blizzard's list. Where another addon loaded
+-- Blizzard_Communities first, the value is stored all the same and counts from the next login on.
 do
-  local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
   local set = (C_CVar and C_CVar.SetCVar) or rawget(_G, "SetCVar")
-  if set and not (loaded and loaded("Blizzard_Communities")) then pcall(set, "communitiesShowOffline", "1") end
+  if set then pcall(set, "communitiesShowOffline", "1") end
 end
 
 -- Guildy's look on Blizzard's panel and note dialog -------------------------------------------------
@@ -795,6 +795,51 @@ end
 
 local Undock -- (below)
 
+-- The player's own note (Core/MyNotes.lua) in a box of Guildy's under Blizzard's panel, which knows only
+-- the public and the officer note: a click on it edits it
+local NOTE_GAP, NOTE_INSET, NOTE_HEIGHT = 6, 10, 72
+local ownNote
+
+local function FillOwnNote()
+  if not (ownNote and shown) then return end
+  local L = ns.L
+  local text = ns.MyNotes.Get(ns.DB(), shown.key) or ""
+  ownNote.Text:SetText(text)
+  ownNote.Heading:SetText(text ~= "" and L.MY_NOTE
+    or (L.MY_NOTE .. "  |cff8f8268" .. L.NOTE_CLICK_TO_WRITE .. "|r"))
+end
+
+local function ShowOwnNote(detail)
+  if not ownNote then
+    ownNote = W.Box(Host())
+    ownNote:SetIgnoreParentAlpha(true) -- (Blizzard's window is see-through while Guildy shows)
+    ownNote:SetHeight(NOTE_HEIGHT)
+    ownNote:EnableMouse(true)
+    ownNote.Heading = W.Text(ownNote, "GameFontNormalSmall")
+    ownNote.Heading:SetPoint("TOPLEFT", NOTE_INSET, -NOTE_INSET)
+    ownNote.Heading:SetPoint("RIGHT", -NOTE_INSET, 0)
+    ownNote.Heading:SetJustifyH("LEFT")
+    ownNote.Heading:SetWordWrap(false)
+    ownNote.Heading:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3])
+    ownNote.Text = W.Text(ownNote, "GameFontHighlightSmall")
+    ownNote.Text:SetPoint("TOPLEFT", ownNote.Heading, "BOTTOMLEFT", 0, -4)
+    ownNote.Text:SetPoint("BOTTOMRIGHT", -NOTE_INSET, NOTE_INSET)
+    ownNote.Text:SetJustifyH("LEFT")
+    ownNote.Text:SetJustifyV("TOP")
+    ownNote:SetScript("OnMouseUp", function() if shown then UI.EditMyNote(shown) end end)
+    ownNote:SetScript("OnEnter", function(self) self.Heading:SetTextColor(1, 1, 1) end)
+    ownNote:SetScript("OnLeave", function(self) self.Heading:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3]) end)
+    _G.GuildyPanelNote = ownNote
+  end
+  ownNote:ClearAllPoints()
+  ownNote:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -NOTE_GAP)
+  ownNote:SetPoint("TOPRIGHT", detail, "BOTTOMRIGHT", 0, -NOTE_GAP)
+  ownNote:SetFrameLevel(detail:GetFrameLevel() or 1)
+  FillOwnNote()
+  ownNote:Show()
+end
+ns.On("MYNOTE", FillOwnNote)
+
 -- Blizzard's panel shows someone else now (its own list, a guild change) or closed
 local hookedDetail = false
 local function HookDetail()
@@ -810,6 +855,7 @@ function Undock()
   -- panel never stays half shown after a fight)
   if not docked or not detail then return end
   docked = false
+  if ownNote then ownNote:Hide() end
   UnskinDetail()
   detail:SetIgnoreParentAlpha(false)
   Restore(detail)
@@ -840,6 +886,7 @@ local function Dock()
   detail:ClearAllPoints()
   detail:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, top - 60)
   SkinDetail()
+  ShowOwnNote(detail)
   HookDetail()
 end
 

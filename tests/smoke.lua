@@ -2770,6 +2770,8 @@ T.describe("Hall of Fame", function()
     ns.UI.SelectTab("members")
     local view = ns.UI.TabView("members")
     local settings = ns.Settings()
+    view.Header:SetWidth(1108) -- (as wide as in Guildy's window)
+    view:Refresh()
     local function Shown()
       local keys = {}
       for _, column in ipairs(view.shown) do keys[#keys + 1] = column.key end
@@ -2808,6 +2810,10 @@ T.describe("Hall of Fame", function()
     view:ToggleColumn("role")
     T.truthy(Shown():find("class role rank ", 1, true), Shown())
     T.eq(view.AddColumn:IsShown(), false) -- nothing is hidden: nothing to add
+    -- every column, more than the window has room for: none reaches the + (its 24 pixels at the right
+    -- edge; Nyxi, 2026-12-22)
+    local lastShown = view.shown[#view.shown]
+    T.truthy(lastShown.x + ns.Columns.LAST_WIDTH <= 1108 - 26, "the last column starts at " .. lastShown.x)
     view:ToggleColumn("role")
     view:ToggleColumn("main")
     view:ToggleColumn("myNote")
@@ -5964,6 +5970,18 @@ T.describe("The hero card and the column on the character page", function()
     local lines = w.ns.UI.Notes.Debug()
     T.truthy(table.concat(lines, " "):find("tainted by Guildy", 1, true), "taint line")
     T.eq(w.errors, {})
+  end)
+
+  -- Another addon may load Blizzard_Communities before Guildy: its list has read the setting by then, but
+  -- without it stored the next login would leave offline members out again (Nyxi, 2026-12-22)
+  T.it("lists offline members from the next login on when Blizzard's window loaded before Guildy", function()
+    local cvars = {}
+    dofile(T.testsDir .. "/wow.lua")(T, { setup = function(e)
+      e.SetCVar = function(name, value) cvars[name] = value end
+      e.IsAddOnLoaded = function() return true end
+      e.C_AddOns = setmetatable({ IsAddOnLoaded = function() return true end }, { __index = e.C_AddOns })
+    end })
+    T.eq(cvars.communitiesShowOffline, "1")
   end)
 
   T.it("gives the professions only their rows and the upgrades the rest of the column", function()

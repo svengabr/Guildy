@@ -69,6 +69,31 @@ T.describe("Columns", function()
     T.eq(Columns.Before(shown, "rank", 400), nil)
   end)
 
+  T.it("narrows the widest columns until all fit, those the player sized last", function()
+    local function Widths(room, chosen)
+      local list = Columns.Arrange(DEFS, { widths = chosen })
+      Columns.Fit(list, room, 6, chosen)
+      local widths, total = {}, 0
+      for i, column in ipairs(list) do
+        widths[i] = column.width
+        total = total + (i < #list and column.width + 6 or Columns.LAST_WIDTH)
+      end
+      return widths, total
+    end
+    -- 34 + 175 + 100 + 120, four gaps and the least of the last one: 533
+    T.eq(Widths(533), { 34, 175, 100, 120, 210 })
+    T.eq(Widths(0), { 34, 175, 100, 120, 210 }, "not laid out yet: no width to fit into")
+    local widths, total = Widths(480)
+    T.eq(widths, { 34, 122, 100, 120, 210 })
+    T.eq(total, 480)
+    widths, total = Widths(480, { name = 200 })
+    T.eq(widths[2], 200, "the player's own width stays while others can give way")
+    T.truthy(total <= 480, "total " .. total)
+    widths, total = Widths(400, { name = 400 })
+    T.truthy(widths[2] < 400 and total <= 400, "then it gives way too: " .. total)
+    T.eq(Widths(50), { 28, 28, 28, 28, 210 }, "never below the least width")
+  end)
+
   T.it("stores an order only when it differs from Guildy's own", function()
     T.eq(Columns.Differs(DEFS, Columns.Order(DEFS)), nil)
     local moved = Columns.Move(Columns.Order(DEFS), "note", "rank")

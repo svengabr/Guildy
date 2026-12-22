@@ -421,7 +421,8 @@ local function Build(panel)
 
   function view:LayoutColumns()
     -- (self.trial: the columns as they would be while a heading is dragged)
-    local list = ns.Columns.Arrange(COLUMNS, self.trial or SavedColumns(), function(key)
+    local saved = self.trial or SavedColumns()
+    local list = ns.Columns.Arrange(COLUMNS, saved, function(key)
       return (key == "officerNote" and not self.viewOfficer) or (OPTIONAL[key] and ColumnOff(key))
     end)
     local at, last, signature = 8, nil, self.editing and "edit," or ""
@@ -431,13 +432,15 @@ local function Build(panel)
       if column.key == "score" and self.filter.scoreBucket then column.hidden = false end
       column.last = false
       self.hidden[column.key] = column.hidden
-      if not column.hidden then
-        column.x = at
-        at = at + column.width + 6
-        last = column
-        self.shown[#self.shown + 1] = column
-        signature = signature .. column.key .. ":" .. column.width .. ","
-      end
+      if not column.hidden then self.shown[#self.shown + 1] = column end
+    end
+    -- all of them within the window, left of the + (its 26 pixels at the right edge)
+    ns.Columns.Fit(self.shown, (header:GetWidth() or 0) - at - 26, 6, saved.widths)
+    for _, column in ipairs(self.shown) do
+      column.x = at
+      at = at + column.width + 6
+      last = column
+      signature = signature .. column.key .. ":" .. column.width .. ","
     end
     if last then last.last = true end
     if signature == self.columnSignature then return end
@@ -473,6 +476,9 @@ local function Build(panel)
       ns.Pad.Row(buttons)
     end
   end
+
+  view.Header = header
+  header:SetScript("OnSizeChanged", function() if view.shown then view:LayoutColumns() end end)
 
   -- The columns that are hidden and could show
   function view:HiddenColumns()

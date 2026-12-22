@@ -56,6 +56,38 @@ function Columns.Arrange(defs, saved, hide)
   return list
 end
 
+-- Takes `over` pixels from the widest of these columns, never below MIN_WIDTH; returns what is left over
+local function Narrow(columns, over)
+  while over > 0 do
+    local widest
+    for _, column in ipairs(columns) do
+      if column.width > Columns.MIN_WIDTH and (not widest or column.width > widest.width) then widest = column end
+    end
+    if not widest then break end
+    widest.width = widest.width - 1
+    over = over - 1
+  end
+  return over
+end
+
+-- Narrows the shown columns until they fit into `room` pixels with `gap` between them. The last one
+-- reaches to the edge anyway and only needs LAST_WIDTH. Columns the player sized (widths) give way last.
+-- room <= 0: the list is not laid out yet, nothing changes.
+Columns.LAST_WIDTH = 80
+function Columns.Fit(shown, room, gap, widths)
+  if #shown == 0 or type(room) ~= "number" or room <= 0 then return end
+  widths = type(widths) == "table" and widths or {}
+  local over = min(shown[#shown].width, Columns.LAST_WIDTH) - room
+  local all, free = {}, {}
+  for i = 1, #shown - 1 do
+    local column = shown[i]
+    over = over + column.width + gap
+    all[#all + 1] = column
+    if widths[column.key] == nil then free[#free + 1] = column end
+  end
+  Narrow(all, Narrow(free, over))
+end
+
 -- The order with `key` moved before the column `before` (nil: to the end)
 function Columns.Move(keys, key, before)
   local out = {}

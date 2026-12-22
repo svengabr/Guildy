@@ -85,6 +85,36 @@ T.describe("Own notes on members", function()
     ns.UI.MemberTooltip(page, m)
     T.eq(w.errors, {})
   end)
+  -- Reported in game 2026-12-22 (Nyxi): "Edit notes" had no place for the player's own note
+  T.it("stand under Blizzard's member panel, a click there edits them", function()
+    local w = World()
+    local ns, env = w.ns, w.env
+    local m = ns.Roster.Find("Makira Farron")
+    local detail = env.CreateFrame("Frame")
+    rawset(detail, "GetMemberInfo", function() return { guid = m.guid } end)
+    rawset(env.CommunitiesFrame, "GuildMemberDetailFrame", detail)
+    for key, value in pairs({ GetLeft = 400, GetTop = 700, GetRight = 1500 }) do
+      rawset(env.GuildyFrame, key, function() return value end)
+    end
+    detail:Show()
+    ns.UI.ShowMember(m)
+    w.RunTimers()
+    local own = env.GuildyPanelNote
+    T.truthy(own and own:IsShown(), "under the panel")
+    T.truthy(own.Heading:GetText():find(ns.L.NOTE_CLICK_TO_WRITE, 1, true), own.Heading:GetText())
+    own:GetScript("OnMouseUp")(own, "LeftButton")
+    local box = env.GuildyMyNoteBox
+    T.truthy(box:IsShown(), "the box opens")
+    box.Edit:SetText("from the Discord")
+    box.Edit:GetScript("OnEnterPressed")(box.Edit)
+    w.RunTimers()
+    T.eq(own.Heading:GetText(), ns.L.MY_NOTE)
+    T.eq(own.Text:GetText(), "from the Discord")
+    detail:Hide()
+    T.eq(own:IsShown(), false, "goes with the panel")
+    T.eq(w.errors, {})
+  end)
+
   T.it("set a member's main by hand, which the members list follows", function()
     local w = World()
     local ns, env = w.ns, w.env
