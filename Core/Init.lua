@@ -65,10 +65,9 @@ local HANDLERS = {
     ns.UI.ResumeShots() -- /guildy shots all goes on after its reload
   end,
   PLAYER_ENTERING_WORLD = function() ns.Creator.HookTooltip() end,
-  PLAYER_LOGOUT = function()
-    ns.Chat.OnLogout(ns.Settings(), ns.Now())
-    ns.GameStats.UpdateOwn()
-  end,
+  -- only the time: the client is shutting down, reading the character now may crash it (reported from the
+  -- 1.60.2 PTR). The statistics are read after login, every 10 minutes and when gear or talents change.
+  PLAYER_LOGOUT = function() ns.Chat.OnLogout(ns.Settings(), ns.Now()) end,
   PLAYER_LEVEL_UP = function(level) ns.GameDing.OnLevelUp(level) end,
   GET_ITEM_INFO_RECEIVED = function(itemID, success)
     ns.GameGear.OnItemInfo(itemID, success, "GET_ITEM_INFO_RECEIVED")

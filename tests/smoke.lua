@@ -914,6 +914,23 @@ T.describe("Smoke", function()
     T.eq(errors, {})
   end)
 
+  -- the client is shutting down then: a read of the character can crash it, and pcall does not catch that
+  T.it("reads nothing from the game at logout, only the time is kept", function()
+    local names = { "GetStatisticsCategoryList", "GetCategoryNumAchievements", "GetStatistic", "GetInventoryItemLink",
+      "GetInventoryItemID", "GetItemInfo", "GetTalentTabInfo", "UnitClass", "UnitRace" }
+    local saved, called = {}, {}
+    for _, name in ipairs(names) do
+      saved[name] = env[name]
+      env[name] = function() called[#called + 1] = name end
+    end
+    ns.Settings().lastLogout = nil
+    Fire("PLAYER_LOGOUT")
+    for _, name in ipairs(names) do env[name] = saved[name] end
+    T.eq(called, {})
+    T.eq(ns.Settings().lastLogout, ns.Now())
+    T.eq(errors, {})
+  end)
+
   -- Forever's PvP rank is the renown level of the rank points faction 2800 (Blizzard's PvP window)
   T.it("reads the own PvP rank and reads again when it changes", function()
     local before = env.C_MajorFactions
