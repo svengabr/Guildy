@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.40.1
+
+- Fixed: Guildy no longer reads your character's statistics while the game is logging out. This may have caused the
+  fatal error on logout reported from the Hardcore PTR. The statistics are still read after login, every 10 minutes
+  and when your gear or talents change. Thanks to cloaken for the report!
+
 ## 1.40.0
 
 - New: your own note on a member now stands under Blizzard's panel with the public and the officer note, next to
