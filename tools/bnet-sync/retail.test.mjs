@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LuaTable, toLua } from './lua.mjs'
 import { GEAR, toBytes } from './map.mjs'
-import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, compare } from './retail.mjs'
+import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, currentGear, compare } from './retail.mjs'
 
 const realmOf = realmBook({ realms: [{ name: 'Blackhand', slug: 'blackhand' }, { name: "Mal'Ganis", slug: 'malganis' },
   { name: 'Der Mithrilorden', slug: 'der-mithrilorden' }, { name: 'Area 52', slug: 'area-52' }] })
@@ -61,6 +61,12 @@ test('equipment counts as on Retail', () => {
   assert.equal(record.items[7].e, 9)
   assert.equal(record.items[7].st, undefined)
   assert.equal(retailGear(null, {}, 10), null)
+})
+
+test('equipment from before the item levels were cut is left out', () => {
+  const equipment = { equipped_items: [item('HEAD', 711)] }
+  assert.equal(currentGear(equipment, Date.UTC(2025, 10, 15) / 1000), null)
+  assert.equal(currentGear(equipment, Date.UTC(2026, 1, 1) / 1000), equipment)
 })
 
 test('only the statistics Guildy asks for, no gold, and the own values side by side', () => {

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { parse, serialize, LuaTable } from './lua.mjs'
 import * as log from './log.mjs'
 import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, translate, BOOK_SKILLS, EN_PROFESSIONS, nameKey, slugOf, guildSlug, toBytes, fromBytes, gearRecord, updateGear, enchantTexts, craftItems, talentRecord, talentTrees, classSpecs, staticNamespaceOf, updateTalents, knownLevels, repairLevels, talentNames, knownTreeNames, CLASS_FILES } from './map.mjs'
-import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, compare } from './retail.mjs'
+import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, currentGear, compare } from './retail.mjs'
 
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
@@ -215,7 +215,7 @@ async function fillLevels(equipment) {
 
 accessToken = await token()
 const now = Math.floor(Date.now() / 1000)
-const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0, left: 0, empty: [], bookCandidates: 0, gear: 0, talents: 0, second: 0, ranks: 0, missing: [], failed: [], noLevel: [], filled: 0 }
+const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0, left: 0, empty: [], bookCandidates: 0, gear: 0, talents: 0, second: 0, ranks: 0, missing: [], failed: [], noLevel: [], oldGear: [], filled: 0 }
 const notes = [] // remarks found on the way, shown with the result
 log.section('Gilden')
 let rankShapeShown = false
@@ -283,7 +283,9 @@ for (const guildKey of db.get('guilds').keys()) {
     try {
       const got = await fetchRetail(key)
       if (!got) { totals.missing.push(display); return }
-      const { profile, stats, equipment, profs, ts } = got
+      const { profile, stats, profs, ts } = got
+      const equipment = currentGear(got.equipment, ts)
+      if (got.equipment && !equipment) totals.oldGear.push(display)
       totals.members++
       const values = stats ? retailStats(stats, db) : {}
       const gear = equipment ? retailGearValues(equipment) : {}
@@ -425,10 +427,11 @@ for (const [name, rows] of checked) {
 }
 if (bridge && unknownNames.size) log.row('unbekannte Rezeptnamen', unknownNames.size, 'Guildy sucht sie beim nächsten Login, der Lauf danach schreibt die Bücher')
 
-if (totals.missing.length || totals.noLevel.length || totals.failed.length || totals.empty.length || notes.length) {
+if (totals.missing.length || totals.noLevel.length || totals.oldGear.length || totals.failed.length || totals.empty.length || notes.length) {
   log.section('Hinweise')
   log.warn('Kein API-Profil (umbenannt, gelöscht oder privat)', totals.missing)
   log.warn('Ausrüstung ohne Item-Level, auch nicht nachschlagbar – Item-Level bleibt wie es war', totals.noLevel)
+  log.warn('Zuletzt vor der Itemlevel-Kürzung (Januar 2026) online – Ausrüstung weggelassen', totals.oldGear)
   log.warn('Buch leer – kein Rezept übersetzbar', totals.empty)
   for (const line of notes) log.note(line)
   log.fail('Fehlgeschlagen', totals.failed)

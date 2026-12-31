@@ -104,6 +104,13 @@ export function updateRetailProfessions(member, list, ts) {
 }
 
 // --- equipment and statistics --------------------------------------------------------------------------
+// Midnight cut all item levels in January 2026. The API answers for a character that has not logged in since
+// with the old ones (seen 2026-12-31: 474 to 711 for logins of 2025, at most 336 for all later ones), which
+// would top every ranking: such equipment is left out. The day is set late on purpose; it only costs a few
+// characters away for a year their equipment.
+export const ITEM_LEVELS_CUT = Date.UTC(2026, 0, 22) / 1000
+export const currentGear = (equipment, ts) => ts >= ITEM_LEVELS_CUT ? equipment : null
+
 // gearRecord without the stats (Guildy's upgrades, which count them, are Forever's), and with the lasting
 // enchantment when an item also has a temporary one (oils, runes)
 export function retailGear(equipment, profile, ts) {
