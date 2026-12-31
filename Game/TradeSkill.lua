@@ -66,6 +66,41 @@ end
 
 -- Icon of what a recipe makes: from a recipe book read earlier, else what the client knows about the
 -- made item; nil when neither is known
+-- Retail: the expansion a recipe belongs to, in the client's language, nil when the game does not say
+local expansionOf = {}
+function TradeSkill.Expansion(spellID)
+  if expansionOf[spellID] then return expansionOf[spellID] end
+  local get = ns.Client.retail and C_TradeSkillUI and rawget(C_TradeSkillUI, "GetProfessionInfoByRecipeID")
+  local info = get and ns.Try(get, spellID)
+  local name = type(info) == "table" and info.expansionName
+  if type(name) ~= "string" or ns.IsSecret(name) or name == "" then return nil end
+  expansionOf[spellID] = name
+  return name
+end
+
+-- The place of each expansion (1 = newest) as the game listed them in the last profession window
+function TradeSkill.ExpansionOrder()
+  local db = ns.DB()
+  return db and type(db.expansions) == "table" and db.expansions or {}
+end
+
+local function RememberExpansions()
+  local children = ns.Try(rawget(C_TradeSkillUI, "GetChildProfessionInfos"))
+  local order, n = {}, 0
+  for _, child in ipairs(type(children) == "table" and children or {}) do
+    local name = child.expansionName
+    if type(name) == "string" and not ns.IsSecret(name) and name ~= "" and not order[name] then
+      n = n + 1
+      order[name] = n
+    end
+  end
+  local db = ns.DB()
+  -- (a profession can lack one: the longest list stays, unless the client's language changed)
+  local known, same = 0, false
+  for name in pairs(TradeSkill.ExpansionOrder()) do known, same = known + 1, same or order[name] ~= nil end
+  if db and n > 0 and (n >= known or not same) then db.expansions = order end
+end
+
 function TradeSkill.RecipeIcon(spellID)
   local db = ns.DB()
   local known = db and db.recipeIcons and db.recipeIcons[spellID]
@@ -391,7 +426,9 @@ local function StoreOwn(skillLine, rank, max, recipes)
     if scanTarget then InferSpec(member.profs[skillLine], skillLine) end
     ns.Fire("PROFS")
     if ns.Sync then
-      if scanTarget then ns.Sync.Share(scanTarget.key) else ns.Sync.OwnChanged() end
+      -- (a guild member's book on Retail waits for the next summary: hundreds are read in a row, and
+      -- sending each at once would fill the addon channel for an hour)
+      if not scanTarget then ns.Sync.OwnChanged() elseif not guildBook then ns.Sync.Share(scanTarget.key) end
     end
   end
 end
@@ -652,6 +689,7 @@ function TradeSkill.ScanOpen()
     if next(ownCooldowns) and ns.GameCooldowns and skillLine then ns.GameCooldowns.FromWindow(skillLine, ownCooldowns) end
     local rank, max = info.skillLevel, info.maxSkillLevel
     if ns.Client.retail then
+      RememberExpansions()
       -- a profession has a skill per expansion there, and the base one is Classic's ("300/75"): the newest
       -- known one, first in the game's list, as Blizzard's window opens with
       rank, max = nil, nil

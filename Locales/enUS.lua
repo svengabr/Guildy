@@ -588,6 +588,7 @@ ns.LocaleTables.enUS = {
   BOOK_PICK = "Pick a member to see their recipes.",
   BOOK_NONE = "No recipes known yet. They come from Guildy users and from \"Read online members\".",
   BOOK_NONE_RETAIL = "No recipes read yet. \"Recipe book\" opens and reads this member's, offline members too.",
+  EXPANSION_OTHER = "Other",
   BOOK_NO_MATCH = "No recipe matches.",
   NO_FILTER_MATCH = "Nobody matches this filter.",
   NO_RESULTS = "No member knows a matching recipe.",

@@ -415,7 +415,10 @@ T.describe("Retail", function()
     ns.TradeSkill.Record(m).profs[164] = { ts = 50, src = "link", rank = 1, max = 75, recipes = { 5 } }
     T.eq(ns.TradeSkill.OpenBook(m, 164), true)
     T.eq(asked, "Player-2-02:164")
+    local shared = 0
+    ns.Sync.Share = function() shared = shared + 1 end
     ns.TradeSkill.ScanOpen()
+    T.eq(shared, 0)
     local prof = ns.TradeSkill.Record(m).profs[164]
     T.eq({ #prof.recipes, prof.src }, { 3, "link" })
     T.eq(prof.rank, nil) -- (the book of another shows Classic's base skill, not theirs)
@@ -451,6 +454,42 @@ T.describe("Retail", function()
     T.eq(asked, { "Player-2-02:755" })
     H.Stop()
     T.eq(world.errors, {})
+  end)
+
+  T.it("shows a book's recipes by expansion, newest first, the older ones folded", function()
+    local NAMES = { [1] = "Classic", [2] = "Classic", [900] = "Classic", [500] = "Legion", [800] = "Midnight" }
+    local world = World({ setup = function(env)
+      env.C_TradeSkillUI = {
+        GetAllRecipeIDs = function() return { 1, 2, 500, 800, 900 } end,
+        GetRecipeInfo = function() return { learned = true } end,
+        GetBaseProfessionInfo = function() return { professionID = 171, professionName = "Alchemie", skillLevel = 300, maxSkillLevel = 300 } end,
+        GetProfessionInfoByRecipeID = function(id) return { expansionName = NAMES[id] } end,
+        GetChildProfessionInfos = function() return { { expansionName = "Midnight", skillLevel = 5, maxSkillLevel = 100 },
+          { expansionName = "Legion", skillLevel = 1, maxSkillLevel = 100 }, { expansionName = "Classic", skillLevel = 300, maxSkillLevel = 300 } } end,
+      }
+    end })
+    local ns = world.ns
+    ns.TradeSkill.ScanOpen()
+    ns.UI.SelectTab("professions")
+    local view = ns.UI.TabView("professions")
+    view.skill, view.memberKey = 171, ns.Roster.Me().key
+    view:Refresh()
+    local function Shown()
+      local list = {}
+      for i, item in ipairs(view.Recipes.items) do list[i] = item.expansion or item.spellID end
+      return list
+    end
+    T.eq(Shown(), { "Midnight", 800, "Legion", "Classic" })
+    view.folded.Classic = false
+    view:RenderBook()
+    T.eq(#Shown(), 7)
+    T.eq(world.errors, {})
+    -- without the game's order the middle recipe ID decides, unknown recipes come last
+    local groups = ns.Professions.ByExpansion({ { spellID = 7 }, { spellID = 1 }, { spellID = 2 }, { spellID = 900 }, { spellID = 500 } },
+      function(id) return NAMES[id] end, {})
+    T.eq({ groups[1].name, groups[2].name, groups[3].name }, { "Legion", "Classic", false })
+    T.eq(ns.Professions.MAX_RECIPES, 3000)
+    T.eq(T.pureNs().Professions.MAX_RECIPES, 1000)
   end)
 
   T.it("counts a two-hander twice and misses no enchantment Midnight does not have", function()

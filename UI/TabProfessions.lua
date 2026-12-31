@@ -747,6 +747,14 @@ local function Build(panel)
     row.Name:SetPoint("RIGHT", -4, 0)
     row.Name:SetWordWrap(false)
     row.Name:SetTextColor(0.85, 0.78, 0.63)
+    -- Retail: the heading of an expansion, a click folds it
+    row.Head = W.Text(row, "GameFontNormalSmall")
+    row.Head:SetPoint("LEFT", 6, 0)
+    row.Head:SetPoint("RIGHT", -20, 0)
+    row.Head:SetJustifyH("LEFT")
+    row.Head:SetWordWrap(false)
+    row.Fold = W.Text(row, "GameFontNormal")
+    row.Fold:SetPoint("RIGHT", -6, 0)
     row:SetScript("OnEnter", function(self)
       if not self.spellID then return end
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -757,10 +765,24 @@ local function Build(panel)
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnMouseUp", function(self)
-      if self.spellID and IsShiftKeyDown() then InsertRecipeLink(self.spellID) end
+      if self.expansion then
+        view.folded[self.expansion] = not self.isFolded
+        view:RenderBook()
+      elseif self.spellID and IsShiftKeyDown() then
+        InsertRecipeLink(self.spellID)
+      end
     end)
   end, function(row, recipe)
-    row.spellID = recipe.spellID
+    row.spellID, row.expansion, row.isFolded = recipe.spellID, recipe.expansion, recipe.folded
+    row.Icon:SetShown(not recipe.head)
+    row.Name:SetShown(not recipe.head)
+    row.Head:SetShown(recipe.head ~= nil)
+    row.Fold:SetShown(recipe.expansion ~= nil)
+    if recipe.head then
+      row.Head:SetText(recipe.head)
+      row.Fold:SetText(recipe.folded and "+" or "-")
+      return
+    end
     row.Icon:SetTexture(SpellIcon(recipe.spellID, recipe.skillLine))
     row.Name:SetText(recipe.name)
   end)
@@ -924,13 +946,34 @@ local function Build(panel)
     local known = prof.recipes and #prof.recipes or 0
     self.BookSearch:SetShown(known > 0)
     self.BookSearch.Hint:SetText(L.BOOK_SEARCH:format(known))
-    self.Recipes:SetItems(recipes)
+    self.Recipes:SetItems(ns.Client.retail and self:Grouped(recipes, query ~= "") or recipes)
     if known == 0 then
       self.BookEmpty:SetText(ns.Client.retail and L.BOOK_NONE_RETAIL or L.BOOK_NONE)
     elseif #recipes == 0 then
       self.BookEmpty:SetText(L.BOOK_NO_MATCH)
     end
     self.BookEmpty:SetShown(known == 0 or #recipes == 0)
+  end
+
+  -- Retail: the recipes under a heading per expansion. Only the newest is unfolded until the player
+  -- clicks another; a search shows all it found. Without expansions from the game the list stays plain.
+  view.folded = {}
+  function view:Grouped(recipes, searching)
+    local groups = ns.Professions.ByExpansion(recipes, ns.TradeSkill.Expansion, ns.TradeSkill.ExpansionOrder())
+    if #groups == 0 or not groups[1].name then return recipes end
+    local items = {}
+    for i, group in ipairs(groups) do
+      local key = group.name or "?"
+      local folded = self.folded[key]
+      if folded == nil then folded = i > 1 end
+      folded = folded and not searching
+      items[#items + 1] = { head = (group.name or L.EXPANSION_OTHER) .. "  " .. MUTED .. #group.recipes .. "|r",
+        expansion = not searching and key or nil, folded = folded }
+      if not folded then
+        for _, recipe in ipairs(group.recipes) do items[#items + 1] = recipe end
+      end
+    end
+    return items
   end
 
   function view:RenderMembers(groups)

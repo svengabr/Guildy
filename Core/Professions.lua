@@ -55,6 +55,7 @@ if ns.Client.retail then
   end
   P.SPELL_TO_SKILL[25229], P.SPELL_TO_SKILL[45357], P.SPELL_TO_SKILL[78670] = 755, 773, 794
   P.MAX_SKILL = 2000 -- (all expansions together)
+  P.MAX_RECIPES = 3000 -- (as well; a book of 3000 makes 27 of the 54 parts a message may have)
 end
 -- "note" = guessed from a guild note (no skill, never synced, any real data wins)
 local SOURCES = { scan = 2, self = 2, relay = 1, link = 1, note = 0 }
@@ -268,6 +269,36 @@ function Professions.ParseNote(note)
     if skillLine then found[skillLine] = true end
   end
   return found
+end
+
+-- Retail: a book's recipes in groups per expansion, newest first, as Blizzard's window sorts them.
+-- recipes: { { spellID, name, ... } }, nameOf(spellID) -> expansion name or nil, order { [name] = place }
+-- (1 = newest) as far as known; an expansion without a place goes by its middle recipe ID. Returns
+-- { { name = expansion or false for the unknown ones (last), recipes = {} } }
+function Professions.ByExpansion(recipes, nameOf, order)
+  local groups, byName = {}, {}
+  for _, recipe in ipairs(recipes) do
+    local name = nameOf(recipe.spellID) or false
+    local group = byName[name]
+    if not group then
+      group = { name = name, recipes = {}, ids = {} }
+      byName[name], groups[#groups + 1] = group, group
+    end
+    group.recipes[#group.recipes + 1] = recipe
+    group.ids[#group.ids + 1] = recipe.spellID
+  end
+  local placed = true
+  for _, group in ipairs(groups) do
+    table.sort(group.ids)
+    group.middle, group.ids = group.ids[math.ceil(#group.ids / 2)], nil
+    if group.name and not (order and order[group.name]) then placed = false end
+  end
+  table.sort(groups, function(a, b)
+    if not a.name or not b.name then return a.name ~= false and b.name == false end
+    if placed and order[a.name] ~= order[b.name] then return order[a.name] < order[b.name] end
+    return a.middle > b.middle
+  end)
+  return groups
 end
 
 -- Retail: applies the primary professions the game's guild list has for a member, list = { [skillLine] = true }.

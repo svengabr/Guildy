@@ -587,6 +587,7 @@ ns.LocaleTables.esES = {
   BOOK_PICK = "Elige un miembro para ver sus recetas.",
   BOOK_NONE = "Aún no se conocen recetas. Vienen de los usuarios de Guildy y de \"Leer miembros conectados\".",
   BOOK_NONE_RETAIL = "Aún no se han leído recetas. El botón del libro de recetas abre y lee el de este miembro, aunque esté desconectado.",
+  EXPANSION_OTHER = "Otras",
   BOOK_NO_MATCH = "Ninguna receta coincide.",
   NO_FILTER_MATCH = "Nadie coincide con este filtro.",
   NO_RESULTS = "Ningún miembro conoce una receta que coincida.",

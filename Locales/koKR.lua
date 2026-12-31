@@ -588,6 +588,7 @@ ns.LocaleTables.koKR = {
   BOOK_PICK = "길드원을 선택하면 레시피를 볼 수 있습니다.",
   BOOK_NONE = "아직 알려진 레시피가 없습니다. 레시피는 Guildy 사용자와 \"접속 중인 길드원 읽기\"에서 얻습니다.",
   BOOK_NONE_RETAIL = "아직 읽은 레시피가 없습니다. 레시피 책 버튼을 누르면 접속 중이 아닌 길드원의 책도 열어서 읽습니다.",
+  EXPANSION_OTHER = "기타",
   BOOK_NO_MATCH = "일치하는 레시피가 없습니다.",
   NO_FILTER_MATCH = "이 필터와 일치하는 사람이 없습니다.",
   NO_RESULTS = "일치하는 레시피를 아는 길드원이 없습니다.",

@@ -587,6 +587,7 @@ ns.LocaleTables.deDE = {
   BOOK_PICK = "Wähle ein Mitglied, um seine Rezepte zu sehen.",
   BOOK_NONE = "Noch keine Rezepte bekannt. Sie kommen von Guildy-Nutzern und über \"Online-Mitglieder einlesen\".",
   BOOK_NONE_RETAIL = "Noch keine Rezepte gelesen. „Rezeptbuch“ öffnet und liest das dieses Mitglieds, auch offline.",
+  EXPANSION_OTHER = "Sonstige",
   BOOK_NO_MATCH = "Kein Rezept passt.",
   NO_FILTER_MATCH = "Niemand passt zu diesem Filter.",
   NO_RESULTS = "Kein Mitglied kennt ein passendes Rezept.",
