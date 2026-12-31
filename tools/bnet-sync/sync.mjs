@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fills Guildy's SavedVariables with the guild members' data from the Battle.net profile API
-// (WoW Forever): statistics, equipment, reputation counts, dungeon kills, profession ranks and talent points.
+// (WoW Forever and Retail): statistics, equipment, reputation counts, dungeon kills, profession ranks and
+// talent points. Which game it is follows from the path of Guildy.lua (_retail_) or --game retail|forever.
 // Run it with the game closed; the game reads the file at its next start.
 //
 //   node --env-file=<file with BATTLENET_CLIENT_ID/SECRET> sync.mjs --sv <path to Guildy.lua> [--dry-run]
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { parse, serialize, LuaTable } from './lua.mjs'
 import * as log from './log.mjs'
 import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, translate, BOOK_SKILLS, EN_PROFESSIONS, nameKey, slugOf, guildSlug, toBytes, fromBytes, gearRecord, updateGear, enchantTexts, craftItems, talentRecord, talentTrees, classSpecs, staticNamespaceOf, updateTalents, knownLevels, repairLevels, talentNames, knownTreeNames, CLASS_FILES } from './map.mjs'
+import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, compare } from './retail.mjs'
 
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
@@ -24,7 +26,9 @@ const SV = option('--sv') ?? process.env.GUILDY_SV
 const OUT = option('--out') // write the result there instead of the game file (works while WoW runs)
 const DRY = flag('--dry-run') || !!OUT
 const REGION = option('--region') ?? process.env.BATTLENET_REGION ?? 'eu'
-const NAMESPACE = `profile-${process.env.BATTLENET_NAMESPACE_FAMILY ?? 'forever'}-${REGION}`
+const GAME = option('--game') ?? (isRetail(SV) ? 'retail' : 'forever')
+const RETAIL = GAME === 'retail'
+const NAMESPACE = RETAIL ? `profile-${REGION}` : `profile-${process.env.BATTLENET_NAMESPACE_FAMILY ?? 'forever'}-${REGION}`
 const CONCURRENCY = 6
 const BACKUPS_KEPT = 7
 const MIN_LEVEL = 10 // the API has no profile below level 10
@@ -34,6 +38,7 @@ function die(msg) {
   process.exit(1)
 }
 
+if (!['retail', 'forever'].includes(GAME)) die(`--game ${GAME}: nur retail oder forever.`)
 if (!SV) die('Pfad zu Guildy.lua fehlt (--sv oder GUILDY_SV).')
 const { BATTLENET_CLIENT_ID: ID, BATTLENET_CLIENT_SECRET: SECRET } = process.env
 if (!ID || !SECRET) die('BATTLENET_CLIENT_ID / BATTLENET_CLIENT_SECRET fehlen (--env-file=...).')
@@ -96,15 +101,17 @@ if (!(db instanceof LuaTable) || !(db.get('guilds') instanceof LuaTable)) die('G
 const own = new Set((db.get('ownChars') instanceof LuaTable ? db.get('ownChars').keys() : []).map(String))
 
 // recipe books and specializations need the names Guildy saved in the client's language
-const bridge = nameBridge(db)
+// (not on Retail: Guildy reads every member's books there itself)
+const bridge = RETAIL ? null : nameBridge(db)
 // the equipment and talent trees in the client's language, so their texts can go into Guildy's caches
 const CLIENT_LOCALE = typeof db.get('clientLocale') === 'string' ? db.get('clientLocale') : undefined
 const PROF_LOCALE = apiLocale(bridge?.locale)
 const started = Date.now()
 log.title('Guildy · Battle.net-Abgleich')
+log.row('Spiel', RETAIL ? 'Retail' : 'WoW Forever')
 log.row('Datei', SV)
 log.row('Modus', DRY ? log.yellow('Probelauf – die Spieldatei bleibt unverändert') : 'schreibt in die Spieldatei')
-log.row('Rezeptnamen', bridge ? `${bridge.locale} – Bücher und Spezialisierungen werden mitgeschrieben`
+if (!RETAIL) log.row('Rezeptnamen', bridge ? `${bridge.locale} – Bücher und Spezialisierungen werden mitgeschrieben`
   : log.yellow('keine – einmal mit diesem Guildy einloggen, dann schreibt das Skript auch Bücher'))
 
 // The profile API names recipes in English whatever locale is asked; its static recipe entries
@@ -175,7 +182,7 @@ const itemLevels = new Map(existsSync(LEVELS_FILE)
 const levelLookups = new Map()
 let levelsLooked = 0
 const gameLevels = knownLevels(db)
-repairLevels(db, gameLevels)
+if (!RETAIL) repairLevels(db, gameLevels) // (an item ID has many levels on Retail)
 function itemLevel(id, namespace) {
   if (gameLevels.has(id)) return Promise.resolve(gameLevels.get(id))
   if (itemLevels.has(id)) return Promise.resolve(itemLevels.get(id))
@@ -212,6 +219,10 @@ const totals = { members: 0, added: 0, stats: 0, profs: 0, books: 0, partial: 0,
 const notes = [] // remarks found on the way, shown with the result
 log.section('Gilden')
 let rankShapeShown = false
+// Retail: the realms' slugs and names
+const realmOf = RETAIL ? realmBook(await api('/data/wow/realm/index', 'en_GB', `dynamic-${REGION}`)) : null
+if (RETAIL && !(db.get('statIds') instanceof LuaTable)) notes.push('Statistiken fehlen noch: einmal mit Guildy in Retail einloggen')
+const checked = [] // Retail, dry run: the own characters' values in the game next to the API's
 const crafts = [] // [spellID, itemID] of the guild's books: what each recipe makes (GuildyDB.craftItems)
 const unknownNames = new Map() // names no saved one matched -> a recipe ID: Guildy looks for them in the game
 
@@ -221,13 +232,17 @@ for (const guildKey of db.get('guilds').keys()) {
   const members = guild.table('members')
   const slugs = new Map()
 
-  const roster = await api(`/data/wow/guild/${encodeURIComponent(guildSlug(guildKey))}/roster`)
+  const path = RETAIL ? guildPath(guildKey, realmOf) : null
+  const roster = await api(RETAIL ? `/data/wow/guild/${encodeURIComponent(path.realm)}/${encodeURIComponent(path.guild)}/roster`
+    : `/data/wow/guild/${encodeURIComponent(guildSlug(guildKey))}/roster`)
   if (roster) {
     for (const { character: c } of roster.members ?? []) {
       if (!c?.name || (c.level ?? 0) < MIN_LEVEL) continue
-      const name = [c.name, c.surname].filter(Boolean).join(' ')
+      const found = RETAIL ? rosterName(c, realmOf) : null
+      if (RETAIL && !found) continue
+      const name = RETAIL ? fromBytes(found.name) : [c.name, c.surname].filter(Boolean).join(' ')
       const key = nameKey(name)
-      slugs.set(key, c.slug)
+      if (!RETAIL) slugs.set(key, c.slug)
       if (!members.has(key) && !own.has(key)) {
         const m = new LuaTable()
         m.set('name', toBytes(name))
@@ -248,8 +263,46 @@ for (const guildKey of db.get('guilds').keys()) {
     const member = members.get(key)
     if (!(member instanceof LuaTable)) return
     const display = typeof member.get('name') === 'string' ? fromBytes(member.get('name')) : fromBytes(key)
-    try { await readMember(key, member, display) } finally { log.progress('lese', ++read, keys.length) }
+    try { await (RETAIL ? readRetail : readMember)(key, member, display) } finally { log.progress('lese', ++read, keys.length) }
   })
+  if (RETAIL && DRY) {
+    for (const key of own) if (members.has(key)) await checkOwn(key, members.get(key)).catch(e => notes.push(`Vergleich ${fromBytes(key)}: ${e.message}`))
+  }
+  // Retail: profile, statistics, equipment and professions of a character, null without a profile
+  async function fetchRetail(key) {
+    const at = characterPath(key, realmOf)
+    if (!at) return null
+    const base = `/profile/wow/character/${encodeURIComponent(at.realm)}/${encodeURIComponent(at.name)}`
+    const profile = await api(base)
+    if (!profile?.last_login_timestamp) return null
+    const [stats, equipment, profs] = await Promise.all([api(`${base}/achievements/statistics`),
+      api(`${base}/equipment`, apiLocale(CLIENT_LOCALE)), api(`${base}/professions`)])
+    return { profile, stats, equipment, profs, ts: Math.min(now, Math.floor(profile.last_login_timestamp / 1000)) }
+  }
+  async function readRetail(key, member, display) {
+    try {
+      const got = await fetchRetail(key)
+      if (!got) { totals.missing.push(display); return }
+      const { profile, stats, equipment, profs, ts } = got
+      totals.members++
+      const values = stats ? retailStats(stats, db) : {}
+      const gear = equipment ? retailGearValues(equipment) : {}
+      if (Object.keys(values).length && updateStats(member, values, gear, ts)) totals.stats++
+      if (equipment) {
+        if (updateGear(guild, key, retailGear(equipment, profile, ts))) totals.gear++
+        enchantTexts(db, equipment, CLIENT_LOCALE)
+      }
+      if (profs && updateRetailProfessions(member, retailProfessions(profs), ts)) totals.profs++
+    } catch (e) {
+      totals.failed.push(`${display} (${e.message})`)
+    }
+  }
+  async function checkOwn(key, member) {
+    const got = await fetchRetail(key)
+    if (!got) return
+    checked.push([fromBytes(key), compare(member, { profs: retailProfessions(got.profs),
+      values: { ...retailStats(got.stats, db), ...retailGearValues(got.equipment) } })])
+  }
   async function readMember(key, member, display) {
     const base = `/profile/wow/character/${encodeURIComponent(slugs.get(key) ?? slugOf(key))}`
     try {
@@ -333,7 +386,7 @@ for (const guildKey of db.get('guilds').keys()) {
   }
 }
 
-craftItems(db, crafts)
+if (!RETAIL) craftItems(db, crafts)
 const enchants = db.get('enchantText')?.get?.('names')?.keys?.().length ?? 0
 
 log.section('Ergebnis', `${totals.members} Charaktere · ${requests} Anfragen · ${log.duration(Date.now() - started)}`)
@@ -341,11 +394,11 @@ log.row('Statistiken & Ausrüstung', totals.stats, 'aktualisiert')
 log.row('Ausrüstung Stück für Stück', totals.gear, 'Charaktere')
 if (totals.filled) log.row('Item-Level nachgeschlagen', totals.filled, `Charaktere, deren Ausrüstung ohne Level kam · ${levelsLooked} Gegenstände neu`)
 log.row('Berufe', totals.profs, 'aktualisiert')
-log.row('Talente', totals.talents, `aktualisiert, ${totals.second} Charaktere mit zweiter Skillung`)
-log.row('PvP-Rang', totals.ranks, `von ${totals.members} gefunden`)
+if (!RETAIL) log.row('Talente', totals.talents, `aktualisiert, ${totals.second} Charaktere mit zweiter Skillung`)
+if (!RETAIL) log.row('PvP-Rang', totals.ranks, `von ${totals.members} gefunden`)
 log.row('Neu aus dem Roster', totals.added)
 log.row('Verzauberungstexte', enchants)
-log.row('Rezepte mit Gegenstand', new Set(crafts.map(c => c[0])).size)
+if (!RETAIL) log.row('Rezepte mit Gegenstand', new Set(crafts.map(c => c[0])).size)
 
 if (bridge) {
   log.section('Rezeptbücher', `${namesLooked} Rezeptnamen neu nachgeschlagen`)
@@ -360,12 +413,16 @@ await pool([...unknownNames], async ([name, id]) => {
 })
 mkdirSync(dirname(NAMES_FILE), { recursive: true })
 if (itemLevels.size) writeFileSync(LEVELS_FILE, JSON.stringify(Object.fromEntries(itemLevels)))
-if (classSpecCache.size) writeFileSync(SPECS_FILE, JSON.stringify(Object.fromEntries(classSpecCache)))
+if (!RETAIL && classSpecCache.size) writeFileSync(SPECS_FILE, JSON.stringify(Object.fromEntries(classSpecCache)))
 if (bridge) {
   writeFileSync(NAMES_FILE, JSON.stringify(Object.fromEntries(recipeNames)))
   writeFileSync(ITEMS_FILE, JSON.stringify(Object.fromEntries(recipeItems)))
 }
-wantNames(db, [...unknownNames.keys()], bridge?.locale, madeItems)
+if (!RETAIL) wantNames(db, [...unknownNames.keys()], bridge?.locale, madeItems)
+for (const [name, rows] of checked) {
+  log.section('Vergleich mit dem Spiel', name)
+  for (const [what, game, theirs] of rows) log.row(what, String(game), String(game) === String(theirs) ? 'gleich' : `Battle.net: ${theirs}`)
+}
 if (bridge && unknownNames.size) log.row('unbekannte Rezeptnamen', unknownNames.size, 'Guildy sucht sie beim nächsten Login, der Lauf danach schreibt die Bücher')
 
 if (totals.missing.length || totals.noLevel.length || totals.failed.length || totals.empty.length || notes.length) {
@@ -378,7 +435,7 @@ if (totals.missing.length || totals.noLevel.length || totals.failed.length || to
 }
 const out = serialize(globals)
 if (DRY) {
-  const target = OUT ?? join(process.env.TEMP ?? dirname(SV), 'Guildy.bnet-dry-run.lua')
+  const target = OUT ?? join(process.env.TEMP ?? dirname(SV), RETAIL ? 'Guildy.bnet-dry-run-retail.lua' : 'Guildy.bnet-dry-run.lua')
   writeFileSync(target, out, 'latin1')
   log.done('Probelauf fertig – Spieldatei nicht geändert.', `Ergebnis    ${target}`)
 } else {

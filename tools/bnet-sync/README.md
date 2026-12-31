@@ -1,7 +1,7 @@
 # bnet-sync
 
 Fills Guildy's SavedVariables with the guild members' data from the Battle.net profile API
-(WoW Forever, `profile-forever-eu`). Run it by hand on your own PC with the game closed. Guildy reads
+(WoW Forever, `profile-forever-eu`, and Retail, `profile-eu`). Run it by hand on your own PC with the game closed. Guildy reads
 the file at the next start. It is a personal tool and is not part of the addon package (`.pkgmeta`
 ignores `tools/`).
 
@@ -9,8 +9,8 @@ ignores `tools/`).
 
 1. Copy `sync.example.cmd` to `sync.cmd`. Git ignores the copy.
 2. In `sync.cmd`, set `ENV_FILE` to a file that holds `BATTLENET_CLIENT_ID` and
-   `BATTLENET_CLIENT_SECRET`. Raidy's `.env.local` works. Also set `GUILDY_SV` to the account's
-   `SavedVariables\Guildy.lua`.
+   `BATTLENET_CLIENT_SECRET`. Raidy's `.env.local` works. Also set `GUILDY_SV` (Forever) and
+   `GUILDY_SV_RETAIL` to each game's `SavedVariables\Guildy.lua`; a file that does not exist is skipped.
 3. Close WoW and double-click `sync.cmd`. Pass `--dry-run` to write the result to
    `%TEMP%\Guildy.bnet-dry-run.lua` instead of the game file.
 
@@ -95,6 +95,23 @@ The API has gaps:
   until Guildy has seen it once, in any member's book.
 - A member whose first record comes from the API has no gold values until Guildy reads them in the
   game.
+
+## Retail
+
+A path with `_retail_` (or `--game retail`) switches to Retail (`retail.mjs`). Four requests per character:
+profile, statistics, equipment and professions. What differs from Forever:
+
+- Members are looked up by realm and name. The realms' names come from `/data/wow/realm/index`; characters of
+  Russian realms are not matched, because that list is asked in English.
+- **Professions: the skill** of the newest expansion the member has any in. The game shows nobody else's skill,
+  so this is its only source besides Guildy users. It is also added to recipe books read in the game after the
+  member's last login. Only the professions the game's guild list names are written.
+- Recipe books, specializations and recipe names are left alone: Guildy reads every member's book itself
+  ("Read members"), and the API numbers recipes differently.
+- Statistics: only those Guildy asks for (`GuildyDB.statIds`), without the gold ones, whose unit is unchecked.
+- No talents and no PvP rank, which Guildy does not show there.
+
+`--dry-run` also prints the own characters' values in the game next to the API's.
 
 ## Talent tree names
 
