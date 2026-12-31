@@ -687,22 +687,22 @@ function TradeSkill.ScanOpen()
       end
     end
     if next(ownCooldowns) and ns.GameCooldowns and skillLine then ns.GameCooldowns.FromWindow(skillLine, ownCooldowns) end
-    local rank, max = info.skillLevel, info.maxSkillLevel
+    local skill, top = info.skillLevel, info.maxSkillLevel
     if ns.Client.retail then
       RememberExpansions()
       -- a profession has a skill per expansion there, and the base one is Classic's ("300/75"): the newest
       -- known one, first in the game's list, as Blizzard's window opens with
-      rank, max = nil, nil
+      skill, top = nil, nil
       for _, child in ipairs(not guildBook and ns.Try(rawget(C_TradeSkillUI, "GetChildProfessionInfos")) or {}) do
         if type(child.skillLevel) == "number" and child.skillLevel > 0 then
-          rank, max = child.skillLevel, child.maxSkillLevel
+          skill, top = child.skillLevel, child.maxSkillLevel
           break
         end
       end
     end
     TradeSkill.lastScan = { path = "C_TradeSkillUI", name = info.professionName, skillLine = skillLine,
-      rank = rank, recipes = #recipes }
-    if skillLine and #recipes > 0 then StoreOwn(skillLine, rank, max, recipes) end
+      rank = skill, recipes = #recipes }
+    if skillLine and #recipes > 0 then StoreOwn(skillLine, skill, top, recipes) end
   end
   TradeSkill.lastScan.target = scanTarget and scanTarget.name or "own"
   TradeSkill.lastScan.stale = rejected or nil -- (not the target's book: no answer to whoever asked)
