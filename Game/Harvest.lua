@@ -14,6 +14,7 @@ ns.Harvest = Harvest
 Harvest.ORDER = { 171, 164, 333, 202, 165, 197, 185, 129 }
 if ns.Client.retail then Harvest.ORDER = { 171, 164, 333, 202, 773, 755, 165, 197, 185 } end
 Harvest.FRESH = 24 * 3600      -- data younger than this is not read again
+Harvest.FRESH_OFFLINE = 7 * 24 * 3600 -- Retail, where the books of offline members open too
 Harvest.ABSENT = 7 * 24 * 3600 -- "doesn't have it" is remembered this long
 Harvest.WAIT = 3               -- seconds until a look without any answer counts as "no answer"
 Harvest.MAX_PRIMARY = 2
@@ -107,6 +108,45 @@ function Harvest.Professions(record)
     end
   end
   return list
+end
+
+-- Retail: the books of all members, offline ones too, of the professions the game's guild list names. The
+-- profession first (the one shown) goes before the others, in each the members online, then who was
+-- online last. Servers do not matter there.
+function Harvest.BuildGuildQueue(members, guild, now, isOwn, isUser, first)
+  local queue, users = {}, 0
+  for _, m in ipairs(members) do
+    if m.guid and not isOwn(m) then
+      if isUser and isUser(m) then
+        users = users + 1
+      else
+        local record = guild.members[m.key]
+        local quiet = guild.silent and guild.silent[m.key] and now - guild.silent[m.key] < Harvest.SILENT
+        local absent = guild.absent and guild.absent[m.key] or {}
+        for order, skillLine in ipairs(Harvest.ORDER) do
+          local prof = record and record.profs and record.profs[skillLine]
+          local fresh = prof and prof.recipes and (prof.ts or 0) > (guild.scanResetAt or 0)
+            and now - (prof.ts or 0) < (m.online and Harvest.FRESH or Harvest.FRESH_OFFLINE)
+          -- (the list says the member has it: an empty book was a slow answer, tried again the next day)
+          local gone = absent[skillLine] and now - absent[skillLine] < Harvest.FRESH
+          if prof and not fresh and not gone and not quiet then
+            queue[#queue + 1] = { member = m, skillLine = skillLine, rank = skillLine == first and 0 or order,
+              days = m.online and -1 or tonumber(m.daysOffline) or 9999, n = #queue + 1 }
+          end
+        end
+      end
+    end
+  end
+  table.sort(queue, function(x, y)
+    if x.rank ~= y.rank then return x.rank < y.rank end
+    if x.days ~= y.days then return x.days < y.days end
+    return x.n < y.n
+  end)
+  local seen, total = {}, 0
+  for _, entry in ipairs(queue) do
+    if not seen[entry.member.key] then seen[entry.member.key], total = true, total + 1 end
+  end
+  return queue, total, users
 end
 
 function Harvest.BuildQueue(members, guild, now, isOwn, myServer, isUser, myZone)
@@ -224,8 +264,10 @@ local function Finish(reason, keepWindow)
   ns.Fire("PROFS")
 end
 
+local function Stopped() return ns.Client.retail and ns.L.HARVEST_STOPPED_RETAIL or ns.L.HARVEST_STOPPED end
+
 function Harvest.Stop(reason)
-  Finish(reason or ns.L.HARVEST_STOPPED)
+  Finish(reason or Stopped())
 end
 
 -- Whether a scan belongs to the look in progress, and what it says: "found", "absent" (empty book,
@@ -319,7 +361,7 @@ local function Check(entry, startedAt)
     end
     -- a silent member of another server id and no answer from it: skip that id for the rest of the run
     -- (any book read in this run shows the server answers at all)
-    if state.found > 0 and server and server ~= state.myServer and not state.serverAnswered[server] then
+    if not ns.Client.retail and state.found > 0 and server and server ~= state.myServer and not state.serverAnswered[server] then
       state.serverMisses[server] = (state.serverMisses[server] or 0) + 1
       if state.serverMisses[server] >= Harvest.SERVER_MISSES then
         state.badServer[server] = true
@@ -413,9 +455,9 @@ Step = function()
       state.skip[entry.member.key] = true
       Harvest.otherRealm = (Harvest.otherRealm or 0) + 1
     end
-    if m and m.online and not state.skip[m.key] then
-      if state.lastMember ~= m.key then
-        state.lastMember = m.key
+    if m and (m.online or ns.Client.retail) and not state.skip[m.key] then
+      if state.lastMember ~= m.key and not state.met[m.key] then
+        state.lastMember, state.met[m.key] = m.key, true
         state.doneMembers = state.doneMembers + 1
         ns.Fire("HARVEST")
       end
@@ -442,7 +484,8 @@ Step = function()
   Finish()
 end
 
-function Harvest.Start()
+-- first: the profession to begin with (Retail)
+function Harvest.Start(first)
   if state or ns.Stress.on then return end -- (/guildy stress: no scans of made-up members)
   if InCombatLockdown() then
     ns.Print(ns.L.NOT_IN_COMBAT)
@@ -460,17 +503,21 @@ function Harvest.Start()
   local myServer = Harvest.ServerId(ns.Try(rawget(_G, "UnitGUID"), "player"))
   local me = ns.Roster.Find(ns.PlayerName())
   local myZone = (me and me.zone) or ns.Try(rawget(_G, "GetRealZoneText"))
-  local queue, total, users = Harvest.BuildQueue(ns.Roster.Members(), guild, ns.Now(), function(m)
-    return (db.ownChars and db.ownChars[m.key]) or ns.Names.Same(m.name, ns.PlayerName())
-  end, myServer, Harvest.IsGuildyUser, myZone)
+  local function IsOwn(m) return (db.ownChars and db.ownChars[m.key]) or ns.Names.Same(m.name, ns.PlayerName()) end
+  local queue, total, users
+  if ns.Client.retail then
+    queue, total, users = Harvest.BuildGuildQueue(ns.Roster.Members(), guild, ns.Now(), IsOwn, Harvest.IsGuildyUser, first)
+  else
+    queue, total, users = Harvest.BuildQueue(ns.Roster.Members(), guild, ns.Now(), IsOwn, myServer, Harvest.IsGuildyUser, myZone)
+  end
   Harvest.otherRealm, Harvest.users = 0, users
   if #queue == 0 then
-    ns.Print(ns.L.HARVEST_NOTHING)
+    ns.Print(ns.Client.retail and ns.L.HARVEST_NOTHING_RETAIL or ns.L.HARVEST_NOTHING)
     ns.Fire("HARVEST")
     return
   end
   Harvest.log = {} -- a new run starts with an empty log (a stopped run's log stays until then)
-  state = { queue = queue, index = 0, totalMembers = total, doneMembers = 0, found = 0, looks = {}, answered = {},
+  state = { queue = queue, index = 0, totalMembers = total, doneMembers = 0, found = 0, looks = {}, answered = {}, met = {},
     skip = {}, myServer = myServer, serverAnswered = {}, serverMisses = {}, badServer = {}, streak = 0 }
   -- watchdog: a look without a decision or a pause that ended long ago means a timer got lost; go on
   state.watchdog = C_Timer.NewTicker(5, function()
@@ -504,5 +551,5 @@ end
 
 -- The player opened their own profession window: stop, so we don't close it under their hands
 function Harvest.OnOwnWindow()
-  if state then Finish(ns.L.HARVEST_STOPPED, true) end
+  if state then Finish(Stopped(), true) end
 end

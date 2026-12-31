@@ -116,6 +116,7 @@ local pendingLink -- {guid, skillLine, at} of the last clicked profession link
 -- only counts when it is the profession the link asked for (expectedSkill) and not, recipe for
 -- recipe, the book just read from another member (lastBook).
 local expectedSkill
+local guildBook -- Retail: the open window is a guild member's book; the game does not tell their skill in it
 local lastBook -- { key, skillLine, rank, recipes, at } of the last book read from another member
 local rejected -- the scan in progress showed a book that is not the target's
 local SAME_BOOK_MIN, SAME_BOOK_SECONDS = 6, 120
@@ -378,6 +379,8 @@ local function StoreOwn(skillLine, rank, max, recipes)
     if recipes then lastBook = { key = scanTarget.key, skillLine = skillLine, rank = rank, recipes = recipes, at = GetTime() } end
   end
   local existing = member.profs[skillLine]
+  -- (1/75 from such a book: Classic's base skill, stored by the first beta)
+  if guildBook and existing and existing.src == "link" then existing.rank, existing.max = nil, nil end
   if rank == nil and existing then rank, max = existing.rank, existing.max end
   if existing and existing.rank == rank and existing.max == max and (recipes == nil or SameList(existing.recipes, recipes)) then
     return
@@ -431,7 +434,7 @@ end
 
 -- Decides whose window is open. Returns false when it should not be scanned at all.
 local function ResolveTarget()
-  scanTarget, expectedSkill = nil, nil
+  scanTarget, expectedSkill, guildBook = nil, nil, nil
   local isLinked, linkedName
   local linkedFn = (C_TradeSkillUI and rawget(C_TradeSkillUI, "IsTradeSkillLinked")) or rawget(_G, "IsTradeSkillLinked")
   if linkedFn then
@@ -444,7 +447,7 @@ local function ResolveTarget()
     if ns.Try(rawget(C_TradeSkillUI, "IsTradeSkillGuildMember")) then
       local m = pending and ns.Roster.FindByGuid(pending.guid)
       if not m or IsOwnChar(m) then return false end
-      scanTarget, expectedSkill = m, pending.skillLine
+      scanTarget, expectedSkill, guildBook = m, pending.skillLine, true
       return true
     end
   end
@@ -652,7 +655,7 @@ function TradeSkill.ScanOpen()
       -- a profession has a skill per expansion there, and the base one is Classic's ("300/75"): the newest
       -- known one, first in the game's list, as Blizzard's window opens with
       rank, max = nil, nil
-      for _, child in ipairs(ns.Try(rawget(C_TradeSkillUI, "GetChildProfessionInfos")) or {}) do
+      for _, child in ipairs(not guildBook and ns.Try(rawget(C_TradeSkillUI, "GetChildProfessionInfos")) or {}) do
         if type(child.skillLevel) == "number" and child.skillLevel > 0 then
           rank, max = child.skillLevel, child.maxSkillLevel
           break

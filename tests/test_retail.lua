@@ -412,12 +412,44 @@ T.describe("Retail", function()
     ns.TradeSkill.ScanOpen()
     T.eq(ns.TradeSkill.Record(ns.Roster.Me()).profs[164], nil)
     guildMember, guildWide = true, false
+    ns.TradeSkill.Record(m).profs[164] = { ts = 50, src = "link", rank = 1, max = 75, recipes = { 5 } }
     T.eq(ns.TradeSkill.OpenBook(m, 164), true)
     T.eq(asked, "Player-2-02:164")
     ns.TradeSkill.ScanOpen()
     local prof = ns.TradeSkill.Record(m).profs[164]
-    T.eq({ prof.rank, prof.max, #prof.recipes, prof.src }, { 71, 100, 3, "link" })
+    T.eq({ #prof.recipes, prof.src }, { 3, "link" })
+    T.eq(prof.rank, nil) -- (the book of another shows Classic's base skill, not theirs)
+    T.eq(prof.max, nil)
     T.eq(ns.TradeSkill.Record(ns.Roster.Me()).profs[164], nil)
+    T.eq(world.errors, {})
+  end)
+
+  T.it("reads the books of offline members too, the shown profession first", function()
+    local asked = {}
+    local world = World({ setup = function(env)
+      Club(env)
+      env.C_GuildInfo = env.C_GuildInfo or {}
+      env.C_GuildInfo.QueryGuildMemberRecipes = function(guid, skillLine) asked[#asked + 1] = guid .. ":" .. skillLine end
+    end })
+    local ns, H = world.ns, world.ns.Harvest
+    local function M(key, days) return { key = key, guid = "g" .. key, online = days == nil, daysOffline = days } end
+    local now = 1e9
+    local guild = { members = {
+      a = { profs = { [773] = { ts = 1, src = "note", game = true }, [164] = { ts = 1, src = "note", game = true } } },
+      b = { profs = { [773] = { ts = now - 2 * 86400, src = "link", recipes = { 1 } } } },
+      c = { profs = { [773] = { ts = 1, src = "note", game = true }, [182] = { ts = 1, src = "note", game = true } } },
+      d = { profs = { [773] = { ts = now - 2 * 86400, src = "link", recipes = { 1 } } } },
+      e = {},
+    } }
+    local queue, total = H.BuildGuildQueue({ M("a", 9), M("b", 1), M("c", 3), M("d"), M("e") }, guild, now, function() return false end, nil, 773)
+    local order = {}
+    for i, entry in ipairs(queue) do order[i] = entry.member.key .. entry.skillLine end
+    T.eq(order, { "d773", "c773", "a773", "a164" }) -- (b, offline, was read two days ago)
+    T.eq(total, 3)
+    ns.Roster.FindByGuid("Player-2-02").online = false
+    H.Start(755)
+    T.eq(asked, { "Player-2-02:755" })
+    H.Stop()
     T.eq(world.errors, {})
   end)
 

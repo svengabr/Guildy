@@ -230,11 +230,12 @@ local function Build(panel)
   end
   view.Search = search
 
-  view.Harvest = W.Button(page.Bar, L.HARVEST, function()
-    if ns.Harvest.IsRunning() then ns.Harvest.Stop() else ns.Harvest.Start() end
-  end, 150, { small = true, fit = { L.HARVEST, L.HARVEST_STOP } })
+  local HARVEST = ns.Client.retail and L.HARVEST_RETAIL or L.HARVEST
+  view.Harvest = W.Button(page.Bar, HARVEST, function()
+    if ns.Harvest.IsRunning() then ns.Harvest.Stop() else ns.Harvest.Start(view.skill) end
+  end, 150, { small = true, fit = { HARVEST, L.HARVEST_STOP } })
   page:Right(view.Harvest)
-  W.Tooltip(view.Harvest, L.HARVEST, L.HARVEST_TIP)
+  W.Tooltip(view.Harvest, HARVEST, ns.Client.retail and L.HARVEST_TIP_RETAIL or L.HARVEST_TIP)
 
   -- where the data comes from, or the number of search results: between the search and the button
   view.Info = page:Fill(W.Text(page.Bar, "GameFontDisableSmall"))
@@ -288,7 +289,7 @@ local function Build(panel)
   local function LookLine(e)
     local text, note
     if e.result == "found" then
-      text = GREEN .. L.HARVEST_FOUND:format(e.recipes or 0, e.rank or 0) .. "|r"
+      text = GREEN .. (e.rank and L.HARVEST_FOUND:format(e.recipes or 0, e.rank) or L.HARVEST_SUM_FOUND:format(e.recipes or 0)) .. "|r"
     elseif e.result == "silent" then
       text, note = "|cffff9933" .. L.HARVEST_SILENT .. "|r", L.HARVEST_DETAIL_SILENT
     elseif e.result == "absent" then
@@ -1014,7 +1015,7 @@ local function Build(panel)
   function view:Refresh(event)
     placeholders = nil -- new recipes may have come in
     local running = ns.Harvest.IsRunning()
-    self.Harvest:SetText(running and L.HARVEST_STOP or L.HARVEST)
+    self.Harvest:SetText(running and L.HARVEST_STOP or HARVEST)
     local searching = ns.Search.Normalize(self.query) ~= ""
     if running then self.statusClosed = nil end
     self.Status.Close:SetShown(not running)
