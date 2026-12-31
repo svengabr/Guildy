@@ -262,7 +262,7 @@ function UI.BuildOverviewEndgame(panel)
           tick:SetPoint("BOTTOM", ilvl, "BOTTOMLEFT", left + (i - 0.5) * step, 6)
           tick:Show()
         end
-        if level == ns.Census.READY_ILVL then
+        if level == ns.Census.READY_ILVL and not ns.Client.retail then
           local x = left + (i - 1) * step - 1
           view.ReadyLine:ClearAllPoints()
           view.ReadyLine:SetPoint("BOTTOMLEFT", ilvl, "BOTTOMLEFT", x, bottom)
@@ -346,6 +346,15 @@ function UI.BuildOverviewEndgame(panel)
       row:SetPoint("TOPLEFT", month, "TOPLEFT", 12, -30 - (i - 1) * pitch)
       row:SetPoint("RIGHT", month, "RIGHT", -12, 0)
       row:SetHeight(math.min(28, pitch - 2))
+    end
+    if ns.Client.retail then
+      -- no raids there (the game's statistics Guildy knows are Forever's): the two other boxes share the row
+      raids:Hide()
+      local half = (width - GAP) / 2
+      online:SetSize(half, bottom)
+      changes:ClearAllPoints()
+      changes:SetPoint("TOPLEFT", panel, "TOPLEFT", half + GAP, -(top + GAP))
+      changes:SetSize(half, bottom)
     end
     online:Arrange(bottom)
     PlaceMonth()

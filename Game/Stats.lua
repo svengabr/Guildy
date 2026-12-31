@@ -73,10 +73,12 @@ function GameStats.ReadOwn()
   local get = rawget(_G, "GetStatistic")
   if type(list) ~= "table" or not count or not get then return nil end
   local values, ids, any = {}, {}, false
+  -- Retail has far more statistics than a record may hold (Stats.MAX_VALUES): only those Guildy shows
+  local wanted = ns.Client.retail and S.Wanted() or nil
   for _, categoryID in ipairs(list) do
     for i = 1, ns.Try(count, categoryID) or 0 do
       local quantity, _, statID = ns.Try(get, categoryID, i)
-      if type(statID) == "number" then
+      if type(statID) == "number" and (not wanted or wanted[statID]) then
         ids[#ids + 1] = statID
         any = true
         local value = S.Parse(quantity)
@@ -98,6 +100,7 @@ end
 -- Blizzard's PvP window reads it (Blizzard_UIPanels_Game/Camelot/PVPRankFrame.lua)
 local PVP_RANK_FACTION = 2800
 function GameStats.OwnPvpRank()
+  if ns.Client.retail then return nil end
   local factions = rawget(_G, "C_MajorFactions")
   local get = type(factions) == "table" and factions.GetMajorFactionProgressionInfo
   local info = get and ns.Try(get, PVP_RANK_FACTION)
@@ -646,6 +649,7 @@ end
 -- after the inspect was stored, it goes into that member's record a few seconds later.
 local HONOR_LATE = 10
 function GameStats.OnInspectHonor()
+  if ns.Client.retail then return end
   local job = inspecting or lastJob
   if not job or BlizzardBusy() then return end
   local get = rawget(_G, "GetInspectHonorData")

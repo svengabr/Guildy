@@ -973,6 +973,7 @@ end
 -- spec, the guild's books, the member list or their level change, or, while items were loading, until
 -- item infos come in. Spell IDs without an entry are asked from the game.
 function GameGear.UpgradesFor(m)
+  if ns.Client.retail then return {}, "nodata", {} end -- (Core/StatWeights.lua knows the Classic stats only)
   local guild, db = ns.GuildData(), ns.DB()
   local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
   local tal = guild and type(guild.talents) == "table" and guild.talents[m.key] or nil

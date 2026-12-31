@@ -6,8 +6,8 @@ local Census = {}
 ns.Census = Census
 
 Census.WINDOWS = { 30, 90, 180, false } -- days; false = everyone
-Census.BRACKETS = 6                     -- 1-9, 10-19, 20-29, 30-39, 40-49, 50-60
-Census.MAX_LEVEL = 60
+Census.MAX_LEVEL = ns.Client.maxLevel
+Census.BRACKETS = math.floor(Census.MAX_LEVEL / 10) -- 1-9, 10-19 ... 50-60 (Retail: ... 80-90)
 Census.NEW_DAYS = 30
 -- last-online buckets: today, up to a week, a month, three months, longer (or unknown)
 Census.ACTIVITY = { 1, 7, 30, 90, math.huge }
@@ -34,7 +34,7 @@ end
 -- Bracket label "1-9", "10-19", ..., "50-60"
 function Census.BracketLabel(bracket)
   if bracket == 1 then return "1-9" end
-  if bracket == Census.BRACKETS then return ((bracket - 1) * 10) .. "-60" end
+  if bracket == Census.BRACKETS then return ((bracket - 1) * 10) .. "-" .. Census.MAX_LEVEL end
   return ((bracket - 1) * 10) .. "-" .. (bracket * 10 - 1)
 end
 

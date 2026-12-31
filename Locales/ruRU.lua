@@ -743,6 +743,9 @@ ns.LocaleTables.ruRU = {
   PROF_COOKING = "Кулинария",
   PROF_FIRST_AID = "Первая помощь",
   PROF_FISHING = "Рыбная ловля",
+  PROF_JEWELCRAFTING = "Ювелирное дело",
+  PROF_INSCRIPTION = "Начертание",
+  PROF_ARCHAEOLOGY = "Археология",
   -- overview: endgame view
   PHASE_LEVEL = "Прокачка",
   PHASE_ENDGAME = "Эндгейм",
@@ -1022,6 +1025,7 @@ ns.LocaleTables.ruRU = {
   AWAY_PEOPLE_NONE = "Никто не пришёл, не ушёл и не сменил звание.",
   AWAY_DEEDS = "Уровни и добыча",
   AWAY_DEEDS_NONE = "Ни 60-го уровня, ни испытания наследия, ни эпической добычи, замеченных пользователями Guildy.",
+  AWAY_DEEDS_NONE_RETAIL = "С тех пор ни 60-го уровня, ни добычи.",
   AWAY_MORE = "и ещё %d в «Инфо и журнал»",
   AWAY_LEVEL = "%d ур.",
   AWAY_REMOVED_BY = "исключён: %s",

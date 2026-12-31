@@ -1870,13 +1870,16 @@ local function Build()
   -- upgrades want, the upgrades take the rest
   function page:LayoutColumn(m, y, areaH, gearW, lap)
     lap = lap or ns.Perf.Lap()
-    local upWant = self:RenderUpgrades(m)
+    local noUpgrades = ns.Client.retail
+    upgrades:SetShown(not noUpgrades)
+    local upWant = noUpgrades and -W.GAP or self:RenderUpgrades(m) -- (without the box its gap goes too)
     lap("character page:", "upgrades")
     local profsH = self:RenderProfs(m)
     lap("character page:", "professions")
     local free = areaH - upWant - profsH - 2 * W.GAP - 36
     local familyH = self:RenderFamily(m, math.floor(free / LINE_H))
     lap("character page:", "family")
+    if noUpgrades then familyH = math.max(familyH, areaH - profsH - W.GAP) end
     local upH = math.max(0, areaH - familyH - profsH - 2 * W.GAP)
     family:ClearAllPoints()
     family:SetPoint("TOPLEFT", right, "TOPLEFT", gearW + W.GAP, y)
@@ -1886,7 +1889,7 @@ local function Build()
     upgrades:SetHeight(upH)
     self:FitUpgrades(upH)
     profs:ClearAllPoints()
-    profs:SetPoint("TOPLEFT", upgrades, "BOTTOMLEFT", 0, -W.GAP)
+    profs:SetPoint("TOPLEFT", noUpgrades and family or upgrades, "BOTTOMLEFT", 0, -W.GAP)
     profs:SetHeight(profsH)
     lap("character page:", "column layout")
   end

@@ -742,6 +742,9 @@ ns.LocaleTables.frFR = {
   PROF_COOKING = "Cuisine",
   PROF_FIRST_AID = "Secourisme",
   PROF_FISHING = "Pêche",
+  PROF_JEWELCRAFTING = "Joaillerie",
+  PROF_INSCRIPTION = "Calligraphie",
+  PROF_ARCHAEOLOGY = "Archéologie",
   -- overview: endgame view
   PHASE_LEVEL = "Progression",
   PHASE_ENDGAME = "Haut niveau",
@@ -1021,6 +1024,7 @@ ns.LocaleTables.frFR = {
   AWAY_PEOPLE_NONE = "Personne n'est arrivé, parti ou n'a changé de rang.",
   AWAY_DEEDS = "Niveaux et butin",
   AWAY_DEEDS_NONE = "Aucun niveau 60, défi d'héritage ou butin épique vu par les utilisateurs de Guildy.",
+  AWAY_DEEDS_NONE_RETAIL = "Aucun niveau 60 ni butin depuis.",
   AWAY_MORE = "et %d de plus dans Infos & journal",
   AWAY_LEVEL = "niveau %d",
   AWAY_REMOVED_BY = "renvoyé par %s",

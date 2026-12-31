@@ -317,11 +317,12 @@ end
 
 News.FILTERS = { "all", "loot", "legacy", "level", "guild" }
 
--- The filters of this game: Retail has no legacy challenges
+-- The filters of this game: Retail has achievements in the place of the legacy challenges
 function News.Filters()
   local filters = {}
   for _, filter in ipairs(News.FILTERS) do
-    if filter ~= "legacy" or not ns.Client.retail then filters[#filters + 1] = filter end
+    if filter == "legacy" and ns.Client.retail then filter = "achieve" end
+    filters[#filters + 1] = filter
   end
   return filters
 end
@@ -329,8 +330,45 @@ end
 -- entries (News.Sorted) and guild log lines ({ kind, text, at }) -> { all, loot, legacy, level, guild }
 function News.Counts(entries, logLines)
   local counts = { all = #entries + #logLines, loot = 0, legacy = 0, level = 0, guild = #logLines }
+  if ns.Client.retail then counts.achieve = 0 end
   for _, entry in ipairs(entries) do counts[entry.k] = (counts[entry.k] or 0) + 1 end
   return counts
+end
+
+-- Retail keeps the guild's news itself (Blizzard's guild window shows them): its list
+-- (C_GuildInfo.GetGuildNewsInfo, newest day first) as entries for the feed. Never stored, never sent.
+--   { k = "loot" | "achieve", game = the game's news type, p = name or nil, i = item or achievement ID,
+--     q = quality, text = what the game shows (an item link, a name), z = map of a boss, d = difficulty, at, day = true }
+-- The game tells the day only: at is its noon (not after now), so a day's entries keep the game's order.
+-- time: the global time function. Entries whose text the client has not loaded yet are left out.
+News.GAME_KINDS = { [0] = "achieve", [1] = "achieve", [2] = "achieve", [3] = "loot", [4] = "loot", [5] = "loot", [8] = "loot" }
+function News.FromGame(infos, now, time, date)
+  local list, header = {}, nil
+  local year, month = tonumber(date("%Y", now)), tonumber(date("%m", now))
+  for _, info in ipairs(infos) do
+    if info.isHeader then
+      header = info
+    else
+      local kind = News.GAME_KINDS[info.newsType]
+      local when = not info.isSticky and header or info
+      if kind and type(info.whatText) == "string" and info.whatText ~= "" and type(when.day) == "number"
+        and type(when.month) == "number" then
+        -- (day and month count from 0; a month still to come is last year's)
+        local m = when.month + 1
+        local noon = time({ year = m > month and year - 1 or year, month = m, day = when.day + 1, hour = 12 })
+        local entry = { k = kind, game = info.newsType, p = info.whoText, i = info.newsDataID, text = info.whatText,
+          at = math.min(noon, now), day = true }
+        if kind == "loot" then
+          local id, quality = News.LinkInfo(info.whatText)
+          entry.i, entry.q = id or entry.i, quality or 4
+        elseif info.newsType == 2 and type(info.data) == "table" then
+          entry.z, entry.d = info.data[1], info.data[3]
+        end
+        list[#list + 1] = entry
+      end
+    end
+  end
+  return list
 end
 
 -- The instance ID of each instance name some entry carries together with its ID (any language): entries of
@@ -458,7 +496,7 @@ local function LootUnits(loot, units)
     if #list == 1 then
       local e = list[1]
       local zi = e.zi or (e.z and ids[e.z]) or nil
-      units[#units + 1] = { kind = "loot", at = e.at, rows = { { row = "entry", e = e, zi = zi } } }
+      units[#units + 1] = { kind = "loot", at = e.at, day = e.day, rows = { { row = "entry", e = e, zi = zi } } }
     else
       local place = News.Place(list[1], ids)
       local zi = type(place) == "number" and place or nil
@@ -490,7 +528,7 @@ function News.Feed(entries, logLines, filter, dayOf, since)
     if entry.k == "loot" then
       loot[#loot + 1] = entry
     else
-      units[#units + 1] = { kind = entry.k, at = entry.at, rows = { { row = "entry", e = entry } } }
+      units[#units + 1] = { kind = entry.k, at = entry.at, day = entry.day, rows = { { row = "entry", e = entry } } }
     end
   end
   LootUnits(loot, units)
@@ -506,7 +544,8 @@ function News.Feed(entries, logLines, filter, dayOf, since)
   for _, unit in ipairs(units) do
     if filter == "all" or unit.kind == filter then
       -- since: where what is new since then ends (only after something new)
-      if not marked and unit.at < since then
+      -- (a day's news without a time cannot be told new or old on the day of the last visit)
+      if not marked and unit.at < since and not (unit.day and dayOf(unit.at) == dayOf(since)) then
         marked = true
         if #rows > 0 then rows[#rows + 1] = { row = "since", at = since } end
       end

@@ -9,7 +9,7 @@ local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
 
-local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local CLASSES = ns.Client.CLASSES
 local CHANGE_DAYS = 30
 
 local function ClassLabel(classFile)
@@ -96,7 +96,7 @@ end
 -- Box "News": joins and departures of the last CHANGE_DAYS days from the event log of the guild, with the
 -- guild news of those days in between (loot, legacy challenges, level 60: Core/News.lua, the rows as in
 -- Info & Log). :Fill() reads the log anew.
-local NEWS_MARKS = { legacy = "|cffffd14d*|r ", level = "|cff66d9ff^|r " }
+local NEWS_MARKS = { legacy = "|cffffd14d*|r ", achieve = "|cffffd14d*|r ", level = "|cff66d9ff^|r " }
 function UI.OverviewChangesBox(parent)
   local L = ns.L
   local box = W.Box(parent)
@@ -141,18 +141,18 @@ function UI.OverviewChangesBox(parent)
         mark = icon and ("|T" .. icon .. ":14:14|t ") or ""
       end
       row.Text:SetText(mark .. UI.NewsRowText({ row = "entry", e = e }))
-      row.When:SetText(ns.Roster.LastOnlineText({ online = false, daysOffline = math.max(0, ns.Now() - e.at) / 86400 }))
+      row.When:SetText(UI.NewsAgo(e))
       return
     end
     local m = ns.Roster.Find(change.name)
     row.memberKey = m and m.key or nil
-    local name = m and W.ClassName(m.name, m.classFile) or change.name
+    local name = m and W.ClassName(m.name, m.classFile) or ns.DisplayName(change.name)
     if change.kind == "join" then
       row.Text:SetText("|cff40e040+|r " .. L.CHANGE_JOIN:format(name))
     elseif change.kind == "quit" then
       row.Text:SetText("|cffff5a4a-|r " .. L.CHANGE_QUIT:format(name))
     else
-      row.Text:SetText("|cffff5a4ax|r " .. L.CHANGE_REMOVE:format(name, change.by or "?"))
+      row.Text:SetText("|cffff5a4ax|r " .. L.CHANGE_REMOVE:format(name, ns.DisplayName(change.by) or "?"))
     end
     row.When:SetText(ns.Roster.LastOnlineText({ online = false, daysOffline = change.daysAgo }))
   end)
@@ -168,7 +168,7 @@ function UI.OverviewChangesBox(parent)
       if change.kind == "join" then joins = joins + 1 else gone = gone + 1 end
       change.at = now - change.daysAgo * 86400
     end
-    for _, entry in ipairs(ns.News.Sorted(ns.GameNews.Fresh() or {})) do
+    for _, entry in ipairs(ns.GameNews.Entries()) do
       if entry.at >= now - CHANGE_DAYS * 86400 then list[#list + 1] = { e = entry, at = entry.at } end
     end
     for n, item in ipairs(list) do item.order = n end
@@ -282,7 +282,9 @@ local function Build(panel)
     column:SetScript("OnLeave", function() GameTooltip:Hide() end)
     view.Columns[level] = column
   end
-  for i, level in ipairs({ 1, 10, 20, 30, 40, 50, 60 }) do
+  local ticks = { 1 }
+  for level = 10, ns.Census.MAX_LEVEL, 10 do ticks[#ticks + 1] = level end
+  for i, level in ipairs(ticks) do
     local tick = W.Text(levels, "GameFontDisableSmall", tostring(level))
     tick:SetJustifyH("CENTER")
     tick.level = level
@@ -295,7 +297,7 @@ local function Build(panel)
   local profs = W.Box(panel)
   profs:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -8)
   profs:SetPoint("RIGHT", 0, 0)
-  profs:SetHeight(4 * 20 + 36)
+  profs:SetHeight(math.ceil(#ns.Professions.ORDER / 3) * 20 + 36)
   local profTitle = W.Text(profs, "GameFontNormal", L.PROFESSIONS)
   profTitle:SetPoint("TOPLEFT", 10, -8)
   local profHint = W.Text(profs, "GameFontDisableSmall", L.PROF_OVERVIEW_HINT)
@@ -325,7 +327,9 @@ local function Build(panel)
   matrixTitle:SetPoint("TOPLEFT", 10, -8)
   view.MatrixHeads = {}
   for bracket = 1, ns.Census.BRACKETS do
-    local head = W.Text(matrix, "GameFontDisableSmall", ns.Census.BracketLabel(bracket))
+    -- (Retail's nine columns are too narrow for "10-19")
+    local label = ns.Census.BRACKETS > 6 and math.max(1, (bracket - 1) * 10) .. "+" or ns.Census.BracketLabel(bracket)
+    local head = W.Text(matrix, "GameFontDisableSmall", label)
     head:SetJustifyH("CENTER")
     view.MatrixHeads[bracket] = head
   end
@@ -360,11 +364,19 @@ local function Build(panel)
     summary:SetHeight(topHeight)
     -- row 1 shares the thirds of row 3: summary and classes over its first two boxes, levels over the third
     classes:SetWidth(2 * (width - 16) / 3 + 8 - summary:GetWidth() - 8)
-    local step = math.min(26, math.max(16, (topHeight - 34) / #self.ClassRows))
+    -- (Retail's thirteen classes take two columns where one is too low for them)
+    local perColumn = #self.ClassRows
+    if perColumn > 9 and (topHeight - 34) / perColumn < 16 then perColumn = math.ceil(perColumn / 2) end
+    local step = math.min(26, math.max(16, (topHeight - 34) / perColumn))
     for i, row in ipairs(self.ClassRows) do
+      local second, line = i > perColumn, (i - 1) % perColumn
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", classes, "TOPLEFT", 10, -26 - (i - 1) * step)
-      row:SetPoint("RIGHT", classes, "RIGHT", -10, 0)
+      row:SetPoint("TOPLEFT", classes, second and "TOP" or "TOPLEFT", second and 5 or 10, -26 - line * step)
+      if perColumn < #self.ClassRows and not second then
+        row:SetPoint("RIGHT", classes, "CENTER", -5, 0)
+      else
+        row:SetPoint("RIGHT", classes, "RIGHT", -10, 0)
+      end
     end
     -- level columns: 60 slim columns over the box, level ticks below
     local levelWidth = math.max(60, (levels:GetWidth() or 300) - 20)
@@ -396,7 +408,7 @@ local function Build(panel)
     -- matrix: class names + 6 cells per row
     local nameWidth = 82
     local cellWidth = math.max(18, (boxWidth - 20 - nameWidth) / ns.Census.BRACKETS)
-    local cellHeight = math.min(22, math.max(12, (bottomHeight - 52) / #CLASSES))
+    local cellHeight = math.min(22, math.max(#CLASSES > 9 and 9 or 12, (bottomHeight - 52) / #CLASSES))
     for bracket, head in ipairs(self.MatrixHeads) do
       head:ClearAllPoints()
       head:SetPoint("TOPLEFT", matrix, "TOPLEFT", 10 + nameWidth + (bracket - 1) * cellWidth, -28)

@@ -11,7 +11,7 @@ local Stats = {}
 ns.Stats = Stats
 
 Stats.MONTHS_KEPT = 3
-Stats.LAUNCH_MONTH = "2026-11" -- WoW Forever went live in November 2026
+Stats.LAUNCH_MONTH = not ns.Client.retail and "2026-11" or nil -- WoW Forever went live in November 2026
 Stats.MAX_VALUES = 500
 
 -- Equipment of Guildy users, read by Guildy itself (Stats.ReadGear) and kept in the same record as
@@ -41,6 +41,10 @@ Stats.GEAR_SLOT_BASE = 9900100
 Stats.SLOT_TWO_HANDED = 7
 -- Slots in the character window's order, in groups: armor, rings and trinkets, weapons
 Stats.GEAR_SLOT_GROUPS = { { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8 }, { 11, 12, 13, 14 }, { 16, 17, 18 } }
+if ns.Client.retail then -- no ranged slot there
+  table.remove(Stats.GEAR_SLOTS)
+  table.remove(Stats.GEAR_SLOT_GROUPS[3])
+end
 
 -- Days on which the character was played, counted by its own Guildy (Game/Activity.lua) and kept in
 -- the same record, so it is shared and snapshotted per month like the game's statistics. The ID lies
@@ -128,6 +132,13 @@ Stats.ALL_DUNGEONS = {
   { key = "hyjal", raid = true, stats = { 63580 }, art = "INV_Misc_Herb_02" },
   { key = "onyxia", raid = true, stats = { 1098 }, icon = "Onyxia", art = "INV_Misc_Head_Dragon_01" },
 }
+-- Retail has dungeons and raids of its own, whose statistics Guildy does not know
+if ns.Client.retail then
+  Stats.ALL_DUNGEONS = {}
+  for i = #Stats.CATALOG, 1, -1 do
+    if Stats.CATALOG[i].bosses then table.remove(Stats.CATALOG, i) end
+  end
+end
 for _, category in ipairs(Stats.CATALOG) do
   if category.bosses then
     for _, dungeon in ipairs(Stats.ALL_DUNGEONS) do
@@ -210,7 +221,7 @@ Stats.TENTHS = { [Stats.GEAR.ILVL] = true, [Stats.GEAR.BEST] = true, [Stats.ITEM
 -- Statistics WoW Forever counts far too low (a Blizzard bug, seen 2026-11-14: 258 auctions posted,
 -- sales of 25g and 50g, yet 6g 72s gold from auctions and 1g 44s for the most expensive one sold;
 -- the game's own text says the same). Guildy shows them as the game reports them, with a note.
-Stats.MISCOUNTED = { [919] = true, [332] = true }
+Stats.MISCOUNTED = ns.Client.retail and {} or { [919] = true, [332] = true }
 
 -- Where the gold comes from (adds up to 328, total gold acquired) and where it goes (Forever counts
 -- no repairs or training)
@@ -282,6 +293,16 @@ Stats.PAGES = {
     { stat = 345, key = "POTIONS", icon = "INV_Potion_51" },
   } },
 }
+
+if ns.Client.retail then -- no page and no title about Forever's dungeons
+  for i = #Stats.PAGES, 1, -1 do
+    local page = Stats.PAGES[i]
+    for n = #page.titles, 1, -1 do
+      if page.titles[n].stat == "resident" then table.remove(page.titles, n) end
+    end
+    if page.key == "dungeons" then table.remove(Stats.PAGES, i) end
+  end
+end
 
 -- Milestone badges: a member holds one once the statistic reached `at` (all time). In the order shown;
 -- the name is the locale's BADGE_<key>. Thresholds from the current values of the author's guild (128 members,

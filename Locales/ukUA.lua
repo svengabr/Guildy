@@ -745,6 +745,9 @@ ns.LocaleTables.ukUA = {
   PROF_COOKING = "Кулінарія",
   PROF_FIRST_AID = "Перша допомога",
   PROF_FISHING = "Рибальство",
+  PROF_JEWELCRAFTING = "Ювелірна справа",
+  PROF_INSCRIPTION = "Каліграфія",
+  PROF_ARCHAEOLOGY = "Археологія",
   -- overview: endgame view
   PHASE_LEVEL = "Прокачування",
   PHASE_ENDGAME = "Ендгейм",
@@ -1024,6 +1027,7 @@ ns.LocaleTables.ukUA = {
   AWAY_PEOPLE_NONE = "Ніхто не прийшов, не пішов і не змінив звання.",
   AWAY_DEEDS = "Рівні та здобич",
   AWAY_DEEDS_NONE = "Ні 60-го рівня, ні випробування спадщини, ні епічної здобичі, помічених користувачами Guildy.",
+  AWAY_DEEDS_NONE_RETAIL = "Відтоді ні 60-го рівня, ні здобичі.",
   AWAY_MORE = "і ще %d в «Інфо та журнал»",
   AWAY_LEVEL = "%d рів.",
   AWAY_REMOVED_BY = "виключив: %s",

@@ -39,6 +39,23 @@ end
 
 Professions.MAX_RECIPES = 1000
 Professions.MAX_SKILL = 450
+-- Retail: jewelcrafting, inscription and archaeology, no first aid
+if ns.Client.retail then
+  local P = Professions
+  P.SKILL_LINES[755], P.SKILL_LINES[773], P.SKILL_LINES[794] = "JEWELCRAFTING", "INSCRIPTION", "ARCHAEOLOGY"
+  P.SKILL_LINES[129] = nil
+  P.PRIMARY[755], P.PRIMARY[773] = true, true
+  P.ORDER = { 171, 164, 333, 202, 773, 755, 165, 197, 182, 186, 393, 185, 356, 794 }
+  -- the game's own pictures, as Blizzard's member list shows them
+  local tradeSkill = rawget(_G, "C_TradeSkillUI")
+  local texture = tradeSkill and tradeSkill.GetTradeSkillTexture
+  for skillLine, icon in pairs({ [755] = "INV_Misc_Gem_01", [773] = "INV_Inscription_Tradeskill01",
+    [794] = "Trade_Archaeology" }) do
+    P.ICONS[skillLine] = texture and texture(skillLine) or "Interface\\Icons\\" .. icon
+  end
+  P.SPELL_TO_SKILL[25229], P.SPELL_TO_SKILL[45357], P.SPELL_TO_SKILL[78670] = 755, 773, 794
+  P.MAX_SKILL = 2000 -- (all expansions together)
+end
 -- "note" = guessed from a guild note (no skill, never synced, any real data wins)
 local SOURCES = { scan = 2, self = 2, relay = 1, link = 1, note = 0 }
 Professions.NOTE_TS = 1
@@ -201,10 +218,21 @@ local NOTE_STEMS = {
   [129] = { "erstehilfe", "firstaid" },
   [356] = { "angeln", "angler", "fishing", "fisher" },
 }
+if ns.Client.retail then
+  NOTE_STEMS[129] = nil
+  NOTE_STEMS[755] = { "juwelierskunst", "juwelier", "jewelcrafting", "jewelcrafter" }
+  NOTE_STEMS[773] = { "inschriftenkunde", "inschriftenkundiger", "inscription", "scribe" }
+  NOTE_STEMS[794] = { "archäologie", "archaeologie", "archaeology" }
+end
 -- Short forms that only count as a whole word
 local NOTE_ABBREVIATIONS = {
   bs = 164, vz = 333, lw = 165, lwk = 165, bb = 186, eh = 129, fa = 129, ea = 129, alc = 171, ench = 333,
 }
+
+if ns.Client.retail then
+  NOTE_ABBREVIATIONS.eh, NOTE_ABBREVIATIONS.fa, NOTE_ABBREVIATIONS.ea = nil, nil, nil
+  NOTE_ABBREVIATIONS.jc, NOTE_ABBREVIATIONS.insc = 755, 773
+end
 
 local function Words(lowered)
   local words = {}

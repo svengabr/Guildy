@@ -45,6 +45,9 @@ local PARTS = {
   { key = "playing", title = "SCORE_PLAYING", explain = "SCORE_PLAYING_EXPLAIN", rows = 7,
     sources = { "kills", "honorKills", "quests", "dungeons", "dungeonBosses", "raidBosses", "battlegrounds" } },
 }
+if ns.Client.retail then -- (Guildy knows Forever's end bosses only)
+  PARTS[2].rows, PARTS[2].sources = 5, { "kills", "honorKills", "quests", "dungeons", "battlegrounds" }
+end
 PARTS.SHARE_W = 40 -- the column of a source's share of the units, left of its weekly value
 local NOTE_COLORS = { scaled = { 1, 0.82, 0 }, faded = { 1, 0.5, 0.25 } }
 

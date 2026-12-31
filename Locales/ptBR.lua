@@ -742,6 +742,9 @@ ns.LocaleTables.ptBR = {
   PROF_COOKING = "Culinária",
   PROF_FIRST_AID = "Primeiros Socorros",
   PROF_FISHING = "Pesca",
+  PROF_JEWELCRAFTING = "Joalheria",
+  PROF_INSCRIPTION = "Escrivania",
+  PROF_ARCHAEOLOGY = "Arqueologia",
   -- overview: endgame view
   PHASE_LEVEL = "Evolução",
   PHASE_ENDGAME = "Nível máximo",
@@ -1021,6 +1024,7 @@ ns.LocaleTables.ptBR = {
   AWAY_PEOPLE_NONE = "Ninguém chegou, saiu ou mudou de cargo.",
   AWAY_DEEDS = "Níveis e saques",
   AWAY_DEEDS_NONE = "Nenhum nível 60, desafio de legado ou saque épico visto por usuários do Guildy.",
+  AWAY_DEEDS_NONE_RETAIL = "Nenhum nível 60 nem saque desde então.",
   AWAY_MORE = "e mais %d em Info e registro",
   AWAY_LEVEL = "nível %d",
   AWAY_REMOVED_BY = "removido por %s",

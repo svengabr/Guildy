@@ -743,6 +743,9 @@ ns.LocaleTables.koKR = {
   PROF_COOKING = "요리",
   PROF_FIRST_AID = "응급처치",
   PROF_FISHING = "낚시",
+  PROF_JEWELCRAFTING = "보석세공",
+  PROF_INSCRIPTION = "주문각인",
+  PROF_ARCHAEOLOGY = "고고학",
   -- overview: endgame view
   PHASE_LEVEL = "레벨 올리기",
   PHASE_ENDGAME = "최종 콘텐츠",
@@ -1022,6 +1025,7 @@ ns.LocaleTables.koKR = {
   AWAY_PEOPLE_NONE = "가입, 탈퇴, 등급 변경이 없었습니다.",
   AWAY_DEEDS = "레벨과 전리품",
   AWAY_DEEDS_NONE = "Guildy 사용자가 본 60레벨 달성, 유산 도전, 영웅 아이템이 없습니다.",
+  AWAY_DEEDS_NONE_RETAIL = "그 이후 60레벨 달성이나 전리품이 없습니다.",
   AWAY_MORE = "그 밖에 %d건은 정보 및 기록에서",
   AWAY_LEVEL = "%d레벨",
   AWAY_REMOVED_BY = "%s에 의해 추방",

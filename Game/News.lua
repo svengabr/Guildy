@@ -79,6 +79,82 @@ function GameNews.Fresh()
   return book
 end
 
+-- Retail's own guild news ---------------------------------------------------------------------------------
+
+local gameNews -- the game's list as entries, nil until read (again)
+local NEWS_GAP = 10 -- seconds between two requests
+local asked
+
+-- Asks the server for the guild news, as Blizzard's news frame does when it opens. Called when a tab that
+-- shows them opens and after the login, never from a redraw: the answer (GUILD_NEWS_UPDATE) redraws.
+function GameNews.Ask()
+  if not ns.Client.retail or not IsInGuild() then return end
+  local now = GetTime()
+  if asked and now - asked < NEWS_GAP then return end
+  asked = now
+  ns.Ask("QueryGuildNews", rawget(_G, "QueryGuildNews"))
+  ns.Try(rawget(_G, "GuildNewsSort"), 0) -- (by date, with the filters chosen in Blizzard's window)
+end
+
+local newsTimer
+-- GUILD_NEWS_UPDATE: can come several times in a row
+function GameNews.OnGameNews()
+  if not ns.Client.retail then return end
+  gameNews = nil
+  if newsTimer then return end
+  newsTimer = true
+  C_Timer.After(0.3, function()
+    newsTimer = nil
+    ns.Fire("NEWS")
+  end)
+end
+
+local function ReadGameNews()
+  if gameNews then return gameNews end
+  local get = C_GuildInfo and rawget(C_GuildInfo, "GetGuildNewsInfo")
+  local infos = {}
+  for i = 1, get and ns.Try(rawget(_G, "GetNumGuildNews")) or 0 do
+    local info = ns.Try(get, i)
+    if type(info) == "table" and not ns.AnySecret(info.whoText, info.whatText, info.newsType, info.day, info.month) then
+      infos[#infos + 1] = info
+    end
+  end
+  gameNews = Rules.FromGame(infos, ns.Now(), rawget(_G, "time") or os.time, rawget(_G, "date") or os.date)
+  for _, entry in ipairs(gameNews) do
+    if entry.p then entry.p = ns.Names.Normalize(entry.p) end
+  end
+  return gameNews
+end
+
+-- What the feed shows, newest first: Guildy's own entries, on Retail with the game's news
+function GameNews.Entries()
+  local own = Rules.Sorted(GameNews.Fresh() or {})
+  if not ns.Client.retail then return own end
+  local list = {}
+  for _, entry in ipairs(own) do
+    if entry.k == "level" then list[#list + 1] = { entry, #list + 1 } end
+  end
+  for _, entry in ipairs(ReadGameNews()) do list[#list + 1] = { entry, #list + 1 } end
+  table.sort(list, function(a, b)
+    if a[1].at ~= b[1].at then return a[1].at > b[1].at end
+    return a[2] < b[2]
+  end)
+  for i, pair in ipairs(list) do list[i] = pair[1] end
+  return list
+end
+
+-- Entries for the time since `since` (Game/Away.lua). The game's news tell the day only: those of the day
+-- of `since` itself are left out, they may be from before it.
+function GameNews.Since(since)
+  local date = rawget(_G, "date") or os.date
+  local first = date("%Y%m%d", since)
+  local list = {}
+  for _, entry in ipairs(GameNews.Entries()) do
+    if entry.at >= since and not (entry.day and date("%Y%m%d", entry.at) == first) then list[#list + 1] = entry end
+  end
+  return list
+end
+
 -- The player as witness, only with settings.share (own data stays theirs)
 local function Witness()
   return ns.Settings().share and { ns.PlayerName() } or {}
@@ -119,6 +195,7 @@ end
 
 -- CHAT_MSG_LOOT: an epic or better, or a mount, looted by a guild member
 function GameNews.OnLoot(text)
+  if ns.Client.retail then return end -- (the game's own news have it: GameNews.Entries)
   if ns.AnySecret(text) or not ns.GuildKey() then return end
   local loot = Rules.ParseLoot(text, Formats())
   if not loot then return end

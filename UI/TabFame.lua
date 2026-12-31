@@ -735,7 +735,7 @@ local function MemberTable(titleText, cols, fill)
   -- PvP: honorable kills with a bar in the class color, duels won : lost as a green and red bar
   -- (its length the member's duels), win rate, battlegrounds, honorable kills this month
   local DASH = "|cff9a8f78–|r"
-  view.Pvp = MemberTable(L.FAME_PVP_TABLE, {
+  local pvpCols = {
     { key = "name", weight = 3, text = L.COL_NAME },
     { key = "level", weight = 0.8, text = L.COL_LEVEL },
     { key = "rank", weight = 2.2, text = L.FAME_PVP_RANK },
@@ -746,15 +746,19 @@ local function MemberTable(titleText, cols, fill)
     { key = "rate", weight = 1, text = L.FAME_PVP_RATE },
     { key = "bgs", weight = 1.5, text = L.FAME_PVP_BGS, stat = 839 },
     { key = "month", weight = 1.4, text = L.FAME_THIS_MONTH, stat = 588 },
-  }, function(row, entry, box)
+  }
+  if ns.Client.retail then table.remove(pvpCols, 3) end -- Forever's PvP rank
+  view.Pvp = MemberTable(L.FAME_PVP_TABLE, pvpCols, function(row, entry, box)
     local function Get(id, period) return S.Value(entry.rec, id, period or view.period, ns.Now(), ns.GameStats.Date) or 0 end
     local kills, won, lost, bgs = Get(588), Get(319), Get(320), Get(839)
     local level = entry.member and entry.member.level
     row.Cols.level:SetText(level or "–")
-    local rank = S.PvpRank(entry.rec.v)
-    row.Cols.rank:SetText(rank == nil and DASH or rank == 0 and ("|cff9a8f78" .. UI.PvpRankTitle(0) .. "|r")
-      or (UI.PvpRankIcon(rank, 20) .. " " .. L.FAME_PVP_RANK_VALUE:format(rank,
-        UI.PvpRankTitle(rank, entry.key == ns.Names.Key(ns.PlayerName())))))
+    if row.Cols.rank then
+      local rank = S.PvpRank(entry.rec.v)
+      row.Cols.rank:SetText(rank == nil and DASH or rank == 0 and ("|cff9a8f78" .. UI.PvpRankTitle(0) .. "|r")
+        or (UI.PvpRankIcon(rank, 20) .. " " .. L.FAME_PVP_RANK_VALUE:format(rank,
+          UI.PvpRankTitle(rank, entry.key == ns.Names.Key(ns.PlayerName())))))
+    end
     row.Cols.kills:SetText(kills > 0 and Format(588, kills) or DASH)
     local r, g, b = W.ClassColor(entry.classFile)
     local killBar = row.Cols.killBar
@@ -962,7 +966,9 @@ local function MemberTable(titleText, cols, fill)
   grid:Add("income", view.Income, { name = L.FAME_INCOME, about = L.FAME_ABOUT_INCOME, size = { 6, 3 }, min = { 4, 3 } })
   grid:Add("spending", view.Spending, { name = L.FAME_SPENDING, about = L.FAME_ABOUT_SPENDING, size = { 6, 3 }, min = { 4, 3 } })
   grid:Add("economy", view.Economy, { name = L.FAME_ECONOMY_TABLE, about = L.FAME_ABOUT_ECONOMY, size = { 12, 5 }, min = { 7, 3 } })
+  if ns.Client.retail then dungeons:Hide() else
   grid:Add("dungeons", dungeons, { name = L.FAME_DUNGEONS, about = L.FAME_ABOUT_DUNGEONS, size = { 12, 6 }, min = { 9, 4 } })
+  end
   grid:Add("reputation", view.Reputation, { name = L.FAME_REP_TABLE, about = L.FAME_ABOUT_REPUTATION, size = { 12, 5 }, min = { 7, 3 } })
   grid:Add("pvp", view.Pvp, { name = L.FAME_PVP_TABLE, about = L.FAME_ABOUT_PVP, size = { 12, 5 }, min = { 8, 3 } })
   grid:Add("badges", view.Badges, { name = L.FAME_BADGES, about = L.FAME_ABOUT_BADGES, size = { 12, 5 }, min = { 6, 3 } })

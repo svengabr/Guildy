@@ -743,6 +743,9 @@ ns.LocaleTables.enUS = {
   PROF_COOKING = "Cooking",
   PROF_FIRST_AID = "First Aid",
   PROF_FISHING = "Fishing",
+  PROF_JEWELCRAFTING = "Jewelcrafting",
+  PROF_INSCRIPTION = "Inscription",
+  PROF_ARCHAEOLOGY = "Archaeology",
   -- overview: endgame view
   PHASE_LEVEL = "Levelling",
   PHASE_ENDGAME = "Endgame",
@@ -1022,6 +1025,7 @@ ns.LocaleTables.enUS = {
   AWAY_PEOPLE_NONE = "Nobody came, left or changed rank.",
   AWAY_DEEDS = "Levels and loot",
   AWAY_DEEDS_NONE = "No level 60, legacy challenge or epic drop that Guildy users saw.",
+  AWAY_DEEDS_NONE_RETAIL = "No level 60 or loot since then.",
   AWAY_MORE = "and %d more in Info & Log",
   AWAY_LEVEL = "level %d",
   AWAY_REMOVED_BY = "removed by %s",

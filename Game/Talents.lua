@@ -234,6 +234,7 @@ end
 -- The three talent tabs of the player (inspect false) or of the inspected unit (inspect true): { { name?,
 -- points } }, nil without a talent API, with anything secret or with other than three tabs
 local function ReadTabs(inspect)
+  if ns.Client.retail then return nil end -- specializations instead of three trees with points
   local info = rawget(_G, "GetTalentTabInfo")
   if info then return ClassicTabs(info, inspect) end
   return TraitTabs(inspect)

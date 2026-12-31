@@ -291,7 +291,7 @@ function UI.ShowAway(s, since, test)
   Count(tiles.left, s.left, removed > 0 and L.AWAY_LINE_REMOVED:format(removed) or nil, RED)
   Count(tiles.promoted, s.promoted, s.demoted > 0 and L.AWAY_LINE_DEMOTED:format(s.demoted) or nil, GOLD_HEX)
   local at60 = 0
-  for _, m in ipairs(ns.Roster.Members()) do if (m.level or 0) >= 60 then at60 = at60 + 1 end end
+  for _, m in ipairs(ns.Roster.Members()) do if (m.level or 0) >= ns.Census.MAX_LEVEL then at60 = at60 + 1 end end
   Count(tiles.levels, s.levels, L.AWAY_LINE_AT60:format(at60), GOLD_HEX)
   local zone, inZone = ns.Away.TopZone(s)
   Count(tiles.loot, s.loot, zone and L.AWAY_LINE_ZONE:format(inZone, zone) or nil,
@@ -324,7 +324,7 @@ function UI.ShowAway(s, since, test)
   -- what was reached and looted
   local deeds = {}
   for _, e in ipairs(s.list.levels) do
-    deeds[#deeds + 1] = { name = e.name, mark = "level", at = e.at, what = L.AWAY_REACHED:format(e.i or 60) }
+    deeds[#deeds + 1] = { name = e.name, mark = "level", at = e.at, what = L.AWAY_REACHED:format(e.i or ns.Census.MAX_LEVEL) }
   end
   -- the loot before the legacy challenges: a guild completes many of those (in game 2026-12-05: eleven in two
   -- days pushed the one epic drop under "and 3 more")

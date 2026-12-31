@@ -16,6 +16,7 @@ local function World(opts)
       env.GetNormalizedRealmName = function() return "AzjolNerub" end
       env.GetRealmName = function() return "Azjol-Nerub" end
       env.UnitName = function() return "Ran", nil end
+      env.GetMaxLevelForLatestExpansion = function() return 90 end
       env.GetGuildInfo = function() return "Murloc Mafia", "Haifutter", 1, opts.guildRealm end
       -- (the client has Forever's rules in its enum, none of them active)
       env.Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2, HardcoreRuleset = 3 } }
@@ -112,8 +113,190 @@ T.describe("Retail", function()
     world.Fire("ACHIEVEMENT_EARNED", 6193)
     T.eq(ns.GuildData().news or {}, {})
     for _, filter in ipairs(ns.News.Filters()) do T.truthy(filter ~= "legacy") end
-    T.eq(#ns.News.Filters(), 4)
+    T.eq(ns.News.Filters(), { "all", "loot", "achieve", "level", "guild" })
     T.eq(#T.pureNs().News.Filters(), 5) -- (Forever keeps it)
+  end)
+
+  T.it("takes the top level and the classes from the game", function()
+    local ns = World().ns
+    T.eq(ns.Census.MAX_LEVEL, 90)
+    T.eq(ns.Census.Bracket(90), 9)
+    T.eq(ns.Census.BracketLabel(9), "80-90")
+    T.eq(#ns.Client.CLASSES, 13)
+    local forever = T.pureNs()
+    T.eq(forever.Census.MAX_LEVEL, 60)
+    T.eq(forever.Census.BracketLabel(6), "50-60")
+    T.eq(#forever.Client.CLASSES, 9)
+  end)
+
+  T.it("names the game's top level in its texts, in every language", function()
+    local ns = World().ns
+    for _, code in ipairs(ns.Locale.Languages()) do
+      ns.Locale.Apply(code)
+      for key in pairs(ns.Locale.LEVEL_KEYS) do
+        T.truthy(ns.LocaleTables[code][key]:find("60", 1, true), code .. " " .. key .. " names no 60")
+        T.truthy(ns.L[key]:find("90", 1, true) and not ns.L[key]:find("60", 1, true), code .. " " .. key)
+      end
+      T.eq(ns.L.AWAY_DEEDS_NONE, (ns.LocaleTables[code].AWAY_DEEDS_NONE_RETAIL:gsub("60", "90")))
+    end
+    -- no other text names the level
+    for key, text in pairs(ns.LocaleTables.enUS) do
+      if (" " .. text .. " "):find("[^%d]60[^%d%%]") then
+        T.truthy(ns.Locale.LEVEL_KEYS[key] or key:find("^AWAY_DEEDS_NONE"), key .. " names level 60")
+      end
+    end
+  end)
+
+  T.it("knows Retail's professions", function()
+    local ns = World().ns
+    local P = ns.Professions
+    T.eq(P.SKILL_LINES[755], "JEWELCRAFTING")
+    T.eq(P.SKILL_LINES[773], "INSCRIPTION")
+    T.eq(P.SKILL_LINES[794], "ARCHAEOLOGY")
+    T.eq(P.SKILL_LINES[129], nil)
+    T.eq(P.ParseNote("Juwe / Inschriftenkunde, Erste Hilfe"), { [755] = true, [773] = true })
+    for _, skillLine in ipairs(P.ORDER) do
+      T.truthy(P.SKILL_LINES[skillLine] and P.ICONS[skillLine], "profession " .. skillLine)
+    end
+    local forever = T.pureNs().Professions
+    T.eq(forever.SKILL_LINES[755], nil)
+    T.eq(forever.ParseNote("Juwelierskunst, Erste Hilfe"), { [129] = true })
+  end)
+
+  T.it("leaves out Forever's dungeons, PvP rank and talent trees", function()
+    local ns = World().ns
+    T.eq(#ns.Stats.DUNGEONS, 0)
+    for _, page in ipairs(ns.Stats.PAGES) do
+      T.truthy(page.key ~= "dungeons", "no dungeon page")
+      for _, title in ipairs(page.titles) do T.truthy(title.stat ~= "resident", "no dungeon title") end
+    end
+    T.eq(ns.Activity.MONTH_ROWS, { 932, 98, 588, "days" })
+    for _, key in ipairs(ns.UI.MEMBER_COLUMNS) do T.truthy(key ~= "role", "no role by talents") end
+    T.eq(#T.pureNs().Stats.PAGES, 6)
+    T.eq(#T.pureNs().Activity.MONTH_ROWS, 6)
+  end)
+
+  T.it("keeps only the statistics it uses: the others would not fit into a message", function()
+    local world = World({ setup = function(env)
+      env.GetStatisticsCategoryList = function() return { 1 } end
+      env.GetCategoryNumAchievements = function() return 2000 end
+      env.GetStatistic = function(_, i) return tostring(i), nil, i end
+    end })
+    local values = world.ns.GameStats.ReadOwn()
+    T.eq(values[107], 107)
+    T.eq(values[1999], nil)
+  end)
+
+  -- the guild news as C_GuildInfo.GetGuildNewsInfo gives them (day and month count from 0)
+  local LINK = "|cnIQ4:|Hitem:212345::::::::90:::::2:1234:5678:|h[Klinge der Tests]|h|r"
+  local function News(env)
+    local function Row(newsType, who, what, id, data)
+      return { isHeader = false, isSticky = false, newsType = newsType, whoText = who, whatText = what,
+        newsDataID = id or 0, data = data or {}, weekday = 0, day = 29, month = 11, year = 26 }
+    end
+    local list = {
+      { isHeader = true, isSticky = false, newsType = 0, newsDataID = 0, data = {}, weekday = 3, day = 29, month = 11, year = 26 },
+      Row(3, "Bob-Blackrock", LINK, 212345),
+      Row(1, "Ran", "Stufe 90", 6193),
+      Row(0, nil, "Gildenruhm", 5000),
+      Row(2, nil, "Ragnaros", 1, { 409, 0, 16 }),
+      Row(1, "Ran", nil, 1), -- (not loaded yet)
+      { isHeader = true, isSticky = false, newsType = 0, newsDataID = 0, data = {}, weekday = 0, day = 11, month = 11, year = 26 },
+      Row(4, "Bob", LINK, 212345),
+    }
+    local now = os.time({ year = 2026, month = 12, day = 31, hour = 18 })
+    env.GetServerTime = function() return now end
+    env.QueryGuildNews = function() env.newsAsked = (env.newsAsked or 0) + 1 end
+    env.GuildNewsSort = function() end
+    env.GetNumGuildNews = function() return #list end
+    env.C_GuildInfo.GetGuildNewsInfo = function(i) return list[i] end
+    env.GUILD_NEWS_FORMAT0 = "Die Gilde hat %s errungen."
+    env.GUILD_NEWS_FORMAT1 = "%s hat %s errungen."
+    env.GUILD_NEWS_FORMAT2 = "%s: %s wurde besiegt."
+    env.GUILD_NEWS_FORMAT3 = "%s hat %s erbeutet."
+    env.GUILD_NEWS_FORMAT4 = "%s hat %s hergestellt."
+    env.ACHIEVEMENTS = "Erfolge"
+  end
+
+  T.it("reads loot, achievements and bosses from the game's guild news", function()
+    local world = World({ setup = News })
+    local list = world.ns.GameNews.Entries()
+    T.eq(#list, 5)
+    local kinds = {}
+    for i, e in ipairs(list) do kinds[i] = e.k end
+    T.eq(kinds, { "loot", "achieve", "achieve", "achieve", "loot" })
+    T.eq(list[1].p, "Bob-Blackrock")
+    T.eq({ list[1].i, list[1].q }, { 212345, 4 })
+    T.eq(os.date("%m-%d", list[1].at), "12-30")
+    T.eq(os.date("%m-%d", list[5].at), "12-12")
+    local text = world.ns.UI.NewsRowText({ row = "entry", e = list[1] })
+    T.truthy(text:find("Bob-Blackrock", 1, true) and text:find("hat " .. LINK .. " erbeutet", 1, true), text)
+    T.truthy(world.ns.UI.NewsRowText({ row = "entry", e = list[3] }):find("Gildenruhm", 1, true))
+    T.truthy(world.ns.UI.NewsRowText({ row = "entry", e = list[4] }):find("Ragnaros wurde besiegt", 1, true))
+    T.eq(world.ns.UI.NewsLink({ e = list[1] }), LINK)
+  end)
+
+  T.it("stores and shares nothing of what the game tells everyone itself", function()
+    local world = World({ setup = function(env)
+      News(env)
+      env.LOOT_ITEM_SELF = "Ihr erhaltet Beute: %s."
+    end })
+    world.Fire("CHAT_MSG_LOOT", "Ihr erhaltet Beute: " .. LINK .. ".")
+    T.eq(world.ns.GuildData().news or {}, {})
+  end)
+
+  T.it("shows the news in the log and the overview, asked once per visit and not again by the answer", function()
+    local world = World({ setup = News })
+    world.ns.UI.SelectTab("info")
+    local view = world.ns.UI.TabView("info")
+    local asked = world.env.newsAsked
+    T.truthy(asked and asked >= 1, "the game was asked")
+    for _ = 1, 3 do
+      world.Fire("GUILD_NEWS_UPDATE", true)
+      world.RunTimers()
+    end
+    T.eq(world.env.newsAsked, asked)
+    view:SetFilter("achieve")
+    local shown = 0
+    for _, row in ipairs(view.feedRows) do if row.row == "entry" then shown = shown + 1 end end
+    T.eq(shown, 3)
+    -- the overview's news box: every kind the game tells is drawn
+    world.ns.UI.SelectTab("overview")
+    local box = world.ns.UI.OverviewChangesBox(world.env.CreateFrame("Frame"))
+    box:Fill()
+    local drawn = 0
+    for _, row in ipairs(box.List.rows) do
+      if row:IsShown() and (row.Text:GetText() or ""):find("Gildenruhm", 1, true) then drawn = drawn + 1 end
+    end
+    T.eq(drawn, 1)
+    T.eq(world.errors, {})
+  end)
+
+  T.it("counts for the time away only days after the logout: the game tells no time", function()
+    local world = World({ setup = News })
+    local entries = world.ns.GameNews.Entries()
+    local noon = entries[1].at
+    T.eq(#world.ns.GameNews.Since(noon - 3 * 3600), 0)
+    T.eq(#world.ns.GameNews.Since(noon - 86400), 4)
+  end)
+
+  T.it("draws both views of the overview, a page and the fame pages with Retail's classes", function()
+    local world = World({ setup = News })
+    local ns = world.ns
+    ns.UI.SelectTab("overview")
+    for _, phase in ipairs({ "level", "endgame" }) do
+      ns.Settings().overviewPhase = phase
+      ns.UI.TabView("overview"):Refresh()
+    end
+    ns.UI.ShowMember(ns.Roster.Find("Bob-Blackrock"))
+    world.RunTimers()
+    ns.UI.SelectTab("fame")
+    local fame = ns.UI.TabView("fame")
+    for _, page in ipairs(ns.Stats.PAGES) do
+      fame.page = page.key
+      fame:Refresh()
+    end
+    T.eq(world.errors, {})
   end)
 
   T.it("opens every tab without an error", function()

@@ -331,6 +331,7 @@ end
 -- month ---------------------------------------------------------------------------------------------------
 
 Activity.MONTH_ROWS = { "raidBosses", "dungeonBosses", 932, 98, 588, "days" }
+if ns.Client.retail then Activity.MONTH_ROWS = { 932, 98, 588, "days" } end -- (Guildy knows Forever's end bosses only)
 
 -- First and last day (Activity.Day) of the month ts lies in
 local function MonthDays(ts, date)

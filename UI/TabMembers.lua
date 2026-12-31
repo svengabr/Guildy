@@ -12,7 +12,7 @@ local W = ns.Widgets
 local UI = ns.UI
 
 local ROW = 18
-local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local CLASSES = ns.Client.CLASSES
 local COLUMNS = {
   { key = "level", width = 34, desc = true, fixed = true },
   { key = "name", width = 175, fixed = true },
@@ -30,11 +30,18 @@ local COLUMNS = {
   { key = "officerNote", width = 200 }, -- only for those who may read officer notes
   { key = "myNote", width = 200 }, -- the player's own notes (Core/MyNotes.lua); hidden until the player adds it
 }
+-- Retail: Guildy knows roles by the talent trees of Forever only
+if ns.Client.retail then
+  for i = #COLUMNS, 1, -1 do
+    if COLUMNS[i].key == "role" then table.remove(COLUMNS, i) end
+  end
+end
 local UNSORTED = { note = true, officerNote = true, myNote = true }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
 UI.MEMBER_COLUMNS = { "main", "class", "role", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
+if ns.Client.retail then table.remove(UI.MEMBER_COLUMNS, 3) end -- (the role)
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true)
 local OPTIONAL = { main = true, joined = true, class = true, role = true, myNote = true }
 local function ColumnOff(key)
@@ -723,7 +730,7 @@ local function Build(panel)
     c.class:SetText(m.classFile and ClassLabel(m.classFile) or "")
     -- the active specialization first, then the other one of a dual specialization
     local role, role2 = m.role and L["EV_PICK_" .. m.role:upper()], m.role2 and L["EV_PICK_" .. m.role2:upper()]
-    c.role:SetText(role and role2 and role .. " / " .. role2 or role or role2 or "")
+    if c.role then c.role:SetText(role and role2 and role .. " / " .. role2 or role or role2 or "") end
     c.ilvl:SetText(m.ilvl and (string.format("%.1f", m.ilvl / 10):gsub("%.", L.DECIMAL_MARK)) or "")
     -- the score belongs to the player: on the main (or a character without family), not on its twinks
     local score = m.score and not (m.mainKey and m.mainKey ~= m.key)
@@ -995,7 +1002,7 @@ local function Build(panel)
     local guild, db = ns.GuildData(), ns.DB()
     local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.Family.Manual(db))
     local rankNames, noNote, noOfficerNote, byKey = {}, 0, 0, {}
-    local roles = not self.hidden.role or self.sort == "role"
+    local roles = self.hidden.role == false or self.sort == "role"
     for _, m in ipairs(members) do
       byKey[m.key] = m
       m.guildy = m.online and ns.Sync.UserVersion(m.name) or nil

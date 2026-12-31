@@ -20,8 +20,8 @@ local function EventLines()
       local fmt = rawget(_G, EVENT_FORMATS[kind] or "") or ns.L["EVENT_" .. kind:upper()]
       local text
       if type(fmt) == "string" then
-        local ok, result = pcall(string.format, fmt, ns.Anon.Name(ns.Names.Normalize(player1 or "?")),
-          ns.Anon.Name(ns.Names.Normalize(player2 or "?")), ns.Anon.Rank(rank or ""))
+        local ok, result = pcall(string.format, fmt, ns.DisplayName(ns.Anon.Name(ns.Names.Normalize(player1 or "?"))),
+          ns.DisplayName(ns.Anon.Name(ns.Names.Normalize(player2 or "?"))), ns.Anon.Rank(rank or ""))
         text = ok and result or (kind .. " " .. tostring(ns.Anon.Name(player1)))
       else
         text = kind .. " " .. tostring(ns.Anon.Name(player1))
@@ -55,7 +55,8 @@ local MARKS = {
   level = { { 7, 2, -2, 2, D }, { 7, 2, 2, 2, -D } },     -- a chevron up, higher than promote's
 }
 -- news kinds the guild log does not know: gold for legacy challenges, light blue for level 60
-local KIND_COLOR = { legacy = { 1, 0.82, 0.3 }, level = { 0.4, 0.85, 1 } }
+MARKS.achieve = MARKS.legacy -- (Retail's achievements)
+local KIND_COLOR = { legacy = { 1, 0.82, 0.3 }, achieve = { 1, 0.82, 0.3 }, level = { 0.4, 0.85, 1 } }
 
 local function Mark(row)
   local mark = ns.CreateFrame("Frame", nil, row)
@@ -161,9 +162,26 @@ end
 local function SeenText(names)
   local L = ns.L
   if #names == 0 then return "" end
-  local first = ns.Anon.Name(names[1])
+  local first = ns.DisplayName(ns.Anon.Name(names[1]))
   local text = #names == 1 and L.NEWS_SEEN:format(first) or L.NEWS_SEEN_MORE:format(first, #names - 1)
   return "|cff808080" .. text .. "|r"
+end
+
+-- An entry of Retail's own guild news, in the game's own words (GUILD_NEWS_FORMAT<type>, as Blizzard's
+-- GuildUtil.lua fills them)
+local function GameNewsText(e)
+  local who, what = e.p and NameText(e.p) or rawget(_G, "UNKNOWN") or "?", e.text
+  if e.game == 0 then
+    who = "|cffffff00[" .. what .. "]|r" -- (a guild achievement: its name only)
+  elseif e.game == 1 then
+    what = "|cffffff00[" .. what .. "]|r"
+  elseif e.game == 2 then
+    local _, _, _, _, heroic, mythic = ns.Try(rawget(_G, "GetDifficultyInfo"), e.d)
+    local fmt = rawget(_G, "GUILD_NEWS_DUNGEON_ENCOUNTER_" .. (heroic and "HEROIC" or mythic and "MYTHIC" or "NORMAL"))
+    if type(fmt) == "string" then what = fmt:format(what) end
+  end
+  local ok, text = pcall(string.format, rawget(_G, "GUILD_NEWS_FORMAT" .. e.game) or "%s: %s", who, what)
+  return ok and text or who .. ": " .. what
 end
 
 -- The text of a feed row (News.Feed)
@@ -179,6 +197,7 @@ local function RowText(row)
     return "|cff6fc3ff" .. L.AWAY_DIVIDER:format(ago) .. "|r"
   end
   if row.row == "log" then return row.line.text end
+  if e.game then return GameNewsText(e) end
   if e.k == "loot" then
     local text = L.NEWS_LOOTED:format(NameText(e.p), ItemText(e))
     if row.row == "entry" and e.z then text = text .. "  |cff808080" .. PlaceName(row.zi, e.z) .. "|r" end
@@ -192,7 +211,7 @@ end
 
 local function WhenText(row)
   if row.row == "log" then return row.line.when end
-  if row.e then return Time(row.e.at) end
+  if row.e and not row.e.day then return Time(row.e.at) end -- (Retail's own news tell no time)
   return ""
 end
 
@@ -200,8 +219,8 @@ end
 local function LinkOf(row)
   local e = row and row.e
   if not e then return nil end
-  if e.k == "loot" then return "item:" .. e.i end
-  if e.k == "legacy" then
+  if e.k == "loot" then return e.game and e.text or "item:" .. e.i end
+  if e.k == "legacy" or e.game == 0 or e.game == 1 then
     local link = ns.Try(rawget(_G, "GetAchievementLink"), e.i)
     return type(link) == "string" and link or nil
   end
@@ -210,11 +229,18 @@ end
 -- (the Overview's news box shows the same rows, UI/TabOverview.lua)
 UI.NewsRowText, UI.NewsLink = RowText, LinkOf
 
+-- How long ago an entry was; for one the game tells only the day of, that day
+function UI.NewsAgo(e)
+  if e.day then return DayText(e.at) end
+  return ns.Roster.LastOnlineText({ online = false, daysOffline = math.max(0, ns.Now() - e.at) / 86400 })
+end
+
 -- A click on a row with an item (link: what LinkOf gave) is Blizzard's click on an item link: with the
 -- player's keys for it, by default Shift puts the link into the open chat line and Ctrl tries the item on
 function UI.NewsLinkClick(link, button)
-  local id = button == "LeftButton" and type(link) == "string" and tonumber(link:match("^item:(%d+)"))
-  local full = id and ns.GameNews.ItemLink(id)
+  if button ~= "LeftButton" or type(link) ~= "string" then return end
+  local id = tonumber(link:match("^item:(%d+)"))
+  local full = link:find("|Hitem:", 1, true) and link or id and ns.GameNews.ItemLink(id)
   if full then ns.Try(rawget(_G, "HandleModifiedItemClick"), full) end
 end
 
@@ -428,7 +454,7 @@ local function Build(panel)
   view.LogCount:SetJustifyH("RIGHT")
   view.newsFilter = "all"
   local filterNames = { all = L.NEWS_ALL, loot = L.NEWS_LOOT, legacy = L.NEWS_LEGACY, level = L.NEWS_LEVEL,
-    guild = L.NEWS_GUILD }
+    guild = L.NEWS_GUILD, achieve = rawget(_G, "ACHIEVEMENTS") or "Achievements" }
   view.filterNames = filterNames
   local filterOptions = {}
   for i, filter in ipairs(ns.News.Filters()) do filterOptions[i] = { value = filter, text = filterNames[filter] } end
@@ -552,7 +578,7 @@ local function Build(panel)
 
   function view:RefreshLog()
     local book = ns.GameNews.Fresh() or {}
-    local entries, lines = ns.News.Sorted(book), self.logLines or EventLines()
+    local entries, lines = ns.GameNews.Entries(), self.logLines or EventLines()
     local counts = ns.News.Counts(entries, lines)
     for _, filter in ipairs(ns.News.Filters()) do
       local name = self.filterNames[filter]
@@ -584,7 +610,7 @@ local function Build(panel)
     if not (type(since) == "number" and ns.Now() - since >= ns.Away.SHORTEST) then since = nil end
     local rows = ns.News.Feed(entries, lines, self.newsFilter, DayOf, since)
     -- without any news yet, one line says where it comes from (the guild log alone must not look broken)
-    if #entries == 0 and self.newsFilter ~= "guild" and (#rows > 0 or self.newsFilter == "all") then
+    if #entries == 0 and not ns.Client.retail and self.newsFilter ~= "guild" and (#rows > 0 or self.newsFilter == "all") then
       table.insert(rows, 1, { row = "hint" })
     end
     self.feedRows = rows
@@ -616,6 +642,7 @@ local function Build(panel)
 
   function view:OnShow()
     ns.Roster.RequestEventLog()
+    ns.GameNews.Ask()
     self.staged = {}
     ns.Ask("RequestPreferredPlaySettings", C_GuildInfo and C_GuildInfo.RequestPreferredPlaySettings)
   end

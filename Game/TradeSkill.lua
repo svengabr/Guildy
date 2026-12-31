@@ -351,7 +351,16 @@ local function StoreOwn(skillLine, rank, max, recipes)
     member = OwnMember()
   end
   if not member then return end
-  if recipes then table.sort(recipes) end
+  if recipes then
+    table.sort(recipes)
+    -- Retail's books hold the recipes of all expansions, more than a record keeps: the newest stay
+    local over = #recipes - P.MAX_RECIPES
+    if over > 0 then
+      local newest = {}
+      for i = over + 1, #recipes do newest[#newest + 1] = recipes[i] end
+      recipes = newest
+    end
+  end
   if scanTarget then
     -- the book that was open before, still showing in the window of the link just clicked
     if expectedSkill and skillLine ~= expectedSkill then

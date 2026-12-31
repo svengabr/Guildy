@@ -20,7 +20,7 @@ GameAway.COMBAT_WAIT = 5 -- seconds between looks while in combat (the window wa
 function GameAway.Summary(since)
   local guild = ns.GuildData()
   local lines = ns.UI.EventLines and ns.UI.EventLines() or {}
-  local news = ns.News.Sorted(ns.GameNews.Fresh() or {})
+  local news = ns.GameNews.Since(since)
   local rows = guild and type(guild.bank) == "table" and ns.Bank.Ledger(ns.Bank.Get(guild), { since = since }) or {}
   return ns.Away.Summary(since, lines, news, rows)
 end

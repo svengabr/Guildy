@@ -742,6 +742,9 @@ ns.LocaleTables.esES = {
   PROF_COOKING = "Cocina",
   PROF_FIRST_AID = "Primeros auxilios",
   PROF_FISHING = "Pesca",
+  PROF_JEWELCRAFTING = "Joyería",
+  PROF_INSCRIPTION = "Inscripción",
+  PROF_ARCHAEOLOGY = "Arqueología",
   -- overview: endgame view
   PHASE_LEVEL = "Subida de nivel",
   PHASE_ENDGAME = "Nivel máximo",
@@ -1021,6 +1024,7 @@ ns.LocaleTables.esES = {
   AWAY_PEOPLE_NONE = "Nadie llegó, se fue ni cambió de rango.",
   AWAY_DEEDS = "Niveles y botín",
   AWAY_DEEDS_NONE = "Ningún nivel 60, desafío de legado ni botín épico que vieran usuarios de Guildy.",
+  AWAY_DEEDS_NONE_RETAIL = "Ningún nivel 60 ni botín desde entonces.",
   AWAY_MORE = "y %d más en Info y registro",
   AWAY_LEVEL = "nivel %d",
   AWAY_REMOVED_BY = "expulsado por %s",

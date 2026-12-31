@@ -742,6 +742,9 @@ ns.LocaleTables.deDE = {
   PROF_COOKING = "Kochkunst",
   PROF_FIRST_AID = "Erste Hilfe",
   PROF_FISHING = "Angeln",
+  PROF_JEWELCRAFTING = "Juwelierskunst",
+  PROF_INSCRIPTION = "Inschriftenkunde",
+  PROF_ARCHAEOLOGY = "Archäologie",
   -- overview: endgame view
   PHASE_LEVEL = "Levelphase",
   PHASE_ENDGAME = "Endgame",
@@ -1021,6 +1024,7 @@ ns.LocaleTables.deDE = {
   AWAY_PEOPLE_NONE = "Niemand ist gekommen, gegangen oder hat den Rang gewechselt.",
   AWAY_DEEDS = "Erreicht und erbeutet",
   AWAY_DEEDS_NONE = "Kein Level 60, keine Vermächtnis-Herausforderung und keine epische Beute, die Guildy-Nutzer gesehen haben.",
+  AWAY_DEEDS_NONE_RETAIL = "Seitdem kein Level 60 und keine Beute.",
   AWAY_MORE = "und %d weitere in Info & Log",
   AWAY_LEVEL = "Level %d",
   AWAY_REMOVED_BY = "entfernt von %s",

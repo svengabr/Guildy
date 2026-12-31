@@ -12,6 +12,7 @@ ns.Harvest = Harvest
 -- professions whose recipe book opens through a link: crafting first, then the secondary ones (mining's
 -- smelting book doesn't open from a link on Forever, the gathering professions' books cannot be linked at all)
 Harvest.ORDER = { 171, 164, 333, 202, 165, 197, 185, 129 }
+if ns.Client.retail then Harvest.ORDER = { 171, 164, 333, 202, 773, 755, 165, 197, 185 } end
 Harvest.FRESH = 24 * 3600      -- data younger than this is not read again
 Harvest.ABSENT = 7 * 24 * 3600 -- "doesn't have it" is remembered this long
 Harvest.WAIT = 3               -- seconds until a look without any answer counts as "no answer"

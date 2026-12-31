@@ -46,6 +46,20 @@ function Locale.Apply(code)
   current = TABLES[code] or english
 end
 
-ns.L = setmetatable({}, { __index = function(_, key) return current[key] or english[key] or key end })
+-- The texts that name the top level, written for Forever's 60: Retail reads its own there (Core/Client.lua)
+Locale.LEVEL_KEYS = {}
+for _, key in ipairs({ "NEWS_LEVEL", "OPTIONS_PHASE_TIP", "ILVL_HINT", "ENDGAME_NO_60", "ENDGAME_NO_READING", "OPTIONS_DING",
+  "OPTIONS_AWAY_TIP", "AWAY_LEVELS", "AWAY_TILE_LEVELS", "AWAY_LINE_AT60" }) do
+  Locale.LEVEL_KEYS[key] = true
+end
+
+ns.L = setmetatable({}, { __index = function(_, key)
+  local client = ns.Client
+  if client and client.retail and (Locale.LEVEL_KEYS[key] or key == "AWAY_DEEDS_NONE") then
+    if key == "AWAY_DEEDS_NONE" then key = "AWAY_DEEDS_NONE_RETAIL" end -- (no legacy challenges)
+    return ((current[key] or english[key] or key):gsub("60", tostring(client.maxLevel)))
+  end
+  return current[key] or english[key] or key
+end })
 
 Locale.Apply(Locale.Resolve(nil, rawget(_G, "GetLocale") and GetLocale() or nil))

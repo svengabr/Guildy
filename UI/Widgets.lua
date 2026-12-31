@@ -975,7 +975,7 @@ end
 -- Skill bar on the whole 0-300 scale (the professions tab and the character page): thin ticks at the
 -- trainer caps (75, 150, 225), the current cap shaded, the fill bright gold when the member is at the
 -- cap of their rank. bar:SetBarWidth(w) resizes it.
-W.SKILL_SCALE = 300
+W.SKILL_SCALE = ns.Client.retail and 100 or 300
 function W.SkillBar(parent, width)
   local bar = ns.CreateFrame("Frame", nil, parent)
   bar:SetSize(width, 6)
