@@ -139,6 +139,22 @@ if ns.Client.retail then
     if Stats.CATALOG[i].bosses then table.remove(Stats.CATALOG, i) end
   end
 end
+-- Statistics Forever has and Retail no longer lists (read from a Retail character, build 71586): asking for
+-- them gives neither a name nor a value
+Stats.GONE = {}
+if ns.Client.retail then
+  for _, id in ipairs({ 594, 321, 918, 1150, 1044, 1043, 339, 342, 931, 1466, 529, 378, 377 }) do Stats.GONE[id] = true end
+end
+local function DropGone(list, idOf)
+  for i = #list, 1, -1 do
+    if Stats.GONE[idOf and idOf(list[i]) or list[i]] then table.remove(list, i) end
+  end
+end
+for i = #Stats.CATALOG, 1, -1 do
+  local category = Stats.CATALOG[i]
+  DropGone(category.stats)
+  if #category.stats == 0 and not category.bosses then table.remove(Stats.CATALOG, i) end
+end
 for _, category in ipairs(Stats.CATALOG) do
   if category.bosses then
     for _, dungeon in ipairs(Stats.ALL_DUNGEONS) do
@@ -227,6 +243,7 @@ Stats.MISCOUNTED = ns.Client.retail and {} or { [919] = true, [332] = true }
 -- no repairs or training)
 Stats.INCOME = { 326, 333, 921, 919 }      -- quests, loot, vendors, auctions
 Stats.SPENDING = { 1146, 1148, 1150, 1147 } -- travel, postage, talent resets, barber
+DropGone(Stats.SPENDING)
 
 -- The pages of the Hall of Fame: big guild totals and title cards (holder = highest value in
 -- the chosen period). Special IDs: "bosses" = all end boss kills, "dungeons" = dungeons whose end
@@ -294,13 +311,16 @@ Stats.PAGES = {
   } },
 }
 
-if ns.Client.retail then -- no page and no title about Forever's dungeons
+if ns.Client.retail then -- nothing about Forever's dungeons and what Retail no longer counts (reputation)
   for i = #Stats.PAGES, 1, -1 do
     local page = Stats.PAGES[i]
     for n = #page.titles, 1, -1 do
       if page.titles[n].stat == "resident" then table.remove(page.titles, n) end
     end
-    if page.key == "dungeons" then table.remove(Stats.PAGES, i) end
+    DropGone(page.titles, function(title) return title.stat end)
+    DropGone(page.headline)
+    if page.key == "general" then page.headline[#page.headline + 1] = 932 end -- dungeons entered
+    if page.key == "dungeons" or page.key == "reputation" then table.remove(Stats.PAGES, i) end
   end
 end
 
@@ -322,6 +342,8 @@ Stats.BADGES = {
   { key = "BANDAGE", stat = 344, at = 500, icon = "INV_Misc_Bandage_12" },
   { key = "FLYER", stat = 349, at = 500, icon = "Ability_Hunter_EagleEye" },
 }
+
+DropGone(Stats.BADGES, function(badge) return badge.stat end)
 
 -- The badges of a record's values ({ [statID] = number }), in the order of Stats.BADGES
 function Stats.Badges(values)
@@ -514,6 +536,9 @@ end
 function Stats.GearLevel(values)
   if type(values) ~= "table" then return nil end
   local best = values[Stats.GEAR.BEST]
+  -- Retail raises the level of an item by upgrades (bonus IDs), so the best item is not known by its ID:
+  -- what is worn counts there
+  if ns.Client.retail then best = nil end
   if best == 0 then return nil end
   local worn = values[Stats.GEAR.ILVL]
   return best or (worn ~= 0 and worn or nil) -- 0: bnet-sync wrote it while the API left the levels out
@@ -556,7 +581,7 @@ end
 
 -- How the average item level compares to the character level: "good", "ok" or "behind"
 function Stats.GearRating(itemLevel, level)
-  if not itemLevel or not level or level < 10 then return "ok" end
+  if ns.Client.retail or not itemLevel or not level or level < 10 then return "ok" end -- (Classic item levels)
   if itemLevel >= level then return "good" end
   if itemLevel < level - 7 then return "behind" end
   return "ok"

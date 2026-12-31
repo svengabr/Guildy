@@ -91,6 +91,7 @@ local bestWaiting = {} -- nameKey -> true: an item of that member's best is stil
 -- the best items they sent about themselves (rec.claim; asked of the game only once the warm-up is done,
 -- which loads them paced). Fires STATS when it changed.
 function GameGear.RefreshBest(key)
+  if ns.Client.retail then return end -- (Stats.GearLevel: what is worn counts)
   local guild = ns.GuildData()
   local member = guild and type(key) == "string" and guild.members[key]
   local rec = member and member.stats
@@ -111,6 +112,7 @@ end
 -- Keeps for good the items of a reading the game confirmed: the own character, an inspect by this client,
 -- an inspect another Guildy user relayed (never what a member sends about themselves)
 function GameGear.NoteBest(guild, key, items)
+  if ns.Client.retail then return end
   if type(guild) ~= "table" or type(key) ~= "string" or type(items) ~= "table" then return end
   if type(guild.gearBest) ~= "table" then guild.gearBest = {} end
   local hist = type(guild.gearBest[key]) == "table" and guild.gearBest[key] or {}

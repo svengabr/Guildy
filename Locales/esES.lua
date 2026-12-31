@@ -563,6 +563,7 @@ ns.LocaleTables.esES = {
   SRC_RELAY = "vía Guildy",
   SRC_LINK = "vía enlace",
   SRC_NOTE = "de la nota",
+  SRC_GAME = "lista de hermandad",
   OPEN_BOOK = "Abrir libro de recetas",
   OPEN_BOOK_OFFLINE = "Libro de recetas: solo si está conectado",
   OPEN_BOOK_SHORT = "Recetas",

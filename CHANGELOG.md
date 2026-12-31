@@ -4,8 +4,9 @@
 
 - New: Guildy runs on Retail too, as a first beta. There it shows the guild news the game keeps itself (loot,
   achievements, bosses), knows all thirteen classes, level 90, jewelcrafting, inscription and archaeology, and keeps
-  members of other realms apart. What belongs to WoW Forever only is left out there: legacy challenges, its dungeons
-  and raids, the PvP rank, the crafted upgrades and the roles by talents.
+  members of other realms apart. The professions of all members come from the game's own guild list, offline
+  members included. What belongs to WoW Forever only is left out there: legacy challenges, its dungeons
+  and raids, reputation, the PvP rank, the crafted upgrades and the roles by talents.
 - New: the text size of the messages in the guild chat and the communities can be set with a slider, in the options
   under Chat. Thanks to BKMorpheus for the idea!
 - Fixed: Lua errors in instances, where the game keeps the place of some parts of its guild window secret.

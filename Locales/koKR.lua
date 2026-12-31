@@ -564,6 +564,7 @@ ns.LocaleTables.koKR = {
   SRC_RELAY = "Guildy를 통해",
   SRC_LINK = "링크를 통해",
   SRC_NOTE = "메모에서",
+  SRC_GAME = "길드 목록",
   OPEN_BOOK = "레시피북 열기",
   OPEN_BOOK_OFFLINE = "레시피북: 접속 중일 때만",
   OPEN_BOOK_SHORT = "레시피북",

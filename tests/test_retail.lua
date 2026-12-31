@@ -180,11 +180,18 @@ T.describe("Retail", function()
     local world = World({ setup = function(env)
       env.GetStatisticsCategoryList = function() return { 1 } end
       env.GetCategoryNumAchievements = function() return 2000 end
-      env.GetStatistic = function(_, i) return tostring(i), nil, i end
+      env.GetStatistic = function(id, i)
+        env.statCalls = (env.statCalls or 0) + 1
+        if i then return tostring(i), nil, i end
+        return id == 107 and "660.559" or "--"
+      end
     end })
+    world.env.statCalls = 0
     local values = world.ns.GameStats.ReadOwn()
-    T.eq(values[107], 107)
+    T.eq(values[107], 660559)
     T.eq(values[1999], nil)
+    -- (all of them, one by one, froze the game)
+    T.truthy(world.env.statCalls < 60, world.env.statCalls .. " statistics asked for")
   end)
 
   -- the guild news as C_GuildInfo.GetGuildNewsInfo gives them (day and month count from 0)
@@ -297,6 +304,164 @@ T.describe("Retail", function()
       fame:Refresh()
     end
     T.eq(world.errors, {})
+  end)
+
+  T.it("shows no statistic Retail no longer has", function()
+    local ns = World().ns
+    local GONE = { 594, 321, 918, 1150, 1044, 1043, 339, 342, 931, 1466, 529, 378, 377 }
+    for _, id in ipairs(GONE) do T.eq(ns.Stats.Wanted()[id], nil, "statistic " .. id) end
+    local keys = {}
+    for i, page in ipairs(ns.Stats.PAGES) do
+      keys[i] = page.key
+      for _, id in ipairs(page.headline) do T.truthy(not ns.Stats.GONE[id], "tile " .. tostring(id)) end
+      for _, title in ipairs(page.titles) do T.truthy(not ns.Stats.GONE[title.stat], "title " .. tostring(title.stat)) end
+    end
+    T.eq(keys, { "general", "economy", "pvp", "fun" })
+    local forever = T.pureNs().Stats
+    T.eq(forever.Wanted()[594], true)
+    T.eq(#forever.SPENDING, 4)
+  end)
+
+  T.it("compares the item level worn: upgrades are not in an item's ID", function()
+    local S = World().ns.Stats
+    T.eq(S.GearLevel({ [S.GEAR.BEST] = 511, [S.GEAR.ILVL] = 1843 }), 1843)
+    T.eq(S.GearRating(20, 90), "ok")
+    local F = T.pureNs().Stats
+    T.eq(F.GearLevel({ [F.GEAR.BEST] = 511, [F.GEAR.ILVL] = 400 }), 511)
+  end)
+
+  T.it("reads a profession's skill of the newest expansion, not Classic's", function()
+    local world = World({ setup = function(env)
+      env.C_TradeSkillUI = {
+        GetAllRecipeIDs = function() return { 5, 6 } end,
+        GetRecipeInfo = function() return { learned = true } end,
+        GetBaseProfessionInfo = function() return { professionID = 165, professionName = "Lederverarbeitung", skillLevel = 300, maxSkillLevel = 75 } end,
+        GetChildProfessionInfos = function() return { { skillLevel = 0, maxSkillLevel = 100 }, { skillLevel = 88, maxSkillLevel = 100 },
+          { skillLevel = 300, maxSkillLevel = 75 } } end,
+      }
+    end })
+    world.ns.TradeSkill.ScanOpen()
+    local prof = world.ns.TradeSkill.Record(world.ns.Roster.Me()).profs[165]
+    T.eq({ prof.rank, prof.max, #prof.recipes }, { 88, 100, 2 })
+  end)
+
+  local function Club(env)
+    env.QueryGuildRecipes = function() env.recipesAsked = (env.recipesAsked or 0) + 1 end
+    env.C_Club = env.C_Club or {}
+    env.C_Club.GetGuildClubId = function() return "7" end
+    env.C_Club.GetClubMembers = function() return { 1, 2, 3 } end
+    env.C_Club.GetMemberInfo = function(_, id)
+      return ({
+        { guid = "Player-1-01", name = "Ran", profession1ID = 171, profession1Rank = 5, profession1Name = "Alchemie" },
+        { guid = "Player-2-02", name = "Bob-Blackrock", profession1ID = 164, profession1Rank = 95, profession1Name = "Schmiedekunst",
+          profession2ID = 755, profession2Rank = 0, profession2Name = "Juwelierskunst" },
+        { guid = "Player-1-03", name = "Bob" },
+      })[id]
+    end
+  end
+
+  T.it("reads the professions of all members from the game's guild list", function()
+    local world = World({ setup = Club })
+    local ns = world.ns
+    local bob = ns.TradeSkill.Record(ns.Roster.FindByGuid("Player-2-02"))
+    T.eq(bob.profs[164].rank, 95)
+    T.eq(bob.profs[755].game, true)
+    T.eq(bob.profs[755].rank, nil)
+    -- the own character's come from its skill list, and who has none gets none
+    local mine = ns.TradeSkill.Record(ns.Roster.Me()).profs[171]
+    T.eq({ mine.src, mine.rank, mine.game }, { "scan", 120, nil })
+    -- a roster scan keeps them, though the notes name none; they are nobody's to send
+    ns.Roster.Scan()
+    T.truthy(bob.profs[164] and bob.profs[755])
+    T.eq(ns.Professions.Digest(ns.GuildData())[ns.Names.Key("Bob-Blackrock")], nil)
+    local asked = world.env.recipesAsked
+    ns.UI.SelectTab("professions")
+    for _ = 1, 3 do
+      world.Fire("GUILD_TRADESKILL_UPDATE")
+      world.RunTimers()
+    end
+    T.eq(world.env.recipesAsked, asked) -- (within a minute of the login, and no answer asks again)
+    T.eq(world.errors, {})
+  end)
+
+  T.it("lets the game's list decide which professions a member has", function()
+    local P = World().ns.Professions
+    local member = { profs = { [164] = { ts = 50, src = "relay", rank = 90, max = 100, recipes = { 1 } }, [333] = { ts = 50, src = "relay" },
+      [185] = { ts = 50, src = "relay" } } }
+    T.eq(P.ApplyGame(member, { [164] = 95, [773] = 10 }), true)
+    T.eq(member.profs[164].recipes, { 1 }) -- what a Guildy user shared stays
+    T.eq(member.profs[333], nil)
+    T.eq(member.profs[773].rank, 10)
+    T.truthy(member.profs[185])
+    T.eq(P.ApplyGame(member, { [164] = 95, [773] = 10 }), false)
+    T.eq(P.Merge(member, 333, { ts = 60, src = "relay" }), false)
+    T.eq(P.Merge(member, 773, { ts = 60, src = "relay", rank = 12 }), true)
+  end)
+
+  T.it("makes up names with a realm and data for its pictures, and leaves the guild alone", function()
+    local world = World({ setup = Club })
+    local ns, env = world.ns, world.env
+    local before = ns.GuildData()
+    local member = before.members[ns.Names.Key("Bob-Blackrock")]
+    world.calls.texts = {}
+    env.SlashCmdList.GUILDY("shots anon")
+    T.truthy(ns.Anon.on and ns.GuildData() ~= before, "the pictures have a guild of their own")
+    for i = 1, 400 do
+      local name = ns.Anon.Name("Test" .. i .. "-Eredar")
+      T.truthy(not name:find(" ", 1, true) and name:find("^[^%-]+%-[^%-]+$"), name)
+    end
+    for _, key in ipairs({ "chat", "members", "overview", "fame", "professions", "info", "ranks" }) do ns.UI.SelectTab(key) end
+    for _, text in ipairs(world.calls.texts) do
+      text = text:gsub("|H[^|]*|h", "")
+      T.truthy(not text:find("Blackrock", 1, true) and not text:find("AzjolNerub", 1, true), text)
+    end
+    env.SlashCmdList.GUILDY("shots anon")
+    T.eq(ns.GuildData() == before, true)
+    T.eq(before.members[ns.Names.Key("Bob-Blackrock")] == member, true)
+    T.eq(member.stats, nil)
+    T.eq(world.errors, {})
+  end)
+
+  T.it("takes all its pictures and sends nothing meanwhile", function()
+    local shots = 0
+    local world = World({ setup = function(env)
+      Club(env)
+      env.Screenshot = function() shots = shots + 1 end
+    end })
+    local ns = world.ns
+    local sent = 0
+    local encode = ns.Protocol.Encode
+    ns.Protocol.Encode = function(...) sent = sent + 1 return encode(...) end
+    ns.UI.SelectTab("chat")
+    ns.UI.TakeShots()
+    ns.Sync.ShareStats(ns.Names.Key(ns.PlayerName()))
+    T.eq(sent, 0)
+    for _ = 1, 5 do world.RunTimers() end
+    T.eq(shots, #ns.UI.SHOTS)
+    T.eq(ns.sampleGuild, nil)
+    T.eq(ns.Anon.on, false)
+    T.eq(world.errors, {})
+  end)
+
+  T.it("fills its pictures: most members have statistics, activity and an item level", function()
+    local ns = World().ns
+    local now, members = os.time({ year = 2026, month = 12, day = 31, hour = 18 }), {}
+    for i = 1, 200 do
+      members[i] = { key = "m" .. i, name = "M" .. i, level = 90, classFile = "MAGE", online = i % 5 == 0, daysOffline = i % 5 == 0 and 0 or i % 20 }
+    end
+    local guild = ns.Samples.Guild({ members = {} }, members, "m1", now, os.date)
+    local levels, scored = 0, 0
+    local players = ns.Activity.Players(members, {}, function(m) return guild.members[m.key] end, now, os.date, guild.seenSince)
+    for _, player in pairs(players) do if player.score then scored = scored + 1 end end
+    for _, record in pairs(guild.members) do
+      if record.stats then
+        levels = levels + 1
+        T.truthy(ns.Stats.Validate({ ts = record.stats.ts, src = record.stats.src, v = record.stats.v, m = record.stats.months }), "a valid record")
+      end
+    end
+    T.truthy(levels > 110 and levels < 170, levels .. " with statistics")
+    T.truthy(scored > 60, scored .. " with an activity")
+    T.eq(#ns.UI.SHOTS, 20)
   end)
 
   T.it("opens every tab without an error", function()

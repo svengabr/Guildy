@@ -563,6 +563,7 @@ ns.LocaleTables.enUS = {
   SRC_RELAY = "via Guildy",
   SRC_LINK = "via link",
   SRC_NOTE = "from note",
+  SRC_GAME = "guild list",
   OPEN_BOOK = "Open recipe book",
   OPEN_BOOK_OFFLINE = "Recipe book: only while online",
   OPEN_BOOK_SHORT = "Recipe book",

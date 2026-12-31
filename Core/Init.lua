@@ -60,6 +60,7 @@ local HANDLERS = {
     ns.GameEvents.Start()
     ns.GameAway.Start()
     ns.GameNews.Ask()
+    ns.GuildProfs.Ask()
     C_Timer.After(9, function() ns.SafeCall(ns.GameGear.Start) end)
     -- items, stats and the index of the guild upgrades in before the character page is opened
     C_Timer.After(ns.GameGear.WARM_DELAY, function() ns.SafeCall(ns.GameGear.WarmUp) end)
@@ -113,6 +114,7 @@ local HANDLERS = {
     ns.Perf.Mark("roster update from the game")
     ns.Roster.ScheduleScan()
   end,
+  GUILD_TRADESKILL_UPDATE = function() ns.GuildProfs.OnUpdate() end, -- Retail's professions of all members
   GUILD_NEWS_UPDATE = function() ns.GameNews.OnGameNews() end, -- Retail's own guild news
   GUILD_EVENT_LOG_UPDATE = function()
     ns.Roster.ScheduleScan()

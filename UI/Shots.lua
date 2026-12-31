@@ -84,6 +84,22 @@ UI.SHOTS = {
   end },
 }
 
+-- Retail has no pages about dungeons and reputation; collect.py leaves the two out as well. Its guild is at
+-- the top level, so the overview's level view shows only when asked for.
+if ns.Client.retail then
+  local GONE = { ["06-fame-dungeons"] = true, ["07-fame-reputation"] = true }
+  for i = #UI.SHOTS, 1, -1 do
+    local shot = UI.SHOTS[i]
+    if GONE[shot[1]] then table.remove(UI.SHOTS, i) end
+    if shot[1] == "03-overview" then
+      shot[2] = function()
+        Tab("overview")()
+        UI.SetShotPhase("level")
+      end
+    end
+  end
+end
+
 -- /guildy shots bank ------------------------------------------------------------------------------------
 -- The Bank tab in every state worth a look, for checking it in the game: its presets, edit mode, the
 -- picker with a box shown at a free place, compact columns, a tab that scrolls, the empty tab. The run
@@ -307,8 +323,16 @@ end
 -- Made-up names, notes and chat on or off: the roster is read again and every view drawn anew
 local function Anonymous(on)
   if ns.Anon.on == (on and true or false) then return end
+  ns.sampleGuild = nil
   ns.Anon.Enable(on)
   ns.Roster.Scan()
+  if ns.Client.retail then
+    local guild = on and ns.GuildData()
+    ns.sampleGuild = guild and ns.Samples.Guild(guild, ns.Roster.Members(), ns.Names.Key(ns.PlayerName()), ns.Now(),
+      ns.GameStats.Date) or nil
+    ns.Fire("STATS")
+    ns.Fire("PROFS")
+  end
   ns.Fire("GUILD") -- the guild name in the title
   ns.Fire("CHAT")
   ns.Fire("COMMUNITY")

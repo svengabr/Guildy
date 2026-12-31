@@ -25,6 +25,7 @@ end
 -- "über Guildy" for today's data, "vor 3 Tg. · über Guildy" for older (amber after a week). Second value:
 -- the age alone, for a column too narrow for both (the book's head line names the source too)
 local function DataText(prof)
+  if prof.game then return ns.L.SRC_GAME end
   if prof.src == "note" then return SourceText(prof.src) end
   local days = type(prof.ts) == "number" and math.floor((ns.Now() - prof.ts) / 86400) or nil
   if not days then return SourceText(prof.src) end
@@ -904,7 +905,7 @@ local function Build(panel)
     box.Who:SetText(W.ClassName(m.name, m.classFile) .. MUTED .. ns.L.SEP .. ns.TradeSkill.Name(group.skillLine) .. "|r")
     local meta = { UI.ProfLevel(prof) }
     if prof.recipes then meta[#meta + 1] = L.RECIPES_COUNT:format(#prof.recipes) end
-    meta[#meta + 1] = prof.src == "note" and SourceText(prof.src) or (SourceText(prof.src) .. ", " .. UI.Age(prof.ts))
+    meta[#meta + 1] = prof.src == "note" and DataText(prof) or (SourceText(prof.src) .. ", " .. UI.Age(prof.ts))
     box.Meta:SetText(table.concat(meta, ns.L.SEP))
     box.Open:SetEnabled(ns.TradeSkill.CanOpenBook(m))
     box.Whisper:SetEnabled(m.online)
@@ -1007,6 +1008,8 @@ local function Build(panel)
     self.Empty:SetShown(#results == 0)
     self.Info:SetText(L.RESULTS_COUNT:format(#results))
   end
+
+  function view:OnShow() ns.GuildProfs.Ask() end
 
   function view:Refresh(event)
     placeholders = nil -- new recipes may have come in

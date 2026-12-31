@@ -28,6 +28,9 @@ local LAST = {
   "Erlenbruch", "Fuchsbau", "Glutpfad", "Hagelschlag", "Kiesel", "Lerchenfeld", "Mondsee", "Nordkamm",
   "Pfeilkraut", "Regenfall", "Sturmfeld", "Taubnessel", "Wolkenbruch",
 }
+-- Retail: one name and a realm, no last name
+local ENDINGS = { "", "ra", "lin", "dor", "wen", "mir", "gar", "nia", "thas", "bert", "lia", "mund" }
+local REALMS = { "Blackhand", "Eredar", "Thrall", "Antonidas", "Malfurion", "Frostwolf", "Aegwynn", "Blackmoore" }
 local GUILDS = { "Silberwacht", "Die Nachtschicht", "Bund der Wanderer", "Laternenorden", "Eichenrat" }
 local GROUPS = { "Kernraid", "Zweitraid", "Freunde", "Alts", "Neulinge" }
 -- by rank index, the guild master first; a guild's own rank names often carry its name
@@ -74,6 +77,28 @@ local CHAT = {
   },
 }
 
+-- Retail has other places to talk about
+local RETAIL_CHAT = {
+  deDE = {
+    "moin zusammen", "huhu", "hat jemand Lust auf Mythisch+?", "bin dabei, brauche noch 5 Minuten",
+    "sucht noch wer einen Heiler?", "gz!", "danke fürs Mitnehmen gestern", "kann mir jemand einen Ring herstellen?",
+    "schick mir den Auftrag, mache ich gleich", "ich lege mal Fläschchen in die Bank", "bin heute Abend ab acht da",
+    "wer kommt noch mit in die Tiefe?", "komme mit meinem Twink", "kurz afk, Essen holen", "wb", "bin wieder da",
+    "hat jemand die Weltquest in Silbermond schon?", "ja, geht schnell", "dann gleich zusammen?", "gute Nacht euch",
+    "bis morgen", "braucht jemand Verzauberungen?", "sind am Wochenende wieder Raids?", "ja, Mittwoch und Sonntag",
+    "trag dich bitte im Kalender ein", "mache ich", "ich habe endlich das Reittier", "glückwunsch!", "wurde auch Zeit :D",
+  },
+  enUS = {
+    "morning all", "hi", "anyone up for Mythic+?", "I'm in, give me five minutes", "still need a healer?", "gz!",
+    "thanks for the run yesterday", "can someone craft me a ring?", "send me the order, I'll do it right away",
+    "putting some flasks in the bank", "I'll be on from eight tonight", "who else is coming to the delve?",
+    "I'll bring my alt", "afk for a bit", "wb", "back", "has anyone done the world quest in Silvermoon?",
+    "yes, it's quick", "then let's do it together", "good night", "see you tomorrow", "does anyone need enchants?",
+    "are there raids again this weekend?", "yes, Wednesday and Sunday", "please sign up in the calendar", "will do",
+    "I finally got the mount", "congrats!", "about time :D",
+  },
+}
+
 local names, used = {}, {}    -- name key -> made-up name; made-up names taken
 local guilds, guildCount = {}, 0
 local groups, groupCount = {}, 0
@@ -84,6 +109,8 @@ local function Hash(text)
   for i = 1, #text do h = (h * 33 + text:byte(i)) % 2147483647 end
   return h
 end
+
+local floor = math.floor
 
 -- Switching it on or off forgets nothing: the same name gets the same stand-in for the session
 function Anon.Enable(on)
@@ -99,7 +126,14 @@ function Anon.Name(name)
   -- first and last name from two hashes of their own: taken from one, the same few last names kept
   -- coming up (seen in the first pictures)
   local first, last = Hash(key), Hash("last name of " .. key)
-  for step = 0, #FIRST * #LAST do
+  -- Retail: half of them from the player's own realm, whose name does not show (Names.Short)
+  for step = 0, ns.Client.retail and #FIRST * #ENDINGS or -1 do
+    local realm = last % 2 == 0 and REALMS[floor(last / 2) % #REALMS + 1] or nil
+    made = FIRST[(first + step) % #FIRST + 1] .. ENDINGS[(last + step * 7) % #ENDINGS + 1]
+    made = ns.Names.Normalize(realm and made .. "-" .. realm or made)
+    if not used[made] then break end
+  end
+  for step = 0, ns.Client.retail and -1 or #FIRST * #LAST do
     made = FIRST[(first + step) % #FIRST + 1] .. " " .. LAST[(last + step * 7) % #LAST + 1]
     if not used[made] then break end
   end
@@ -158,6 +192,7 @@ end
 -- key: the member's name key. Everything else in the record is the real thing.
 function Anon.Stats(rec, key, level)
   if not Anon.on or type(rec) ~= "table" or type(rec.v) ~= "table" then return rec end
+  if ns.Client.retail then return rec end -- (sample values for everything: Core/Samples.lua)
   local h = Hash(tostring(key) .. " pvp")
   if h % 10 < 3 then return rec end
   local scale = math.max(0.15, (tonumber(level) or 30) / 60)
@@ -189,7 +224,8 @@ end
 -- guild chat. A copy; the lines themselves stay as they are.
 function Anon.Lines(lines)
   if not Anon.on or type(lines) ~= "table" then return lines end
-  local pool = CHAT[ns.Locale and ns.Locale.current or "enUS"] or CHAT.enUS -- Guildy's language
+  local chat = ns.Client.retail and RETAIL_CHAT or CHAT
+  local pool = chat[ns.Locale and ns.Locale.current or "enUS"] or chat.enUS -- Guildy's language
   local out = {}
   for i, line in ipairs(lines) do
     local copy = {}

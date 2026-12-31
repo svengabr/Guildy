@@ -266,7 +266,7 @@ local function Enqueue(kind, payload, opts)
 end
 
 local function SendNow(kind, data, opts)
-  if not IsInGuild() or ns.Stress.on then return end -- (/guildy stress: made-up members stay here)
+  if not IsInGuild() or ns.Stress.on or ns.sampleGuild then return end -- (/guildy stress, pictures: made-up data stays here)
   Enqueue(kind, Proto.Encode(kind, data, ns.Version()), opts)
 end
 

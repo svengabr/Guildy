@@ -8,6 +8,8 @@ as the list in UI/Shots.lua has, taken in one go) and copies them, unchanged, to
 under the names of that list. The folder can also come from the environment variable
 GUILDY_SCREENSHOTS.
 
+Pictures from a _retail_ folder go to src/retail/.
+
 src/ is git-ignored: the pictures show the real character names and the real guild chat.
 """
 import os
@@ -18,6 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC = os.path.join(HERE, "src")
+RETAIL_GONE = ("06-fame-dungeons", "07-fame-reputation")  # not taken on Retail (UI/Shots.lua)
 GAP = 6  # seconds: pictures of one run are two seconds apart; a longer pause ends the run
 
 
@@ -34,6 +37,9 @@ def main():
     bank = len(sys.argv) > 2 and sys.argv[2] == "bank"
     names = shot_names(bank)
     target_dir = os.path.join(SRC, "bank") if bank else SRC
+    if "_retail_" in folder:
+        names = [name for name in names if name not in RETAIL_GONE]
+        target_dir = os.path.join(target_dir, "retail")
     files = [os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith((".jpg", ".png", ".tga"))]
     files.sort(key=os.path.getmtime)
     # the newest run: from the last picture back while the pictures follow each other closely

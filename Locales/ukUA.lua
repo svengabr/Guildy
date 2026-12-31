@@ -565,6 +565,7 @@ ns.LocaleTables.ukUA = {
   SRC_RELAY = "від Guildy",
   SRC_LINK = "за посиланням",
   SRC_NOTE = "з нотатки",
+  SRC_GAME = "список гільдії",
   OPEN_BOOK = "Відкрити книгу рецептів",
   OPEN_BOOK_OFFLINE = "Книга рецептів: лише в мережі",
   OPEN_BOOK_SHORT = "Книга рецептів",

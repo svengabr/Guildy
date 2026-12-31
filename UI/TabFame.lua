@@ -690,6 +690,7 @@ local function MemberTable(titleText, cols, fill)
   view.FlowNote:SetPoint("RIGHT", view.Spending.Total, "LEFT", -8, 0)
   view.FlowNote:SetJustifyH("LEFT")
   view.FlowNote:SetWordWrap(false)
+  view.FlowNote:SetShown(not ns.Client.retail) -- (says what Forever does not count)
   view.Economy = MemberTable(L.FAME_ECONOMY_TABLE, {
     { key = "name", weight = 3, text = L.COL_NAME },
     { key = "earned", weight = 2, text = L.FAME_EARNED, stat = 328 },
@@ -969,7 +970,9 @@ local function MemberTable(titleText, cols, fill)
   if ns.Client.retail then dungeons:Hide() else
   grid:Add("dungeons", dungeons, { name = L.FAME_DUNGEONS, about = L.FAME_ABOUT_DUNGEONS, size = { 12, 6 }, min = { 9, 4 } })
   end
+  if ns.Client.retail then view.Reputation:Hide() else
   grid:Add("reputation", view.Reputation, { name = L.FAME_REP_TABLE, about = L.FAME_ABOUT_REPUTATION, size = { 12, 5 }, min = { 7, 3 } })
+  end
   grid:Add("pvp", view.Pvp, { name = L.FAME_PVP_TABLE, about = L.FAME_ABOUT_PVP, size = { 12, 5 }, min = { 8, 3 } })
   grid:Add("badges", view.Badges, { name = L.FAME_BADGES, about = L.FAME_ABOUT_BADGES, size = { 12, 5 }, min = { 6, 3 } })
   local TABLES = { gear = gear, economy = view.Economy, reputation = view.Reputation, pvp = view.Pvp, badges = view.Badges }

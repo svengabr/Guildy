@@ -761,8 +761,11 @@ local function BuildProfessions(panel)
     local watched = ns.Cooldowns.Watched(ns.DB() and ns.DB().cooldownSpells)
     local list = {}
     for spell, skillLine in pairs(watched) do
-      local name = ns.TradeSkill.RecipeName(spell) or ("#" .. spell)
-      list[#list + 1] = { spell = spell, skillLine = skillLine, name = name }
+      local name = ns.TradeSkill.RecipeName(spell)
+      -- (Retail does not know the crafts Forever added)
+      if name or not ns.Client.retail then
+        list[#list + 1] = { spell = spell, skillLine = skillLine, name = name or ("#" .. spell) }
+      end
     end
     table.sort(list, function(a, b)
       if a.skillLine ~= b.skillLine then return a.skillLine < b.skillLine end

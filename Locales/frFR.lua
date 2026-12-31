@@ -563,6 +563,7 @@ ns.LocaleTables.frFR = {
   SRC_RELAY = "via Guildy",
   SRC_LINK = "via un lien",
   SRC_NOTE = "d'après la note",
+  SRC_GAME = "liste de guilde",
   OPEN_BOOK = "Ouvrir le livre de recettes",
   OPEN_BOOK_OFFLINE = "Livre de recettes : en ligne uniquement",
   OPEN_BOOK_SHORT = "Recettes",

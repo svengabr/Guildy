@@ -564,6 +564,7 @@ ns.LocaleTables.ruRU = {
   SRC_RELAY = "от Guildy",
   SRC_LINK = "по ссылке",
   SRC_NOTE = "из заметки",
+  SRC_GAME = "список гильдии",
   OPEN_BOOK = "Открыть книгу рецептов",
   OPEN_BOOK_OFFLINE = "Книга рецептов: только когда в сети",
   OPEN_BOOK_SHORT = "Книга рецептов",

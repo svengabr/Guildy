@@ -563,6 +563,7 @@ ns.LocaleTables.deDE = {
   SRC_RELAY = "über Guildy",
   SRC_LINK = "über Link",
   SRC_NOTE = "laut Notiz",
+  SRC_GAME = "Gildenliste",
   OPEN_BOOK = "Rezeptbuch öffnen",
   OPEN_BOOK_OFFLINE = "Rezeptbuch: nur wenn online",
   OPEN_BOOK_SHORT = "Rezeptbuch",

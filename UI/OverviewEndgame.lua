@@ -216,6 +216,7 @@ function UI.BuildOverviewEndgame(panel)
     end
   end
 
+  local MAX_STEP = 28
   local function PlaceColumns()
     local data = view.ilvls
     local shown = 0
@@ -229,7 +230,7 @@ function UI.BuildOverviewEndgame(panel)
       -- more levels than columns: the highest ones show, the best equipped are never cut off
       local count = math.min(MAX_COLUMNS, data.max - data.min + 1)
       local first = data.max - count + 1
-      local step = width / count
+      local step = math.min(MAX_STEP, width / count) -- (one item level is no wall of color)
       for i = 1, count do
         local level = first + i - 1
         local column = Column(i)
@@ -254,7 +255,7 @@ function UI.BuildOverviewEndgame(panel)
           end
         end
         column:Show()
-        if level % 5 == 0 then
+        if level % 5 == 0 or count < 5 then
           ticks = ticks + 1
           local tick = Tick(ticks)
           tick:SetText(tostring(level))

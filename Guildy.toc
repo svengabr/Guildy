@@ -71,6 +71,7 @@ Core\Asks.lua
 Core\Anon.lua
 Core\Stress.lua
 Core\ShotRun.lua
+Core\Samples.lua
 Core\Runtime.lua
 Core\API.lua
 Game\Roster.lua
@@ -79,6 +80,7 @@ Game\Events.lua
 Game\Chat.lua
 Game\Communities.lua
 Game\TradeSkill.lua
+Game\GuildProfs.lua
 Game\Cooldowns.lua
 Game\Harvest.lua
 Game\Sync.lua

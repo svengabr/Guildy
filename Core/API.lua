@@ -27,7 +27,8 @@ end
 -- The text to show for a character name: what the first formatter returns that gives a non-empty
 -- string, else the name. Secret values and made-up names for pictures (Core/Anon.lua) pass untouched.
 function ns.DisplayName(name)
-  if ns.IsSecret(name) or type(name) ~= "string" or name == "" or ns.Anon.on then return name end
+  if ns.IsSecret(name) or type(name) ~= "string" or name == "" then return name end
+  if ns.Anon.on then return ns.Names.Short(name) end
   if formatters[1] == nil then return ns.Names.Short(name) end
   for i = 1, #formatters do
     local entry = formatters[i]

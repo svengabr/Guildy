@@ -73,12 +73,23 @@ function GameStats.ReadOwn()
   local get = rawget(_G, "GetStatistic")
   if type(list) ~= "table" or not count or not get then return nil end
   local values, ids, any = {}, {}, false
-  -- Retail has far more statistics than a record may hold (Stats.MAX_VALUES): only those Guildy shows
-  local wanted = ns.Client.retail and S.Wanted() or nil
+  -- Retail has thousands of statistics: walking through all of them froze the game when the Hall of Fame
+  -- opened, and a record could not hold them (Stats.MAX_VALUES). Only those Guildy shows, each by its ID.
+  if ns.Client.retail then
+    list = {}
+    for id in pairs(S.Wanted()) do
+      local quantity = ns.Try(get, id)
+      if quantity ~= nil and not ns.IsSecret(quantity) then
+        ids[#ids + 1], any = id, true
+        local value = S.Parse(quantity)
+        if value > 0 then values[id] = value end
+      end
+    end
+  end
   for _, categoryID in ipairs(list) do
     for i = 1, ns.Try(count, categoryID) or 0 do
       local quantity, _, statID = ns.Try(get, categoryID, i)
-      if type(statID) == "number" and (not wanted or wanted[statID]) then
+      if type(statID) == "number" then
         ids[#ids + 1] = statID
         any = true
         local value = S.Parse(quantity)

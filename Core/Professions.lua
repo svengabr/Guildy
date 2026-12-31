@@ -98,6 +98,11 @@ function Professions.Merge(member, skillLine, incoming, ctx)
   if type(incoming) ~= "table" or not Professions.SKILL_LINES[skillLine] then return false end
   ctx = ctx or {}
   if ctx.isOwnChar and incoming.src ~= "scan" then return false end
+  -- Retail: the game itself lists the member with two others
+  if Professions.PRIMARY[skillLine] and type(member.gameProfs) == "table" and not ctx.isOwnChar
+    and not member.gameProfs[skillLine] then
+    return false
+  end
   -- the member's professions were thrown away by hand (TradeSkill.Forget): nothing older comes back
   if type(member.profsCleared) == "number" and incoming.ts <= member.profsCleared then return false end
   member.profs = member.profs or {}
@@ -265,6 +270,32 @@ function Professions.ParseNote(note)
   return found
 end
 
+-- Retail: applies the primary professions the game's guild list has for a member, list = { [skillLine] = rank }
+-- (rank 0: not told). The list is right about which ones a member has: others go. For one without other data
+-- it adds a "note" record (never synced, everyone reads the list themselves) with game = true; its rank
+-- follows the list. Returns true when something changed.
+function Professions.ApplyGame(member, list)
+  member.profs = member.profs or {}
+  member.gameProfs = {}
+  local changed = false
+  for skillLine in pairs(list) do member.gameProfs[skillLine] = true end
+  for skillLine in pairs(member.profs) do
+    if Professions.PRIMARY[skillLine] and not list[skillLine] then
+      member.profs[skillLine] = nil
+      changed = true
+    end
+  end
+  for skillLine, rank in pairs(list) do
+    local rec = member.profs[skillLine]
+    rank = rank > 0 and Int(rank, 0, Professions.MAX_SKILL) or nil
+    if not rec or (rec.src == "note" and not (rec.game and rec.rank == rank)) then
+      member.profs[skillLine] = { ts = Professions.NOTE_TS, src = "note", game = true, rank = rank }
+      changed = true
+    end
+  end
+  return changed
+end
+
 -- Applies the professions a member's notes mention: adds "note" records for professions without data,
 -- removes "note" records the notes no longer mention. Returns true when something changed.
 function Professions.ApplyNotes(member, mentioned)
@@ -276,7 +307,7 @@ function Professions.ApplyNotes(member, mentioned)
   end
   for skillLine, rec in pairs(member.profs) do
     local full = Professions.PRIMARY[skillLine] and realPrimary >= Professions.MAX_PRIMARY
-    if rec.src == "note" and (not mentioned[skillLine] or full) then
+    if rec.src == "note" and not rec.game and (not mentioned[skillLine] or full) then
       member.profs[skillLine] = nil
       changed = true
     end
@@ -284,6 +315,7 @@ function Professions.ApplyNotes(member, mentioned)
   for skillLine in pairs(mentioned) do
     -- a note doesn't add a primary profession when real data already shows two
     local full = Professions.PRIMARY[skillLine] and realPrimary >= Professions.MAX_PRIMARY
+    if Professions.PRIMARY[skillLine] and member.gameProfs then full = true end -- (the game knows better)
     if not member.profs[skillLine] and not full then
       member.profs[skillLine] = { ts = Professions.NOTE_TS, src = "note" }
       changed = true

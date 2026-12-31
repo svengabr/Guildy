@@ -409,6 +409,7 @@ end
 -- stored by realm goes to its ruleset key once (MoveToRuleset); a guild stored without a realm (see
 -- ns.Realm) goes into the current one once.
 function ns.GuildData()
+  if ns.sampleGuild then return ns.sampleGuild end -- (pictures on Retail: Core/Samples.lua)
   local key, db = ns.GuildKey(), ns.DB()
   if not key or not db then return nil end
   local ruleset = ns.Ruleset()
