@@ -2,7 +2,7 @@
 // ranged slot and no talent trees. Same rules as the addon with ns.Client.retail (Core/Names.lua,
 // Core/Professions.lua, Core/Stats.lua). Everything else is shared with Forever (map.mjs).
 import { LuaTable } from './lua.mjs'
-import { GEAR, GEAR_BASE, gearRecord, gearValues, statValues, nameKey, toBytes, fromBytes } from './map.mjs'
+import { GEAR, GEAR_BASE, SLOT_TWO_HANDED, OFF_HAND, gearRecord, gearValues, statValues, nameKey, toBytes, fromBytes } from './map.mjs'
 
 // The game folder tells which game a Guildy.lua belongs to
 export const isRetail = path => /[\\/]_(retail|ptr|xptr|beta)_[\\/]/i.test(String(path))
@@ -129,10 +129,34 @@ export function retailGearValues(equipment) {
   const items = (equipment.equipped_items ?? []).filter(i => !['SHIRT', 'TABARD'].includes(i?.slot?.type))
   const level = i => i?.level?.value ?? 0
   const levels = items.map(level).filter(l => l > 0)
-  const main = level(items.find(i => i?.slot?.type === 'MAIN_HAND'))
-  if (main > 0 && !items.some(i => i?.slot?.type === 'OFF_HAND')) levels.push(main)
+  const weapon = items.find(i => i?.slot?.type === 'MAIN_HAND')
+  if (weapon && !items.some(i => i?.slot?.type === 'OFF_HAND')) {
+    if (level(weapon) > 0) levels.push(level(weapon))
+    // bows, guns and crossbows lie in the main hand and take both; a wand (subclass 19) does not
+    if (/^RANGED(RIGHT)?$/.test(weapon.inventory_type?.type ?? '') && weapon.item_subclass?.id !== 19) {
+      values[OFF_HAND] = SLOT_TWO_HANDED
+      if (values[GEAR.EMPTY] > 1) values[GEAR.EMPTY]--
+      else delete values[GEAR.EMPTY]
+    }
+  }
   if (levels.length) values[GEAR.ILVL] = Math.floor(levels.reduce((a, b) => a + b, 0) / levels.length * 10 + 0.5)
   return values
+}
+
+// Earlier runs took a bow for a weapon with an empty off hand: put right in the records of the same login
+export function repairOffHand(member, gear, ts) {
+  const rec = member.get('stats')
+  if (gear[OFF_HAND] !== SLOT_TWO_HANDED || !(rec instanceof LuaTable) || rec.get('ts') !== ts) return false
+  const months = rec.get('months')
+  const snaps = months instanceof LuaTable ? months.keys().map(k => months.get(k)).filter(s => s?.get?.('ts') === ts) : []
+  let changed = false
+  for (const v of [rec, ...snaps].map(r => r.get('v'))) {
+    if (!(v instanceof LuaTable) || v.get(OFF_HAND) !== undefined || v.get(GEAR.COUNT) !== gear[GEAR.COUNT]) continue
+    v.set(OFF_HAND, SLOT_TWO_HANDED)
+    v.set(GEAR.EMPTY, gear[GEAR.EMPTY])
+    changed = true
+  }
+  return changed
 }
 
 // Money (Stats.MONEY): left out, because the unit of the API's quantity is not checked on Retail yet
@@ -150,7 +174,8 @@ export function retailStats(response, db) {
 // --- check ----------------------------------------------------------------------------------------------
 // The own character's values as Guildy read them in the game next to the API's: [[what, game, api]].
 // Statistics grow and the API lags behind, so only the differences are worth a look.
-export function compare(member, { profs, values }) {
+// raw: every statistic of the API, for those the script does not write (gold) or the API leaves out.
+export function compare(member, { profs, values, raw = {} }) {
   const rows = []
   for (const { skillLine, rank, max } of profs) {
     const rec = member.get('profs')?.get?.(skillLine)
@@ -161,6 +186,11 @@ export function compare(member, { profs, values }) {
   for (const [id, value] of Object.entries(values)) {
     if (Number(id) > GEAR_BASE && Number(id) !== GEAR.ILVL) continue
     rows.push([Number(id) === GEAR.ILVL ? 'Itemlevel x10' : `Statistik ${id}`, own?.get?.(Number(id)) ?? '-', value])
+  }
+  const LOCAL = 9800000 // Guildy's own values lie above
+  for (const id of own instanceof LuaTable ? own.keys() : []) {
+    if (typeof id !== 'number' || id > LOCAL || id in values) continue
+    rows.push([MONEY.has(id) ? `Gold ${id}` : `Statistik ${id}`, own.get(id), raw[id] ?? 'liefert Battle.net nicht'])
   }
   return rows
 }

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { parse, serialize, LuaTable } from './lua.mjs'
 import * as log from './log.mjs'
 import { pvpRankValues, PVP_RANK, gearValues, statValues, professions, updateStats, updateProfessions, nameBridge, apiLocale, wantNames, localize, translate, BOOK_SKILLS, EN_PROFESSIONS, nameKey, slugOf, guildSlug, toBytes, fromBytes, gearRecord, updateGear, enchantTexts, craftItems, talentRecord, talentTrees, classSpecs, staticNamespaceOf, updateTalents, knownLevels, repairLevels, talentNames, knownTreeNames, CLASS_FILES } from './map.mjs'
-import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, currentGear, compare } from './retail.mjs'
+import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, currentGear, repairOffHand, compare } from './retail.mjs'
 
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
@@ -289,7 +289,8 @@ for (const guildKey of db.get('guilds').keys()) {
       totals.members++
       const values = stats ? retailStats(stats, db) : {}
       const gear = equipment ? retailGearValues(equipment) : {}
-      if (Object.keys(values).length && updateStats(member, values, gear, ts)) totals.stats++
+      const repaired = repairOffHand(member, gear, ts)
+      if ((Object.keys(values).length && updateStats(member, values, gear, ts)) || repaired) totals.stats++
       if (equipment) {
         if (updateGear(guild, key, retailGear(equipment, profile, ts))) totals.gear++
         enchantTexts(db, equipment, CLIENT_LOCALE)
@@ -302,7 +303,7 @@ for (const guildKey of db.get('guilds').keys()) {
   async function checkOwn(key, member) {
     const got = await fetchRetail(key)
     if (!got) return
-    checked.push([fromBytes(key), compare(member, { profs: retailProfessions(got.profs),
+    checked.push([fromBytes(key), compare(member, { profs: retailProfessions(got.profs), raw: statValues(got.stats),
       values: { ...retailStats(got.stats, db), ...retailGearValues(got.equipment) } })])
   }
   async function readMember(key, member, display) {

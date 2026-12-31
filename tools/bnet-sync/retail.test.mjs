@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LuaTable, toLua } from './lua.mjs'
 import { GEAR, toBytes } from './map.mjs'
-import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, currentGear, compare } from './retail.mjs'
+import { isRetail, realmBook, guildPath, characterPath, rosterName, retailProfessions, updateRetailProfessions, retailGear, retailGearValues, retailStats, currentGear, repairOffHand, compare } from './retail.mjs'
 
 const realmOf = realmBook({ realms: [{ name: 'Blackhand', slug: 'blackhand' }, { name: "Mal'Ganis", slug: 'malganis' },
   { name: 'Der Mithrilorden', slug: 'der-mithrilorden' }, { name: 'Area 52', slug: 'area-52' }] })
@@ -63,6 +63,21 @@ test('equipment counts as on Retail', () => {
   assert.equal(retailGear(null, {}, 10), null)
 })
 
+test('a bow takes both hands, a wand does not, and earlier readings are put right', () => {
+  const bow = retailGearValues({ equipped_items: [item('MAIN_HAND', 300, 'RANGED')] })
+  assert.deepEqual([bow[9900117], bow[GEAR.EMPTY], bow[GEAR.ILVL]], [7, 14, 3000])
+  const wand = retailGearValues({ equipped_items: [{ ...item('MAIN_HAND', 300, 'RANGEDRIGHT'), item_subclass: { id: 19 } }] })
+  assert.deepEqual([wand[9900117], wand[GEAR.EMPTY]], [undefined, 15])
+  const old = { [GEAR.COUNT]: 1, [GEAR.EMPTY]: 15 }
+  const member = toLua({ stats: { ts: 10, v: old, months: { '2026-12': { ts: 10, v: old } } } })
+  assert.equal(repairOffHand(member, bow, 11), false)
+  assert.equal(repairOffHand(member, bow, 10), true)
+  for (const r of [member.get('stats'), member.get('stats').get('months').get('2026-12')]) {
+    assert.deepEqual([r.get('v').get(9900117), r.get('v').get(GEAR.EMPTY)], [7, 14])
+  }
+  assert.equal(repairOffHand(member, bow, 10), false)
+})
+
 test('equipment from before the item levels were cut is left out', () => {
   const equipment = { equipped_items: [item('HEAD', 711)] }
   assert.equal(currentGear(equipment, Date.UTC(2025, 10, 15) / 1000), null)
@@ -74,7 +89,7 @@ test('only the statistics Guildy asks for, no gold, and the own values side by s
   const response = { categories: [{ statistics: [{ id: 107, quantity: 5 }, { id: 328, quantity: 9 }, { id: 4000, quantity: 1 }] }] }
   assert.deepEqual(retailStats(response, db), { 107: 5 })
   assert.deepEqual(retailStats(response, new LuaTable()), {})
-  const member = toLua({ profs: { 165: { rank: 100, max: 100 } }, stats: { v: { 107: 6 } } })
-  assert.deepEqual(compare(member, { profs: [{ skillLine: 165, rank: 100, max: 100 }], values: { 107: 5 } }),
-    [['Beruf 165', '100/100', '100/100'], ['Statistik 107', 6, 5]])
+  const member = toLua({ profs: { 165: { rank: 100, max: 100 } }, stats: { v: { 107: 6, 328: 90000, 329: 4, [GEAR.COUNT]: 16 } } })
+  assert.deepEqual(compare(member, { profs: [{ skillLine: 165, rank: 100, max: 100 }], values: { 107: 5 }, raw: { 107: 5, 328: 9 } }),
+    [['Beruf 165', '100/100', '100/100'], ['Statistik 107', 6, 5], ['Gold 328', 90000, 9], ['Statistik 329', 4, 'liefert Battle.net nicht']])
 })
