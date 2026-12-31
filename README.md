@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/svengabr/Guildy/main/media/logo.png" alt="Guildy logo" width="128">
 
-Guildy is a guild window addon for World of Warcraft: Forever.
+Guildy is a guild window addon for World of Warcraft: Forever and, since version 2.0, for Retail.
 
 On WoW Forever I almost never opened the guild window. It has a chat and a plain list, and I rarely needed either. Guildy is what I built to change that. Press **J** and you land in the guild chat, with tabs next to it for members, professions and guild records.
 
@@ -20,7 +20,7 @@ More screenshots are in the gallery on [CurseForge](https://www.curseforge.com/w
 | Members | Search, filter and sort the roster. Alts can hang under their main (set one by hand where the notes get it wrong), and you arrange the columns right at their headings: order, width, which ones show. |
 | Overview | A census: classes, levels and professions of the members who were online lately. Once the guild is level 60 it switches to an endgame view: an activity score, what the guild did this month, item levels and raids. |
 | Professions | Who has which profession, with skill, specialization and recipes, and whose transmute or Mooncloth is ready today. The search answers "who can make Elixir of Lion's Strength?". |
-| Hall of Fame | Guild records from Forever's character statistics: kills, quests, deaths (including by Hogger), gold, dungeons, reputation and PvP. A Fun page hands out silly titles (Extra crispy, Commitment issues, Permanent resident ...) and milestone badges such as Gravity's loyalty card, which also show on the character page. Each page is yours to arrange: which boxes, where and how large, which totals and titles. Officers can set the arrangement they see as the guild standard, which members get as their default. |
+| Hall of Fame | Guild records from the game's character statistics: kills, quests, deaths (including by Hogger), gold, dungeons, reputation and PvP. A Fun page hands out silly titles (Extra crispy, Commitment issues, Permanent resident ...) and milestone badges such as Gravity's loyalty card, which also show on the character page. Each page is yours to arrange: which boxes, where and how large, which totals and titles. Officers can set the arrangement they see as the guild standard, which members get as their default. |
 | Ranks | Every rank with its members and permissions. The guild master edits them right there. |
 | Events | Guild calendar events, sign-ups, roles and reminders. Organizers can invite individual players and confirm a raid roster. |
 | Bank | The guild bank for everyone in the guild: gold over 30 days, what lies in the tabs and since when, and a ledger of every deposit, withdrawal and repair that you can copy into a spreadsheet. Read whenever a Guildy user opens the bank at a guild banker. |
@@ -29,6 +29,12 @@ More screenshots are in the gallery on [CurseForge](https://www.curseforge.com/w
 | Communities | Your communities with their chat and members. Works without a guild too. |
 
 Click a member for their character page: the character in its gear, every slot with enchantment and item level, the activity score and how it is made, member since, alts and professions. "Upgrades from the guild" lists better pieces a guild member can craft for them, rated for their talent spec, with the crafter one click away. Inviting, removing, ranks and notes all work from Guildy's window. Your own notes on members ("met in Strat", "from the Discord") stay on your computer and are never shared.
+
+## On Retail
+
+The same addon runs on Retail. It shows the guild news the game keeps itself (loot, achievements, bosses) and takes everyone's professions from the game's own guild list. "Read members" in the professions tab reads the recipe books of offline members too, sorted by expansion. The game shows only your own skill, so other members' skill comes from those who use Guildy.
+
+Some things exist on WoW Forever only: legacy challenges, the dungeon and reputation pages of the Hall of Fame, the PvP rank, "Upgrades from the guild" and roles by talents.
 
 ## Organizing a raid
 

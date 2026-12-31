@@ -7,12 +7,12 @@ Copy these into the CurseForge "Create project" form.
 Guildy – Guild Window
 
 The name goes into Google's page title, and "guildy" alone reads to Google as a typo of "guilty". CurseForge
-asks not to put the game's name in the title, so "WoW Forever" stays in the summary. The URL
+asks not to put the game's name in the title, so "WoW Forever and Retail" stays in the summary. The URL
 slug stays `guildy`, and the in-game title stays `Guildy` (`Guildy.toc`).
 
 ## Summary (one line, English)
 
-A modern guild window for WoW Forever: chat first, who's online, census of active members, professions and recipe search, character pages with gear.
+A modern guild window for WoW Forever and Retail: chat first, who's online, census of active members, professions and recipe search, character pages with gear.
 
 ## Class
 

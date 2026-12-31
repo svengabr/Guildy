@@ -1,13 +1,13 @@
 ## Interface: 16001, 120107
 ## Title: Guildy
-## Notes: Modern guild window for WoW Forever: chat first, census of active members, professions and recipe search, synced between Guildy users.
-## Notes-deDE: Modernes Gildenfenster für WoW Forever: Chat zuerst, Census der aktiven Mitglieder, Berufe und Rezeptsuche, abgeglichen zwischen Guildy-Nutzern.
-## Notes-frFR: Fenêtre de guilde moderne pour WoW Forever : la discussion d'abord, recensement des membres actifs, métiers et recherche de recettes, synchronisés entre utilisateurs de Guildy.
-## Notes-esES: Ventana de hermandad moderna para WoW Forever: el chat primero, censo de miembros activos, profesiones y búsqueda de recetas, sincronizado entre usuarios de Guildy.
-## Notes-esMX: Ventana de hermandad moderna para WoW Forever: el chat primero, censo de miembros activos, profesiones y búsqueda de recetas, sincronizado entre usuarios de Guildy.
-## Notes-ruRU: Современное окно гильдии для WoW Forever: сначала чат, перепись активных участников, профессии и поиск рецептов, синхронизация между пользователями Guildy.
-## Notes-ptBR: Janela de guilda moderna para o WoW Forever: bate-papo primeiro, censo dos membros ativos, profissões e busca de receitas, sincronizados entre usuários do Guildy.
-## Notes-koKR: WoW Forever용 현대적인 길드 창: 대화 우선, 활동 중인 길드원 현황, 전문 기술과 제작법 검색, Guildy 사용자 간 동기화.
+## Notes: Modern guild window for WoW Forever and Retail: chat first, census of active members, professions and recipe search, synced between Guildy users.
+## Notes-deDE: Modernes Gildenfenster für WoW Forever und Retail: Chat zuerst, Census der aktiven Mitglieder, Berufe und Rezeptsuche, abgeglichen zwischen Guildy-Nutzern.
+## Notes-frFR: Fenêtre de guilde moderne pour WoW Forever et Retail : la discussion d'abord, recensement des membres actifs, métiers et recherche de recettes, synchronisés entre utilisateurs de Guildy.
+## Notes-esES: Ventana de hermandad moderna para WoW Forever y Retail: el chat primero, censo de miembros activos, profesiones y búsqueda de recetas, sincronizado entre usuarios de Guildy.
+## Notes-esMX: Ventana de hermandad moderna para WoW Forever y Retail: el chat primero, censo de miembros activos, profesiones y búsqueda de recetas, sincronizado entre usuarios de Guildy.
+## Notes-ruRU: Современное окно гильдии для WoW Forever и Retail: сначала чат, перепись активных участников, профессии и поиск рецептов, синхронизация между пользователями Guildy.
+## Notes-ptBR: Janela de guilda moderna para o WoW Forever e o Retail: bate-papo primeiro, censo dos membros ativos, profissões e busca de receitas, sincronizados entre usuários do Guildy.
+## Notes-koKR: WoW Forever 및 리테일용 현대적인 길드 창: 대화 우선, 활동 중인 길드원 현황, 전문 기술과 제작법 검색, Guildy 사용자 간 동기화.
 ## Author: Conoar
 #@debug@
 ## Version: dev

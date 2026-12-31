@@ -12,7 +12,7 @@ window. HTML and Pillow pictures exist only as mock-ups.)
 
 ## Users
 
-Members and officers of guilds on WoW Forever, playing in German, English, French, Spanish, Russian, Ukrainian,
+Members and officers of guilds on WoW Forever and, since 2.0, Retail (one package for both), playing in German, English, French, Spanish, Russian, Ukrainian,
 Brazilian Portuguese or Korean. About 5000 installations (November 2026). The author plays in a guild of about a
 hundred members, most still levelling.
 
@@ -34,7 +34,7 @@ guild than the game shows: what one Guildy user learns reaches every Guildy user
 - The window is resizable; its smallest size is 1130 x 560, where long translations run out of room first.
 - Layers split the guild: an addon can only reach members on the same layer for some reads.
 - `tools/bnet-sync` (the author's own script, not part of the addon) fills the saved data from the
-  Battle.net profile API. Almost no user has it.
+  Battle.net profile API, on Forever and Retail. Almost no user has it.
 
 ## Capabilities and Constraints
 

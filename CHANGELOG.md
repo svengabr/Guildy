@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
-- New: Guildy runs on Retail too, as a first beta. There it shows the guild news the game keeps itself (loot,
+- New: Guildy runs on Retail too, in the same package. There it shows the guild news the game keeps itself (loot,
   achievements, bosses), knows all thirteen classes, level 90, jewelcrafting, inscription and archaeology, and keeps
   members of other realms apart. The professions of all members come from the game's own guild list, and
   "Read members" and "Recipe book" read the recipe books of offline members too, sorted by expansion. What
