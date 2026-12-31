@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New: the text size of the messages in the guild chat and the communities can be set with a slider, in the options
+  under Chat. Thanks to BKMorpheus for the idea!
+- Fixed: Lua errors in instances, where the game keeps the place of some parts of its guild window secret.
+
 ## 1.40.1
 
 - Fixed: Guildy no longer reads your character's statistics while the game is logging out. This may have caused the

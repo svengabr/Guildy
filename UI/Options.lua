@@ -332,8 +332,10 @@ local function BuildGeneral(panel)
     settings.ding60, settings.ding60Post, settings.rankMarkRight = nil, nil, nil -- ding60Post: the guild chat line of 1.9.4 and before
     settings.dingSound = nil
     UI.SetScale(nil)
+    UI.SetChatFontSize(nil)
     RefreshTab("bank")
     if options.Panels.bank then options.Panels.bank:Refresh() end
+    if options.Panels.chat then options.Panels.chat:Refresh() end
     panel:Refresh()
     RefreshTab("overview")
     local members = UI.TabView("members")
@@ -652,8 +654,24 @@ local function BuildChat(panel)
   tip:SetPoint("TOPLEFT", panel.ChatProfs, "BOTTOMLEFT", 26, -2)
   tip:SetPoint("RIGHT", -12, 0)
 
+  -- how large the messages are; the open chat follows while the slider moves
+  local fontHead = W.Text(panel, "GameFontNormal", L.OPTIONS_CHAT_FONT)
+  fontHead:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", -28, -20)
+  panel.FontValue = W.Text(panel, "GameFontNormalSmall")
+  panel.Font = W.Slider(panel, 190, UI.CHAT_FONT_MIN, UI.CHAT_FONT_MAX, 1, function(value)
+    UI.SetChatFontSize(value)
+    panel.FontValue:SetText(tostring(value))
+  end)
+  panel.Font:SetPoint("TOPLEFT", fontHead, "BOTTOMLEFT", 2, -8)
+  panel.FontValue:SetPoint("LEFT", panel.Font, "RIGHT", 12, 0)
+  local fontTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_CHAT_FONT_TIP)
+  fontTip:SetPoint("TOPLEFT", panel.Font, "BOTTOMLEFT", 0, -6)
+  fontTip:SetPoint("RIGHT", -12, 0)
+
   function panel:Refresh()
     self.ChatProfs:SetChecked(ns.Settings().chatProfs == true)
+    self.Font:Set(UI.ChatFontSize())
+    self.FontValue:SetText(tostring(UI.ChatFontSize()))
   end
 end
 

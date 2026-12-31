@@ -76,6 +76,41 @@ local function DayShort(ts)
   return date(ns.DateFormat(), ts)
 end
 
+-- The size of the messages' text in points (settings.chatFont, options): without a choice the game's chat
+-- font, one larger (CurseForge, BKMorpheus)
+UI.CHAT_FONT_MIN, UI.CHAT_FONT_MAX = 10, 24
+local panes = {} -- every chat pane built: the chat tab, the communities view
+
+local function DefaultChatFont()
+  local fontObject = rawget(_G, "ChatFontNormal")
+  if not fontObject then return nil, 14, "" end
+  local font, size, flags = fontObject:GetFont()
+  return font, math.floor((size or 13) + 1.5), flags or ""
+end
+
+function UI.ChatFontSize()
+  local size = ns.Settings().chatFont
+  if type(size) == "number" and size >= UI.CHAT_FONT_MIN and size <= UI.CHAT_FONT_MAX then return size end
+  return (select(2, DefaultChatFont()))
+end
+
+local function ApplyChatFont(pane)
+  local font, _, flags = DefaultChatFont()
+  if font then pane.Messages:SetFont(font, UI.ChatFontSize(), flags) end
+end
+
+-- Sets the size (nil or the default: as Guildy ships it) in every chat that is built
+function UI.SetChatFontSize(size)
+  if type(size) ~= "number" or size == select(2, DefaultChatFont()) then size = nil end
+  ns.Settings().chatFont = size
+  for _, pane in ipairs(panes) do ApplyChatFont(pane) end
+  -- the message frame lays its lines out anew with the next frame drawn; only then the timeline knows how
+  -- many of them fit
+  C_Timer.After(0.1, function()
+    for _, pane in ipairs(panes) do ns.SafeCall(pane.Timeline.Update, pane.Timeline, true) end
+  end)
+end
+
 -- The chat column shared by the chat tab and the communities view: history with day lines, the
 -- "new since your last login" mark and the timeline in chatBox. opts: status() and onTop() for the
 -- timeline. pane:Render(lines, r, g, b) shows lines (oldest first) in the channel's color.
@@ -87,10 +122,10 @@ function UI.ChatPane(chatBox, opts)
   messages:SetPoint("TOPLEFT", 8, -(Timeline.HEADER_HEIGHT + 6)) -- strip on top for the pinned day
   messages:SetPoint("BOTTOMRIGHT", -(Timeline.RAIL_WIDTH + 8), 6)
   local fontObject = rawget(_G, "ChatFontNormal")
+  pane.Messages = messages
   if fontObject then
     messages:SetFontObject(fontObject)
-    local font, size, flags = fontObject:GetFont()
-    if font then messages:SetFont(font, (size or 13) + 1, flags or "") end
+    ApplyChatFont(pane)
   end
   messages:SetJustifyH("LEFT")
   messages:SetFading(false)
@@ -147,7 +182,6 @@ function UI.ChatPane(chatBox, opts)
     end
   end)
   messages:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() end)
-  pane.Messages = messages
   -- at the top the timeline fetches older messages (they arrive as CLUB_MESSAGE_HISTORY_RECEIVED)
   pane.Timeline = Timeline.Create(chatBox, messages, {
     label = DayLabel, short = DayShort, newLabel = L.CHAT_NEW_SINCE, newShort = L.CHAT_NEW_SHORT,
@@ -206,6 +240,7 @@ function UI.ChatPane(chatBox, opts)
     self.rendered = nil
   end
 
+  panes[#panes + 1] = pane
   return pane
 end
 
