@@ -418,6 +418,12 @@ function TradeSkill.Forget(m)
   return true
 end
 
+-- Retail: the game was asked for a guild member's recipes, by Guildy or by a click in Blizzard's guild list
+function TradeSkill.OnGuildBook(guid, skillLine)
+  if ns.AnySecret(guid, skillLine) or type(guid) ~= "string" or not P.SKILL_LINES[skillLine] then return end
+  pendingLink = { guid = guid, skillLine = skillLine, at = GetTime() }
+end
+
 -- TRADE_SKILL_CLOSE: a later own window must not be taken for the linked one
 function TradeSkill.OnClose()
   pendingLink = nil
@@ -432,6 +438,16 @@ local function ResolveTarget()
     isLinked, linkedName = ns.Try(linkedFn)
   end
   local pending = pendingLink and GetTime() - pendingLink.at < 30 and pendingLink or nil
+  if ns.Client.retail and C_TradeSkillUI then
+    -- all recipes the guild knows, or one member's book, which is no link and must not count as the player's
+    if ns.Try(rawget(C_TradeSkillUI, "IsTradeSkillGuild")) then return false end
+    if ns.Try(rawget(C_TradeSkillUI, "IsTradeSkillGuildMember")) then
+      local m = pending and ns.Roster.FindByGuid(pending.guid)
+      if not m or IsOwnChar(m) then return false end
+      scanTarget, expectedSkill = m, pending.skillLine
+      return true
+    end
+  end
   if linkedFn and not isLinked then return true end -- own window (the client says so)
   if not linkedFn and not pending then return true end -- no way to tell: only a clicked link counts as foreign
   local clicked = pending and ns.Roster.FindByGuid(pending.guid) or nil
@@ -726,17 +742,31 @@ function TradeSkill.BuildLink(m, skillLine)
 end
 
 -- Whether Blizzard may show this member's recipe book now: online (it opens only when they are on the
--- player's current server, which no data tells beforehand)
+-- player's current server, which no data tells beforehand). Retail opens those of offline members too.
 function TradeSkill.CanOpenBook(m)
-  return m and m.online and m.guid and true or false
+  return m and (m.online or ns.Client.retail) and m.guid and true or false
+end
+
+-- The function that asks the game for a member's recipe book, nil when it has no way to
+function TradeSkill.BookOpener(m, skillLine)
+  local query = ns.Client.retail and C_GuildInfo and rawget(C_GuildInfo, "QueryGuildMemberRecipes")
+  if query then
+    if not (m and m.guid) then return nil end
+    return function() -- as a click on the member in Blizzard's guild list does
+      TradeSkill.OnGuildBook(m.guid, skillLine)
+      query(m.guid, skillLine)
+    end
+  end
+  local link = TradeSkill.BuildLink(m, skillLine)
+  local setItemRef = rawget(_G, "SetItemRef")
+  if not (link and setItemRef) then return nil end
+  return function() setItemRef(link, "[" .. TradeSkill.Name(skillLine) .. "]", "LeftButton") end
 end
 
 -- Opens a member's recipe book in Blizzard's window (it gets stored like a clicked link)
 function TradeSkill.OpenBook(m, skillLine)
-  local link = TradeSkill.BuildLink(m, skillLine)
-  local setItemRef = rawget(_G, "SetItemRef")
-  if not (link and setItemRef) then return false end
-  return (pcall(setItemRef, link, "[" .. TradeSkill.Name(skillLine) .. "]", "LeftButton"))
+  local open = TradeSkill.BookOpener(m, skillLine)
+  return open ~= nil and (pcall(open))
 end
 
 -- /guildy probe <name> <profession>: opens a self-built profession link of a guild member. Experiment:

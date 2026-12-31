@@ -1,5 +1,5 @@
 -- Retail: the professions Blizzard's guild window lists for every member, online or not (C_Club.GetMemberInfo:
--- profession1ID, profession1Rank ... as CommunitiesMemberList.lua reads them). Forever has no such list.
+-- profession1ID, profession2ID, as CommunitiesMemberList.lua reads them). Forever has no such list.
 -- Asked for after the login and when the professions tab opens; the answer (GUILD_TRADESKILL_UPDATE) is read
 -- in portions, a big guild has a thousand members. The rules are Professions.ApplyGame.
 local _, ns = ...
@@ -18,15 +18,14 @@ local function Skill(id, name)
   return ns.Professions.SKILL_LINES[id] and id or ns.TradeSkill.SkillByName(name)
 end
 
--- { [skillLine] = rank } of a member's club info, nil when the game says nothing about them
+-- { [skillLine] = true } of a member's club info, nil when the game says nothing about them
 local function Known(info)
   local list
   for n = 1, 2 do
     local skillLine = Skill(info["profession" .. n .. "ID"], info["profession" .. n .. "Name"])
     if skillLine and ns.Professions.PRIMARY[skillLine] then
-      local rank = info["profession" .. n .. "Rank"]
       list = list or {}
-      list[skillLine] = type(rank) == "number" and not ns.IsSecret(rank) and rank or 0
+      list[skillLine] = true
     end
   end
   return list

@@ -1649,7 +1649,7 @@ local function Build()
     -- under the list: how old the reading is and where it comes from, or why there is none
     local name = m.name -- (made up for pictures by the roster itself, Game/Roster.lua)
     if rec.src == "self" then
-      gear.Foot:SetText(L.GEAR_SELF_AGO:format(name, Span(ns.Now() - (rec.ts or 0))))
+      gear.Foot:SetText(L.GEAR_SELF_AGO:format(ns.DisplayName(name) or name, Span(ns.Now() - (rec.ts or 0))))
     elseif rec.src == "api" then
       gear.Foot:SetText(L.GEAR_API_AGO:format(Span(ns.Now() - (rec.ts or 0))))
     else

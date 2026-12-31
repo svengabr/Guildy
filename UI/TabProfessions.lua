@@ -925,7 +925,7 @@ local function Build(panel)
     self.BookSearch.Hint:SetText(L.BOOK_SEARCH:format(known))
     self.Recipes:SetItems(recipes)
     if known == 0 then
-      self.BookEmpty:SetText(L.BOOK_NONE)
+      self.BookEmpty:SetText(ns.Client.retail and L.BOOK_NONE_RETAIL or L.BOOK_NONE)
     elseif #recipes == 0 then
       self.BookEmpty:SetText(L.BOOK_NO_MATCH)
     end
@@ -1026,7 +1026,7 @@ local function Build(panel)
     if searching then
       self:RenderResults()
     else
-      self.Info:SetText(#groups == 0 and "" or L.PROFESSIONS_HINT)
+      self.Info:SetText(#groups == 0 and "" or ns.Client.retail and L.PROFESSIONS_HINT_RETAIL or L.PROFESSIONS_HINT)
       self:RenderMembers(groups)
     end
   end

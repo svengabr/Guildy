@@ -35,6 +35,7 @@ Cooldowns.SEED = {
   [18560] = 197,                                  -- Mooncloth
   [19566] = 165,                                  -- Salt Shaker (the item's spell)
 }
+if ns.Client.retail then Cooldowns.SEED = {} end -- (these have no cooldown there; others are learned from the window)
 -- Items whose use is a cooldown craft: item -> its spell
 Cooldowns.ITEMS = { [15846] = 19566 } -- Salt Shaker
 

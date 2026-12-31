@@ -422,16 +422,15 @@ Step = function()
       local record = guild.members[m.key]
       local skip = P.PRIMARY[entry.skillLine] and PrimaryCount(record, now) >= Harvest.MAX_PRIMARY
         and not (record and record.profs[entry.skillLine])
-      local link = not skip and ns.TradeSkill.BuildLink(m, entry.skillLine)
-      local setItemRef = rawget(_G, "SetItemRef")
-      if link and setItemRef then
+      local open = not skip and ns.TradeSkill.BookOpener(m, entry.skillLine)
+      if open then
         state.looks[m.key] = (state.looks[m.key] or 0) + 1
         state.current = entry
         local startedAt = GetTime()
         state.startedAt = startedAt
         MuteSound()
         SetHidden(true)
-        pcall(setItemRef, link, "[" .. ns.TradeSkill.Name(entry.skillLine) .. "]", "LeftButton")
+        pcall(open)
         SetHidden(true) -- the frame may only exist after the first link
         ns.Fire("HARVEST")
         -- normally OnScanned decides much earlier; this only catches "no answer" (went offline)

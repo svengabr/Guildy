@@ -463,7 +463,7 @@ function Stats.ReadGear(getLink, getInfo)
   local levels, count, empty, twoHanded = 0, 0, 0, false
   local qualities = { [0] = 0, [1] = 0, [2] = 0, [3] = 0, [4] = 0, [5] = 0 }
   local slots = {}
-  local emptyOffHand = false
+  local emptyOffHand, mainHand = false, nil
   for _, slot in ipairs(Stats.GEAR_SLOTS) do
     local link = getLink(slot)
     if link then
@@ -473,6 +473,7 @@ function Stats.ReadGear(getLink, getInfo)
       local q = math.max(0, math.min(quality, 5))
       qualities[q] = qualities[q] + 1
       slots[slot] = q + 1
+      if slot == 16 then mainHand = level end
       if slot == 16 and equipLoc == "INVTYPE_2HWEAPON" then twoHanded = true end
     elseif slot == 17 then
       emptyOffHand = true
@@ -485,7 +486,9 @@ function Stats.ReadGear(getLink, getInfo)
   end
   local values = {}
   if count > 0 then
-    values[Stats.GEAR.ILVL] = math.floor(levels / count * 10 + 0.5)
+    -- (Retail counts a two-hander for both hands)
+    local both = ns.Client.retail and emptyOffHand and mainHand or 0
+    values[Stats.GEAR.ILVL] = math.floor((levels + both) / (count + (both > 0 and 1 or 0)) * 10 + 0.5)
     values[Stats.GEAR.COUNT] = count
     if empty > 0 then values[Stats.GEAR.EMPTY] = empty end
     for slot, value in pairs(slots) do values[Stats.GEAR_SLOT_BASE + slot] = value end

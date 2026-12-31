@@ -560,6 +560,8 @@ local function BuildPlayers(panel)
   tip:SetJustifyH("LEFT")
   panel.Empty = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_PLAYERS_NONE)
   panel.Empty:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 0, -12)
+  panel.Empty:SetPoint("RIGHT", -12, 0)
+  panel.Empty:SetJustifyH("LEFT")
   local choices = {}
   for n = 1, ns.Family.MAX_PLAYERS do choices[n] = { value = n, text = L.OPTIONS_PLAYER:format(n) } end
   panel.List = W.ScrollList(panel, PLAYER_ROW, function(row)
@@ -777,6 +779,7 @@ local function BuildProfessions(panel)
   function panel:Refresh()
     local crafts = Crafts()
     local rows = math.ceil(#crafts / 2)
+    cdTip:SetText(#crafts > 0 and L.OPTIONS_CD_TIP or L.OPTIONS_CD_NONE)
     for i, craft in ipairs(crafts) do
       local check = self.CooldownChecks[i]
       if not check then

@@ -270,10 +270,11 @@ function Professions.ParseNote(note)
   return found
 end
 
--- Retail: applies the primary professions the game's guild list has for a member, list = { [skillLine] = rank }
--- (rank 0: not told). The list is right about which ones a member has: others go. For one without other data
--- it adds a "note" record (never synced, everyone reads the list themselves) with game = true; its rank
--- follows the list. Returns true when something changed.
+-- Retail: applies the primary professions the game's guild list has for a member, list = { [skillLine] = true }.
+-- The list is right about which ones a member has: others go. For one without other data it adds a "note"
+-- record (never synced, everyone reads the list themselves) with game = true and no skill: the list's
+-- number is no skill of today (1 or 800 where 100 is the highest) and Blizzard's window does not show it.
+-- Returns true when something changed.
 function Professions.ApplyGame(member, list)
   member.profs = member.profs or {}
   member.gameProfs = {}
@@ -285,11 +286,10 @@ function Professions.ApplyGame(member, list)
       changed = true
     end
   end
-  for skillLine, rank in pairs(list) do
+  for skillLine in pairs(list) do
     local rec = member.profs[skillLine]
-    rank = rank > 0 and Int(rank, 0, Professions.MAX_SKILL) or nil
-    if not rec or (rec.src == "note" and not (rec.game and rec.rank == rank)) then
-      member.profs[skillLine] = { ts = Professions.NOTE_TS, src = "note", game = true, rank = rank }
+    if not rec or (rec.src == "note" and (not rec.game or rec.rank)) then
+      member.profs[skillLine] = { ts = Professions.NOTE_TS, src = "note", game = true }
       changed = true
     end
   end

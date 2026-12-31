@@ -364,7 +364,8 @@ T.describe("Retail", function()
     local world = World({ setup = Club })
     local ns = world.ns
     local bob = ns.TradeSkill.Record(ns.Roster.FindByGuid("Player-2-02"))
-    T.eq(bob.profs[164].rank, 95)
+    T.eq(bob.profs[164].game, true)
+    T.eq(bob.profs[164].rank, nil) -- (the list's 95 is no skill of today)
     T.eq(bob.profs[755].game, true)
     T.eq(bob.profs[755].rank, nil)
     -- the own character's come from its skill list, and who has none gets none
@@ -384,16 +385,65 @@ T.describe("Retail", function()
     T.eq(world.errors, {})
   end)
 
+  T.it("opens and reads the recipe book of an offline member, never as the player's own", function()
+    local asked, guildMember, guildWide
+    local world = World({ setup = function(env)
+      Club(env)
+      env.C_GuildInfo = env.C_GuildInfo or {}
+      env.C_GuildInfo.QueryGuildMemberRecipes = function(guid, skillLine) asked = guid .. ":" .. skillLine end
+      env.C_TradeSkillUI = {
+        IsTradeSkillLinked = function() return false end,
+        IsTradeSkillGuild = function() return guildWide end,
+        IsTradeSkillGuildMember = function() return guildMember end,
+        GetAllRecipeIDs = function() return { 5, 6, 7 } end,
+        GetRecipeInfo = function() return { learned = true } end,
+        GetBaseProfessionInfo = function() return { professionID = 164, professionName = "Schmiedekunst", skillLevel = 300, maxSkillLevel = 300 } end,
+        GetChildProfessionInfos = function() return { { skillLevel = 71, maxSkillLevel = 100 } } end,
+      }
+    end })
+    local ns = world.ns
+    local m = ns.Roster.FindByGuid("Player-2-02")
+    m.online = false
+    T.eq(ns.TradeSkill.CanOpenBook(m), true)
+    -- a window nobody asked for, or the whole guild's recipes: nobody's book
+    guildMember = true
+    ns.TradeSkill.ScanOpen()
+    guildMember, guildWide = false, true
+    ns.TradeSkill.ScanOpen()
+    T.eq(ns.TradeSkill.Record(ns.Roster.Me()).profs[164], nil)
+    guildMember, guildWide = true, false
+    T.eq(ns.TradeSkill.OpenBook(m, 164), true)
+    T.eq(asked, "Player-2-02:164")
+    ns.TradeSkill.ScanOpen()
+    local prof = ns.TradeSkill.Record(m).profs[164]
+    T.eq({ prof.rank, prof.max, #prof.recipes, prof.src }, { 71, 100, 3, "link" })
+    T.eq(ns.TradeSkill.Record(ns.Roster.Me()).profs[164], nil)
+    T.eq(world.errors, {})
+  end)
+
+  T.it("counts a two-hander twice and misses no enchantment Midnight does not have", function()
+    local G = World().ns.Gear
+    local function rec(items) return { items = items } end
+    T.eq(G.Average(rec({ [1] = { id = 1, l = 200 }, [16] = { id = 2, l = 290 } })), 2600)
+    T.eq(G.Average(rec({ [16] = { id = 2, l = 290 }, [17] = { id = 3, l = 200 } })), 2450)
+    local set = G.Unenchanted(rec({ [15] = { id = 1, l = 1 }, [10] = { id = 2, l = 1 }, [3] = { id = 3, l = 1 } }), function() end)
+    T.eq(set, { [3] = true })
+    T.eq(T.pureNs().Gear.Average(rec({ [1] = { id = 1, l = 200 }, [16] = { id = 2, l = 290 } })), 2450)
+  end)
+
   T.it("lets the game's list decide which professions a member has", function()
     local P = World().ns.Professions
     local member = { profs = { [164] = { ts = 50, src = "relay", rank = 90, max = 100, recipes = { 1 } }, [333] = { ts = 50, src = "relay" },
       [185] = { ts = 50, src = "relay" } } }
-    T.eq(P.ApplyGame(member, { [164] = 95, [773] = 10 }), true)
+    T.eq(P.ApplyGame(member, { [164] = true, [773] = true }), true)
     T.eq(member.profs[164].recipes, { 1 }) -- what a Guildy user shared stays
     T.eq(member.profs[333], nil)
-    T.eq(member.profs[773].rank, 10)
+    T.eq(member.profs[773].game, true)
     T.truthy(member.profs[185])
-    T.eq(P.ApplyGame(member, { [164] = 95, [773] = 10 }), false)
+    T.eq(P.ApplyGame(member, { [164] = true, [773] = true }), false)
+    member.profs[773].rank = 800 -- (kept by the first beta)
+    T.eq(P.ApplyGame(member, { [164] = true, [773] = true }), true)
+    T.eq(member.profs[773].rank, nil)
     T.eq(P.Merge(member, 333, { ts = 60, src = "relay" }), false)
     T.eq(P.Merge(member, 773, { ts = 60, src = "relay", rank = 12 }), true)
   end)

@@ -71,7 +71,11 @@ end
 local function Profs(profs, m, now)
   local P = ns.Professions
   local list = {}
-  for skillLine, rec in pairs(profs) do list[skillLine] = rec end
+  for skillLine, rec in pairs(profs) do
+    -- (the game's guild list names a profession without a skill)
+    list[skillLine] = rec.game and { ts = now - 3600, src = "relay", max = 100,
+      rank = 20 + floor(80 * Roll(m.key, "rank" .. skillLine)) } or rec
+  end
   for skillLine in pairs(list) do if P.PRIMARY[skillLine] then return list end end
   local primary = {}
   for _, skillLine in ipairs(P.ORDER) do if P.PRIMARY[skillLine] then primary[#primary + 1] = skillLine end end

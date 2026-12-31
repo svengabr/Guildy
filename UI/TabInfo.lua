@@ -618,13 +618,24 @@ local function Build(panel)
     self.Log:SetItems(rows)
   end
 
+  -- Retail tells no settings here: the guild information gets the room of the empty box
+  local function PlaceSettings(shown)
+    settings:SetShown(shown)
+    info:ClearAllPoints()
+    info:SetPoint("TOPLEFT", motd, "BOTTOMLEFT", 0, -8)
+    info:SetPoint("RIGHT", 0, 0)
+    info:SetPoint("BOTTOM", left, "BOTTOM", 0, shown and 100 or 0)
+  end
+
   function view:RefreshPlay()
+    local any = false
     local play = UI.PlaySettings()
     local leader = ns.Roster.Can().leader
     for _, row in ipairs(self.PlayRows) do
       local current = play and play[row.kind]
       local shown = current ~= nil and current.available
       row:SetShown(shown)
+      any = any or shown
       if shown then
         local staged = self.staged[row.kind] or current.id
         local name = UI.PlayName(row.kind, staged)
@@ -638,6 +649,7 @@ local function Build(panel)
         row.Apply.tip = lockout > 0 and UI.PlayLockoutText(lockout) or ns.L.PLAY_APPLY_TIP
       end
     end
+    if ns.Client.retail then PlaceSettings(any) end
   end
 
   function view:OnShow()

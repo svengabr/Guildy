@@ -23,7 +23,11 @@ Gear.LIST_SLOTS = ns.Stats.GEAR_SLOTS -- the 17 slots of the list (no shirt, no 
 Gear.MAX_AGE = 60 * 86400
 -- slots flagged "no enchantment" when empty of one; the off hand only for a weapon or a shield
 Gear.ENCHANTABLE = { [15] = true, [5] = true, [9] = true, [10] = true, [8] = true, [16] = true, [17] = "weapon" }
-Gear.OFFHAND_WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true }
+if ns.Client.retail then -- Midnight: nothing for cloak, bracers and gloves any more
+  Gear.ENCHANTABLE = { [1] = true, [3] = true, [5] = true, [7] = true, [8] = true, [11] = true, [12] = true,
+    [16] = true, [17] = "weapon" }
+end
+Gear.OFFHAND_WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = not ns.Client.retail }
 Gear.MIN_READY = 5
 Gear.SOURCES = { self = true, seen = true, relay = true, api = true }
 
@@ -335,6 +339,10 @@ function Gear.Average(rec)
     if item and type(item.l) == "number" and item.l > 0 then sum, count = sum + item.l, count + 1 end
   end
   if count == 0 then return nil end
+  local main = ns.Client.retail and rec.items[16]
+  if main and not rec.items[17] and type(main.l) == "number" and main.l > 0 then
+    sum, count = sum + main.l, count + 1 -- (Retail counts a two-hander for both hands)
+  end
   return math.floor(sum / count * 10 + 0.5)
 end
 

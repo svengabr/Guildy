@@ -37,6 +37,11 @@ local HANDLERS = {
   end,
   TRADE_SKILL_CLOSE = function() ns.TradeSkill.OnClose() end,
   PLAYER_LOGIN = function()
+    if ns.Client.retail and C_GuildInfo and rawget(C_GuildInfo, "QueryGuildMemberRecipes") then
+      hooksecurefunc(C_GuildInfo, "QueryGuildMemberRecipes", function(guid, skillLine)
+        ns.SafeCall(ns.TradeSkill.OnGuildBook, guid, skillLine)
+      end)
+    end
     if rawget(_G, "SetItemRef") then
       hooksecurefunc("SetItemRef", function(link) ns.SafeCall(ns.TradeSkill.OnLinkClicked, link) end)
     end

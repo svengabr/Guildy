@@ -31,7 +31,7 @@ end
 local function FormatLine(line)
   if line.system then return Stamp(line.ts) .. "|cffa0a0a0" .. line.text .. "|r" end
   -- an author who left the guild and whose name nobody knows any more: grey, not clickable
-  local link = line.unknown and ("|cff8d836e[" .. line.sender .. "]|r")
+  local link = line.unknown and ("|cff8d836e[" .. (ns.DisplayName(line.sender) or line.sender) .. "]|r")
     -- a Discord name without a character (Discord integration): Blizzard's Discord blue, not clickable
     or line.plain and ("|cffe0e3ff[" .. line.sender .. "]|r")
     or ("|Hplayer:" .. (line.senderFull or line.sender) .. "|h[" .. W.ClassName(line.sender, line.classFile) .. "]|h")
