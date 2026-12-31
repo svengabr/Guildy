@@ -908,10 +908,13 @@ function UI.Holes()
   local host = Host()
   if not (host and frame and frame:IsVisible()) then return nil end
   local base = UIParent:GetEffectiveScale()
+  -- nil also for a secret place (a frame hung on something with a secret size, as in instances): Guildy
+  -- cannot compute with it, so that part is left out and the others are still checked (2026-12-27)
   local function Rect(f)
     local l, b, w, h = f:GetRect()
-    if not l then return nil end
-    local s = f:GetEffectiveScale() / base
+    local own = f:GetEffectiveScale()
+    if not l or ns.AnySecret(l, b, w, h, own) then return nil end
+    local s = own / base
     return l * s, b * s, (l + w) * s, (b + h) * s
   end
   local gl, gb, gr, gt = Rect(frame)
@@ -1142,7 +1145,8 @@ function UI.ShowBlizzard(message, quiet) -- message: said instead of the general
   for _, child in ipairs({ host:GetChildren() }) do
     if child ~= back and child ~= frame and child.IsShown and child:IsShown() and child.GetLeft then
       local left, bottom = child:GetLeft(), child:GetBottom()
-      if right and left and bottom and left >= right - 6 and (not lowest or bottom < lowest:GetBottom()) then
+      -- (a secret place, as in instances, can't be compared: that child is left out)
+      if right and left and bottom and not ns.AnySecret(right, left, bottom) and left >= right - 6 and (not lowest or bottom < lowest:GetBottom()) then
         lowest = child
       end
     end

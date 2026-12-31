@@ -1364,6 +1364,59 @@ T.describe("Smoke", function()
     -- /guildy holes runs without a real screen (the stub frames have no size)
     ns.UI.PrintHoles()
     RunTimers()
+    -- in instances the place of a part of Blizzard's window can be secret (2026-12-27: "attempt to perform
+    -- arithmetic on local 'l'"): that part is left out, the others are still found
+    do
+      local isSecret, secret = env.issecretvalue, {}
+      env.issecretvalue = function(v) return rawequal(v, secret) or isSecret(v) end
+      local function PartAt(l, b, w, h)
+        return {
+          IsVisible = function() return true end, IsShown = function() return true end,
+          IsMouseEnabled = function() return true end,
+          GetEffectiveAlpha = function() return 0 end, GetEffectiveScale = function() return 1 end,
+          GetRect = function() return l, b, w, h end, GetChildren = function() end,
+          GetLeft = function() return l end, GetBottom = function() return b end,
+          GetDebugName = function() return "part" end,
+        }
+      end
+      local hiddenPart, strayPart = PartAt(secret, secret, secret, secret), PartAt(600, 100, 50, 50)
+      local guildy = ns.UI.frame
+      local old = {}
+      local function Set(object, key, fn)
+        old[#old + 1] = { object, key, rawget(object, key) }
+        rawset(object, key, fn)
+      end
+      for _, object in ipairs({ host, guildy, env.UIParent }) do
+        Set(object, "GetEffectiveScale", function() return 1 end)
+      end
+      Set(host, "GetChildren", function() return hiddenPart, strayPart end)
+      Set(host, "GetRect", function() return 100, 100, 100, 100 end)
+      Set(guildy, "GetRect", function() return 100, 100, 400, 400 end)
+      Set(env.UIParent, "GetWidth", function() return 1000 end)
+      Set(env.UIParent, "GetHeight", function() return 800 end)
+      local ok, found = pcall(ns.UI.Holes)
+      T.truthy(ok, tostring(found))
+      T.eq(#found, 1)
+      T.truthy(found[1].frame == strayPart, "the part with a known place is found")
+      -- Guildy's own place secret: nothing to compare with, no error
+      Set(guildy, "GetRect", function() return secret, secret, secret, secret end)
+      local fine, none = pcall(ns.UI.Holes)
+      T.truthy(fine, tostring(none))
+      T.eq(none, nil)
+      -- the way to Blizzard's window looks for its lowest side tab among the same parts
+      Set(host, "GetRight", function() return 200 end)
+      local shown, err = pcall(ns.UI.ShowBlizzard, nil, true)
+      T.truthy(shown, tostring(err))
+      T.truthy(ns.UI.ReturnTab():IsShown(), "Guildy's tab stands on Blizzard's window")
+      -- the lines for bug reports
+      Set(host, "GetRect", function() return secret, secret, secret, secret end)
+      T.truthy(pcall(ns.UI.Notes.Debug), "/guildy notedebug")
+      T.truthy(pcall(ns.Communities.Debug), "/guildy communitydebug")
+      for n = #old, 1, -1 do rawset(old[n][1], old[n][2], old[n][3]) end
+      env.issecretvalue = isSecret
+      ns.UI.Show()
+      RunTimers()
+    end
     T.eq(errors, {})
   end)
 
