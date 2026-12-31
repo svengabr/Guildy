@@ -303,6 +303,9 @@ T.describe("Retail", function()
       fame.page = page.key
       fame:Refresh()
     end
+    fame.page = "economy"
+    fame:Refresh()
+    T.eq(fame.Economy.Hint:GetText(), ns.L.FAME_GEAR_HINT:format(0, #ns.Roster.Members()))
     T.eq(world.errors, {})
   end)
 

@@ -1343,6 +1343,8 @@ local function MemberTable(titleText, cols, fill)
     for i, row in ipairs(rows) do items[i] = row.entry end
     self.Economy.List:SetItems(items)
     self.Economy.Empty:SetShown(#items == 0)
+    -- Retail: a guild of hundreds of whom few use Guildy: say why the others are missing here
+    if ns.Client.retail then self.Economy.Hint:SetText(L.FAME_GEAR_HINT:format(#items, #ns.Roster.Members())) end
   end
 
   local function FillFlow(box, entries, period)
