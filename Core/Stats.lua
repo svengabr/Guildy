@@ -457,8 +457,16 @@ end
 -- Own equipment: { [GEAR id] = value } (average item level times ten, count of items per quality,
 -- empty slots; zeros left out), {} with nothing equipped, or nil while an item's info is not loaded
 -- yet. getLink(slot) -> item link; getInfo(link) -> GetItemInfo's returns (quality 3rd, item level
--- 4th, equip location 9th).
+-- 4th, equip location 9th, subclass 13th).
 local QUALITY_IDS = { [0] = "POOR", [1] = "COMMON", [2] = "UNCOMMON", [3] = "RARE", [4] = "EPIC", [5] = "LEGENDARY" }
+local WAND = 19 -- subclass of a weapon
+-- Whether a main hand weapon leaves the off hand no room: on Retail bows, guns and crossbows too, which lie
+-- in the main hand there (a wand shares their equip location, but goes with an off hand)
+local function TakesBothHands(equipLoc, subclass)
+  if equipLoc == "INVTYPE_2HWEAPON" then return true end
+  return ns.Client.retail and (equipLoc == "INVTYPE_RANGED" or equipLoc == "INVTYPE_RANGEDRIGHT") and subclass ~= WAND
+end
+
 function Stats.ReadGear(getLink, getInfo)
   local levels, count, empty, twoHanded = 0, 0, 0, false
   local qualities = { [0] = 0, [1] = 0, [2] = 0, [3] = 0, [4] = 0, [5] = 0 }
@@ -467,14 +475,14 @@ function Stats.ReadGear(getLink, getInfo)
   for _, slot in ipairs(Stats.GEAR_SLOTS) do
     local link = getLink(slot)
     if link then
-      local _, _, quality, level, _, _, _, _, equipLoc = getInfo(link)
+      local _, _, quality, level, _, _, _, _, equipLoc, _, _, _, subclass = getInfo(link)
       if type(quality) ~= "number" or type(level) ~= "number" then return nil end
       levels, count = levels + level, count + 1
       local q = math.max(0, math.min(quality, 5))
       qualities[q] = qualities[q] + 1
       slots[slot] = q + 1
       if slot == 16 then mainHand = level end
-      if slot == 16 and equipLoc == "INVTYPE_2HWEAPON" then twoHanded = true end
+      if slot == 16 and TakesBothHands(equipLoc, subclass) then twoHanded = true end
     elseif slot == 17 then
       emptyOffHand = true
     else

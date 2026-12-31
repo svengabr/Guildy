@@ -502,6 +502,19 @@ T.describe("Retail", function()
     T.eq(T.pureNs().Gear.Average(rec({ [1] = { id = 1, l = 200 }, [16] = { id = 2, l = 290 } })), 2450)
   end)
 
+  T.it("knows that a bow takes both hands and a wand does not", function()
+    local function Read(ns, equipLoc, subclass)
+      return ns.Stats.ReadGear(function(slot) return slot == 16 and "weapon" or nil end,
+        function() return "x", "x", 4, 300, 1, "", "", 1, equipLoc, 1, 1, 2, subclass end)
+    end
+    local retail, forever = World().ns, T.pureNs()
+    T.eq(Read(retail, "INVTYPE_RANGED", 2)[9900117], 7)
+    T.eq(Read(retail, "INVTYPE_RANGEDRIGHT", 3)[9900117], 7)
+    T.eq(Read(retail, "INVTYPE_RANGEDRIGHT", 19)[9900117], nil)
+    T.eq(Read(retail, "INVTYPE_2HWEAPON", 6)[9900117], 7)
+    T.eq(Read(forever, "INVTYPE_RANGED", 2)[9900117], nil)
+  end)
+
   T.it("lets the game's list decide which professions a member has", function()
     local P = World().ns.Professions
     local member = { profs = { [164] = { ts = 50, src = "relay", rank = 90, max = 100, recipes = { 1 } }, [333] = { ts = 50, src = "relay" },
