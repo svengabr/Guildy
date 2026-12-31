@@ -159,7 +159,8 @@ export function repairOffHand(member, gear, ts) {
   return changed
 }
 
-// Money (Stats.MONEY): left out, because the unit of the API's quantity is not checked on Retail yet
+// Money (Stats.MONEY): the API leaves it out, like the auctions created and won (329, 330), checked with the
+// own character on 2026-12-31. Should it ever send some, its unit has to be checked first.
 export const MONEY = new Set([328, 333, 326, 919, 921, 334, 1146, 1147, 1148, 1150, 331, 332])
 
 // The statistics Guildy itself asks for on Retail (GuildyDB.statIds, written by the game): there are

@@ -108,7 +108,8 @@ profile, statistics, equipment and professions. What differs from Forever:
   member's last login. Only the professions the game's guild list names are written.
 - Recipe books, specializations and recipe names are left alone: Guildy reads every member's book itself
   ("Read members"), and the API numbers recipes differently.
-- Statistics: only those Guildy asks for (`GuildyDB.statIds`), without the gold ones, whose unit is unchecked.
+- Statistics: only those Guildy asks for (`GuildyDB.statIds`). The API has no gold and no auctions (329, 330) on
+  Retail (checked 2026-12-31), so the Hall of Fame's economy page stays with Guildy users.
 - Equipment only of characters online since the item levels were cut (January 2026): for the others the API
   still gives the old, far higher levels.
 - No talents and no PvP rank, which Guildy does not show there.
