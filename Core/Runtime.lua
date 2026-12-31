@@ -44,7 +44,8 @@ function ns.Version()
   return version
 end
 
--- Own full character name ("First Last"; Forever returns the last name as second value of UnitName)
+-- Own full character name ("First Last"; Forever returns the last name as second value of UnitName;
+-- "Name-Realm" on Retail)
 function ns.PlayerName()
   return ns.Names.FromUnit(UnitName("player"))
 end
@@ -317,7 +318,9 @@ end
 -- Forever there is one realm per ruleset and region, and the realm name the game gives addons is gone
 -- since client build 71037 (GetRealmName ""). From C_GameRules; nil when the client cannot tell PvP from
 -- PvE (Enum.GameRule without the ruleset rules), then the realm keys the guild as before.
+-- Retail has a realm per guild, and its enum may still list the rules: nil there.
 function ns.Ruleset()
+  if ns.Client.retail then return nil end
   local rules, enum = rawget(_G, "C_GameRules"), rawget(_G, "Enum")
   if type(rules) ~= "table" then return nil end
   local list = type(enum) == "table" and type(enum.GameRule) == "table" and enum.GameRule or nil
@@ -377,8 +380,14 @@ end
 -- or nothing is known to key it with
 function ns.GuildKey()
   if not IsInGuild or not IsInGuild() then return nil end
-  local name = GetGuildInfo("player")
+  local name, _, _, guildRealm = GetGuildInfo("player")
   if not name then return nil end
+  if ns.Client.retail then
+    -- the guild's own realm, which the game names only when it is not the player's; a guild of the same name
+    -- on another realm is another guild
+    local realm = type(guildRealm) == "string" and guildRealm ~= "" and guildRealm:gsub("[%s%-]", "") or ns.Realm()
+    return realm and (name .. "@" .. realm) or nil
+  end
   local ruleset = ns.Ruleset()
   if ruleset then return name .. "@" .. ruleset end
   local realm, db = ns.Realm(), ns.DB and ns.DB()

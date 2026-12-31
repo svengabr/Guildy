@@ -23,7 +23,7 @@ end
 
 local function NameText(name)
   local m = name and ns.Roster.Find(name)
-  return m and W.ClassName(m.name, m.classFile) or ns.Anon.Name(name or "?")
+  return m and W.ClassName(m.name, m.classFile) or ns.DisplayName(ns.Anon.Name(name or "?"))
 end
 
 -- A member's page in Guildy: at once when the guild window is open, else on the next J (UI.ShowMember

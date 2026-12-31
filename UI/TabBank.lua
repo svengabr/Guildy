@@ -103,7 +103,7 @@ end
 local function Who(name)
   if not name then return GREY .. ns.L.BANK_GUILD .. "|r" end
   local m = ns.Roster.Find(name)
-  return m and W.ClassName(m.name, m.classFile) or ns.Anon.Name(name)
+  return m and W.ClassName(m.name, m.classFile) or ns.DisplayName(ns.Anon.Name(name))
 end
 
 local function Verb(kind)

@@ -256,7 +256,7 @@ local function Build(panel)
       local entry = self.item and self.item.entry
       if entry and not self.item.removed then
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetText(entry.n, 1, 0.82, 0)
+        GameTooltip:SetText(ns.DisplayName(entry.n), 1, 0.82, 0)
         if entry.r then GameTooltip:AddLine(entry.r, 1, 1, 1, true) end
         GameTooltip:AddLine(L.BL_EDIT_HINT, 0.6, 0.6, 0.6)
         GameTooltip:Show()
@@ -310,7 +310,7 @@ local function Build(panel)
     end
     local e = item.entry
     local grey = item.quiet or item.removed
-    c.name:SetText(ClassIcon(e.c) .. (grey and ("|cff6e685a" .. e.n .. "|r") or W.ClassName(e.n, e.c)))
+    c.name:SetText(ClassIcon(e.c) .. (grey and ("|cff6e685a" .. ns.DisplayName(e.n) .. "|r") or W.ClassName(e.n, e.c)))
     local hex = grey and "6e685a" or KindColor(e.t)
     c.kind:SetText(KindMark(hex) .. " |cff" .. hex .. ns.GameBlacklist.TagLabel(e.t) .. "|r")
     if item.removed then

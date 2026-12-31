@@ -140,8 +140,10 @@ function GameNews.OnLoot(text)
     ns.Names.Same(p, ns.PlayerName()))
 end
 
--- ACHIEVEMENT_EARNED: the character playing completed a legacy challenge
+-- ACHIEVEMENT_EARNED: the character playing completed a legacy challenge. On Retail these are ordinary
+-- achievements, which the game tells the guild itself.
 function GameNews.OnAchievement(id)
+  if ns.Client.retail then return end
   if ns.AnySecret(id) or type(id) ~= "number" or not ns.GuildKey() then return end
   local _, name = ns.Try(rawget(_G, "GetAchievementInfo"), id)
   if ns.AnySecret(name) or type(name) ~= "string" or name == "" then return end

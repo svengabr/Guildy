@@ -571,8 +571,7 @@ function GE.Invite(item, name, guest)
   if not info then return nil, L.EV_ERR_RIGHTS end
   if info.isLocked then return nil, L.EV_LOCKED end
   name = ns.Names.Normalize(name)
-  local first, last = name:match("^(%S+) (%S+)$")
-  if not (ns.Names.NamePart(first) and ns.Names.NamePart(last)) or ns.Names.Same(name, ns.PlayerName()) then
+  if not ns.Blacklist.FormatName(name) or ns.Names.Same(name, ns.PlayerName()) then
     return nil, L.EV_INVITE_NAME
   end
   for i = 1, tonumber(ns.Try(C.GetNumInvites)) or tonumber(ns.Try(C.EventGetNumInvites)) or 0 do

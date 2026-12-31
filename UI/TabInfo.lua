@@ -110,7 +110,7 @@ UI.QualityHex, UI.QualityColor = QualityHex, QualityColor
 local function NameText(name)
   local m = ns.Roster.Find(name)
   local r, g, b = W.ClassColor(m and m.classFile)
-  return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, ns.Anon.Name(name))
+  return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, ns.DisplayName(ns.Anon.Name(name)))
 end
 
 local function ItemText(e)
@@ -431,7 +431,7 @@ local function Build(panel)
     guild = L.NEWS_GUILD }
   view.filterNames = filterNames
   local filterOptions = {}
-  for i, filter in ipairs(ns.News.FILTERS) do filterOptions[i] = { value = filter, text = filterNames[filter] } end
+  for i, filter in ipairs(ns.News.Filters()) do filterOptions[i] = { value = filter, text = filterNames[filter] } end
   view.LogFilter = W.Segmented(log, filterOptions, function(value) view:SetFilter(value) end)
   view.LogFilter:SetPoint("TOPLEFT", 8, -28)
   view.LogFilter:SetValue("all")
@@ -554,7 +554,7 @@ local function Build(panel)
     local book = ns.GameNews.Fresh() or {}
     local entries, lines = ns.News.Sorted(book), self.logLines or EventLines()
     local counts = ns.News.Counts(entries, lines)
-    for _, filter in ipairs(ns.News.FILTERS) do
+    for _, filter in ipairs(ns.News.Filters()) do
       local name = self.filterNames[filter]
       self.LogFilter:SetLabel(filter, filter == "all" and name or string.format(L.LOG_FILTER_COUNT, name, counts[filter]))
     end

@@ -216,7 +216,7 @@ local function Build(panel)
       row.Name:SetText(W.ClassName(m.name, m.classFile))
       row.Zone:SetText(m.zone or "")
     else
-      row.Name:SetText("|cff8d836e" .. m.name .. "|r")
+      row.Name:SetText("|cff8d836e" .. ns.DisplayName(m.name) .. "|r")
       row.Zone:SetText("")
     end
   end)

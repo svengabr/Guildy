@@ -112,7 +112,7 @@ end
 function UI.MemberNameText(name, classFile, online, style)
   local text
   if style == "grey" and not online then
-    text = ClassIcon(classFile) .. "|cff8a8a8a" .. name .. "|r"
+    text = ClassIcon(classFile) .. "|cff8a8a8a" .. ns.DisplayName(name) .. "|r"
   else
     text = ClassIcon(classFile) .. W.ClassName(name, classFile)
   end

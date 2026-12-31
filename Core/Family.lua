@@ -159,7 +159,7 @@ local function NameIndex(members)
   if index and index.count == #members then return index end
   index = { byWord = {}, other = {}, count = #members }
   for i, m in ipairs(members) do
-    local name = m.name and m.name:lower()
+    local name = m.name and ns.Names.Character(m.name):lower() -- (nobody writes the realm into a note)
     if name and #name >= 3 then
       local entry = { key = m.key, name = name, order = i }
       -- a whole-word match of the name starts with its first word as a whole word of the note

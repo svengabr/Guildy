@@ -583,7 +583,7 @@ function Notes.Explain(m)
       SizeList()
       HearOnce()
     end
-    ns.Print(L.NOTES_HIDDEN:format(m.name))
+    ns.Print(L.NOTES_HIDDEN:format(ns.DisplayName(m.name)))
   end
 end
 

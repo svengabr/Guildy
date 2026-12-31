@@ -317,6 +317,15 @@ end
 
 News.FILTERS = { "all", "loot", "legacy", "level", "guild" }
 
+-- The filters of this game: Retail has no legacy challenges
+function News.Filters()
+  local filters = {}
+  for _, filter in ipairs(News.FILTERS) do
+    if filter ~= "legacy" or not ns.Client.retail then filters[#filters + 1] = filter end
+  end
+  return filters
+end
+
 -- entries (News.Sorted) and guild log lines ({ kind, text, at }) -> { all, loot, legacy, level, guild }
 function News.Counts(entries, logLines)
   local counts = { all = #entries + #logLines, loot = 0, legacy = 0, level = 0, guild = #logLines }

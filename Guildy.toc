@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 120107
 ## Title: Guildy
 ## Notes: Modern guild window for WoW Forever: chat first, census of active members, professions and recipe search, synced between Guildy users.
 ## Notes-deDE: Modernes Gildenfenster für WoW Forever: Chat zuerst, Census der aktiven Mitglieder, Berufe und Rezeptsuche, abgeglichen zwischen Guildy-Nutzern.
@@ -34,6 +34,7 @@ Locales\ptBR.lua
 Locales\koKR.lua
 Locales\Locales.lua
 Core\Perf.lua
+Core\Client.lua
 Core\Names.lua
 Core\Store.lua
 Core\MyNotes.lua

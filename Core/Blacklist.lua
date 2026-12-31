@@ -98,6 +98,11 @@ end
 -- 2 to Names.NAME_PART_MAX letters long ("hakuna matata" -> "Hakuna Matata"). nil for a name no character can have.
 function Blacklist.FormatName(name)
   if type(name) ~= "string" or #name > Blacklist.NAME_MAX or name:find("|", 1, true) then return nil end
+  if ns.Client.retail then -- one name and the realm
+    local own, realm = ns.Names.Normalize(name):match("^([^%-]+)(.*)$")
+    own = ns.Names.NamePart(own)
+    return own and (own .. realm) or nil
+  end
   local first, last, more = ns.Names.Normalize(name):match("^(%S+) (%S+)(.*)$")
   if not first or more ~= "" then return nil end
   first, last = ns.Names.NamePart(first), ns.Names.NamePart(last)

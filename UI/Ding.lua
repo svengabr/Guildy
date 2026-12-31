@@ -150,7 +150,7 @@ function Next()
   local m = table.remove(queue, 1)
   if not m then return end
   if not banner then Build() end
-  banner.Name:SetText(m.name or "")
+  banner.Name:SetText(ns.DisplayName(m.name) or "")
   banner.Name:SetTextColor(W.ClassColor(m.classFile))
   banner.t = 0
   Place(banner, 0)

@@ -27,9 +27,8 @@ end
 -- The text to show for a character name: what the first formatter returns that gives a non-empty
 -- string, else the name. Secret values and made-up names for pictures (Core/Anon.lua) pass untouched.
 function ns.DisplayName(name)
-  if formatters[1] == nil or ns.IsSecret(name) or type(name) ~= "string" or name == "" or ns.Anon.on then
-    return name
-  end
+  if ns.IsSecret(name) or type(name) ~= "string" or name == "" or ns.Anon.on then return name end
+  if formatters[1] == nil then return ns.Names.Short(name) end
   for i = 1, #formatters do
     local entry = formatters[i]
     local ok, shown = pcall(entry.fn, name)
@@ -44,7 +43,7 @@ function ns.DisplayName(name)
       if shown ~= "" then return shown end
     end
   end
-  return name
+  return ns.Names.Short(name)
 end
 
 -- The open tab draws its names anew (UI/Main.lua listens to "NAMES")

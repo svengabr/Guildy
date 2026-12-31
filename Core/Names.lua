@@ -1,7 +1,11 @@
 -- Character names: Forever puts the last name into the realm slot ("Ranfredo-Blanko" is the character
 -- "Ranfredo Blanko"); names that already have a space may carry a "-Realm" suffix. Keys are the
 -- normalized name lowercased (ASCII, Latin-1 and Latin Extended-A), so "JÖRG" equals "jörg".
--- Same rules as Raidy's Core/Names.lua. All functions are pure.
+-- Same rules as Raidy's Core/Names.lua.
+-- On Retail (ns.Client.retail) the realm slot holds the realm: a name is kept as "Name-Realm", always with
+-- the realm (without spaces and dashes, as the roster writes it), because a guild's members come from many
+-- realms and names travel between them. Names.Short is what the player sees.
+-- Pure, except that Retail asks the game for the player's own realm.
 local _, ns = ...
 
 local Names = {}
@@ -116,8 +120,40 @@ local function Trim(s)
 end
 Names.Trim = Trim
 
+-- The player's own realm on Retail as names carry it, nil while the game does not tell it
+local function OwnRealm()
+  for _, global in ipairs({ "GetNormalizedRealmName", "GetRealmName" }) do
+    local get = rawget(_G, global)
+    local realm = get and get()
+    if type(realm) == "string" and realm ~= "" then return (realm:gsub("[%s%-]", "")) end
+  end
+  return nil
+end
+
+-- Retail: "Name", "Name-Realm" -> "Name-Realm" and whether the realm is known
+local function WithRealm(name)
+  local first, realm = name:match("^([^%-]*)%-(.*)$")
+  first, realm = Trim(first or name), realm and realm:gsub("[%s%-]", "") or ""
+  if first == "" then return "", true end
+  if realm == "" then realm = OwnRealm() end
+  return realm and (first .. "-" .. realm) or first, realm ~= nil
+end
+
+-- What the player reads: on Retail a character of the own realm without the realm
+function Names.Short(name)
+  if not ns.Client.retail or type(name) ~= "string" then return name end
+  local first, realm = name:match("^([^%-]+)%-(.+)$")
+  return first and realm == OwnRealm() and first or name
+end
+
+-- The name without a realm on Retail, on Forever the whole name (both parts belong to the character)
+function Names.Character(name)
+  return ns.Client.retail and type(name) == "string" and name:match("^[^%-]+") or name
+end
+
 function Names.Normalize(name)
   if type(name) ~= "string" then return "" end
+  if ns.Client.retail then return (WithRealm(name)) end
   name = Trim(name)
   if name:find(" ", 1, true) then
     local cut = name:find("-", 1, true)
@@ -135,10 +171,13 @@ local function Secret(value)
   return check ~= nil and check(value) == true
 end
 
--- Name from UnitName(unit): the second value is the last name on Forever. Secret names give "".
+-- Name from UnitName(unit): the second value is the last name on Forever, the realm on Retail (nil on the
+-- player's own). Secret names give "".
 function Names.FromUnit(name, lastName)
   if Secret(name) or type(name) ~= "string" or name == "" then return "" end
-  if not Secret(lastName) and type(lastName) == "string" and lastName ~= "" then name = name .. " " .. lastName end
+  if not Secret(lastName) and type(lastName) == "string" and lastName ~= "" then
+    name = name .. (ns.Client.retail and "-" or " ") .. lastName
+  end
   return Names.Normalize(name)
 end
 
@@ -161,6 +200,7 @@ function Names.Key(name)
   if type(name) ~= "string" or Secret(name) then return Names.Lower(Names.Normalize(name)) end
   local key = keys[name]
   if key then return key end
+  if ns.Client.retail and not select(2, WithRealm(name)) then return Names.Lower(Names.Normalize(name)) end
   key = Names.Lower(Names.Normalize(name))
   if keyCount >= Names.KEY_MEMORY then keys, keyCount = {}, 0 end
   keys[name], keyCount = key, keyCount + 1

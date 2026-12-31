@@ -1685,7 +1685,7 @@ local function Build()
       button:SetShown(entry ~= nil)
       if entry then
         button.Name:SetWidth(0)
-        button.Name:SetText(entry.member.name)
+        button.Name:SetText(ns.DisplayName(entry.member.name))
         button.Info:SetText(j < #makers and ", " or "")
         nameW[j] = math.ceil(TextWidth(button.Name))
         names = names + nameW[j] + (j < #makers and math.ceil(TextWidth(button.Info)) or 0)
@@ -1788,7 +1788,7 @@ local function Build()
       - TextWidth(upgrades.Note) - 12 - 8))
     -- nothing better: said as praise of the gear, the own page with "your", others by name; only when nothing
     -- is still loading or unknown, else a neutral line
-    local none = m.key == ns.Names.Key(ns.PlayerName()) and L.UPGRADES_NONE_OWN or L.UPGRADES_NONE:format(m.name or "")
+    local none = m.key == ns.Names.Key(ns.PlayerName()) and L.UPGRADES_NONE_OWN or L.UPGRADES_NONE:format(ns.DisplayName(m.name) or "")
     upgrades.Empty:SetText(state == "none" and none or state == "open" and L.UPGRADES_NONE_YET or L.UPGRADES_NO_DATA)
     upgrades.Empty:SetShown(state ~= "rows")
     return state == "rows" and (UPGRADE_TOP + 6 + #rows * UPGRADE_H) or upgrades.want

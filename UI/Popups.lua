@@ -464,7 +464,7 @@ function UI.MemberMenu(m, anchor)
   for _, entry in ipairs(UI.JoinedEntries(m)) do items[#items + 1] = entry end
   -- professions that are wrong: thrown away, the next reading starts from nothing
   items[#items + 1] = { text = L.MEMBER_FORGET_PROFS, onClick = function()
-    if ns.TradeSkill.Forget(m) then ns.Print(L.MEMBER_FORGOT_PROFS:format(m.name)) end
+    if ns.TradeSkill.Forget(m) then ns.Print(L.MEMBER_FORGOT_PROFS:format(ns.DisplayName(m.name))) end
   end }
   local rights = R.Rights(m)
   -- rank and notes: Blizzard's own member panel beside the character page (UI/Notes.lua)
@@ -500,7 +500,7 @@ function UI.HookMemberMenu()
     for _, entry in ipairs(UI.JoinedEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
     -- professions that are wrong: thrown away, the next reading starts from nothing
     root:CreateButton(ns.L.MEMBER_FORGET_PROFS, function()
-      if ns.TradeSkill.Forget(m) then ns.Print(ns.L.MEMBER_FORGOT_PROFS:format(m.name)) end
+      if ns.TradeSkill.Forget(m) then ns.Print(ns.L.MEMBER_FORGOT_PROFS:format(ns.DisplayName(m.name))) end
     end)
     -- Blizzard's menu has no removal: the entry opens Guildy's confirmation, whose button runs
     -- Blizzard's secure /gremove (UI/Commands.lua), so no member page has to be opened for it
