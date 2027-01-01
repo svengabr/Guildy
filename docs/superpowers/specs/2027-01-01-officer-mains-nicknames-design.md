@@ -1,6 +1,6 @@
 # Mains and nicknames set by officers
 
-Status: draft, waiting for Sven's approval. Nothing is built yet.
+Status: approved by Sven on 2027-01-01.
 
 ## Why
 
@@ -85,7 +85,7 @@ them: they can be real names.
 - `Game/Sync.lua`: new message `OFC {e = {entry, ...}}`, 40 entries each, one change right away; new summary
   field `o = {n, m, s}` with the first slice, offered the blacklist's way. The protocol stays version 1: older
   versions have no handler for `OFC` and ignore `o`. Until the roster is there, received entries wait.
-- Text from others is escaped ("|") and cut by letters as the blacklist's reasons are. Names go through
+- Nicknames lose every "|" and are cut by letters; a name with one is refused. Names go through
   `Names.Normalize`, so Retail keeps the realm.
 - New texts in all eight languages.
 - Tests: rights (officer, no officer, officer who left, relayed), newest wins per field, taken back stays taken

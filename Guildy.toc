@@ -59,6 +59,7 @@ Core\Activity.lua
 Core\Ding.lua
 Core\Tenure.lua
 Core\Blacklist.lua
+Core\OfficerBook.lua
 Core\Events.lua
 Core\RaidHelper.lua
 Core\EventRoles.lua
@@ -76,6 +77,7 @@ Core\Runtime.lua
 Core\API.lua
 Game\Roster.lua
 Game\Blacklist.lua
+Game\OfficerBook.lua
 Game\Events.lua
 Game\Chat.lua
 Game\Communities.lua

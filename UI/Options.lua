@@ -325,7 +325,7 @@ local function BuildGeneral(panel)
     settings.memberStyle, settings.fameTiles, settings.fameCards, settings.fameLayout = nil, nil, nil, nil
     settings.memberOrder, settings.memberWidths = nil, nil
     settings.memberColumns, settings.memberTwinks, settings.chatProfs, settings.tooltipAnchor = nil, nil, nil, nil
-    settings.memberMainViaAlt = nil
+    settings.memberMainViaAlt, settings.nicknames = nil, nil
     settings.memberNoNote, settings.memberSort, settings.memberOnline, settings.memberFold = nil, nil, nil, nil
     settings.overviewPhase, settings.bank, settings.bankOpen, settings.blizzardWindow = nil, nil, nil, nil
     settings.startTab, settings.leftTab, settings.awaySummary, settings.awayMode = nil, nil, nil, nil
@@ -656,9 +656,20 @@ local function BuildChat(panel)
   tip:SetPoint("TOPLEFT", panel.ChatProfs, "BOTTOMLEFT", 26, -2)
   tip:SetPoint("RIGHT", -12, 0)
 
+  -- the nicknames officers gave (Core/OfficerBook.lua), on unless switched off: here and everywhere else
+  panel.Nicknames = Check(panel, L.OPTIONS_NICKNAMES, function(self)
+    ns.Settings().nicknames = Off(self)
+    RefreshTab("chat")
+    RefreshTab("members")
+  end)
+  panel.Nicknames:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", -26, -8)
+  local nickTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_NICKNAMES_TIP)
+  nickTip:SetPoint("TOPLEFT", panel.Nicknames, "BOTTOMLEFT", 26, -2)
+  nickTip:SetPoint("RIGHT", -12, 0)
+
   -- how large the messages are; the open chat follows while the slider moves
   local fontHead = W.Text(panel, "GameFontNormal", L.OPTIONS_CHAT_FONT)
-  fontHead:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", -28, -20)
+  fontHead:SetPoint("TOPLEFT", nickTip, "BOTTOMLEFT", -28, -20)
   panel.FontValue = W.Text(panel, "GameFontNormalSmall")
   panel.Font = W.Slider(panel, 190, UI.CHAT_FONT_MIN, UI.CHAT_FONT_MAX, 1, function(value)
     UI.SetChatFontSize(value)
@@ -672,6 +683,7 @@ local function BuildChat(panel)
 
   function panel:Refresh()
     self.ChatProfs:SetChecked(ns.Settings().chatProfs == true)
+    self.Nicknames:SetChecked(ns.Settings().nicknames ~= false)
     self.Font:Set(UI.ChatFontSize())
     self.FontValue:SetText(tostring(UI.ChatFontSize()))
   end

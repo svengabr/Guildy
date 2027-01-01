@@ -2879,11 +2879,15 @@ T.describe("Hall of Fame", function()
     T.eq(view.AddColumn:IsShown(), true) -- the role is still to add
     view:ToggleColumn("role")
     T.truthy(Shown():find("class role rank ", 1, true), Shown())
+    T.eq(view.AddColumn:IsShown(), true) -- the nickname is still to add
+    view:ToggleColumn("nick")
+    T.truthy(Shown():find("name main nick class ", 1, true), Shown())
     T.eq(view.AddColumn:IsShown(), false) -- nothing is hidden: nothing to add
     -- every column, more than the window has room for: none reaches the + (its 24 pixels at the right
     -- edge; Nyxi, 2026-12-22)
     local lastShown = view.shown[#view.shown]
     T.truthy(lastShown.x + ns.Columns.LAST_WIDTH <= 1108 - 26, "the last column starts at " .. lastShown.x)
+    view:ToggleColumn("nick")
     view:ToggleColumn("role")
     view:ToggleColumn("main")
     view:ToggleColumn("myNote")
@@ -2902,9 +2906,9 @@ T.describe("Hall of Fame", function()
     T.eq(Shown():find("rank", 1, true), nil)
     T.eq(view.AddColumn:IsShown(), true)
     local items = view:ColumnItems()
-    T.eq({ #items, items[1].isTitle, items[2].text, items[3].text, items[4].text, items[5].text, items[6].text, items[7].text },
-      { 7, true, ns.L.COL_MAIN, ns.L.COL_CLASS, ns.L.COL_ROLE, ns.L.COL_RANK, ns.L.COL_JOINED, ns.L.COL_MYNOTE })
-    items[5].onClick()
+    T.eq({ #items, items[1].isTitle, items[2].text, items[3].text, items[4].text, items[5].text, items[6].text, items[7].text, items[8].text },
+      { 8, true, ns.L.COL_MAIN, ns.L.COL_NICK, ns.L.COL_CLASS, ns.L.COL_ROLE, ns.L.COL_RANK, ns.L.COL_JOINED, ns.L.COL_MYNOTE })
+    items[6].onClick()
     T.eq(view.AddColumn:IsShown(), true)
     T.eq(settings.memberColumns, nil)
     T.eq(view.Headers.rank:IsShown(), true)

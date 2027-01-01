@@ -9,7 +9,8 @@
 -- Above all three: what the player set by hand, kept only on this computer and never sent
 -- (GuildyDB.myMains = { [key] = mainKey, or false: no family }, Family.SetManual). A character set by hand
 -- takes no part in the other sources' links; an alt set by hand joins its main, and that main is the
--- main of its family.
+-- main of its family. What officers set for the whole guild (Core/OfficerBook.lua) comes in the same way,
+-- after the player's own (OfficerBook.Mains makes one table of both).
 local _, ns = ...
 
 local Family = {}
@@ -290,7 +291,8 @@ function Family.Groups(members, families, ownChars, manual)
   local function JoinAll(keys)
     local first
     for _, key in ipairs(keys) do
-      if inRoster[key] then
+      -- (one set by hand joins nobody here: as the first of its list it kept the others apart too)
+      if inRoster[key] and manual[key] == nil then
         if first then Join(first, key) else first = key end
       end
     end
@@ -311,7 +313,11 @@ function Family.Groups(members, families, ownChars, manual)
   end
   for _, keys in pairs(own) do JoinAll(keys) end
   for _, m in ipairs(members) do
-    for _, other in ipairs(Family.NoteLinks(m.note, m.key, members)) do Join(m.key, other) end
+    -- "Alt, Ran Fred" while Ran Fred was made an alt of another: the alt goes along to that main
+    local isAlt = manual[m.key] == nil and Family.ParseNote(m.note) == "alt"
+    for _, other in ipairs(Family.NoteLinks(m.note, m.key, members)) do
+      if isAlt and manual[other] then Join(manual[other], m.key, true) else Join(m.key, other) end
+    end
     for _, other in ipairs(Family.NoteLinks(m.officerNote, m.key, members)) do Join(m.key, other) end
   end
   for key, mainKey in pairs(manual) do

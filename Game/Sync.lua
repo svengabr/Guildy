@@ -44,6 +44,10 @@
 --   SUM also carries a = ts (Core/EventHint.lua: when an officer set the guild's sign-up hint for event lines,
 --   0 for none), with the first slice only; EVH {a = record}: the hint, sent when an officer sets it and
 --   offered to a summary with an older a, the Hall of Fame standard's way. Taken from an officer only.
+--   SUM also carries o = {n, m, s} (Core/OfficerBook.lua: mains and nicknames set by officers, values, the
+--   newest time, a checksum of times), with the first slice only; OFC {e = {entry, ...}}: one change right
+--   away or the whole book (40 entries a message), offered the blacklist's way. Counts when the officer named
+--   in a value or the sender is an officer in the receiver's roster. Older Guildy versions drop both.
 --   EVR  {k = key}: "I post the guild chat reminder of this event" (Game/Events.lua, Core/Events.lua: title@start);
 --   goes first in line, older Guildy versions have no handler and drop it.
 --   HI   {q = true}                         "I use Guildy" (q: please answer); every envelope since 0.3
@@ -105,6 +109,8 @@ end
 local seenBank, bankMessages = 0, 0 -- newest bank reading seen on the channel, how many of them
 local joinMessages = 0   -- JOIN messages seen on the channel
 local joinOffered = {}   -- nameKey of a member -> the state of my dates I offered on their summary
+local officerMessages = 0 -- OFC messages seen on the channel that save this client its own offer
+local officerOffered = {} -- nameKey of a member -> "mine|theirs" fingerprints I offered the officers' book on
 local blacklistMessages = 0 -- BL messages seen on the channel
 local blacklistOffered = {} -- nameKey of a member -> "mine|theirs" fingerprints I offered the list on
 local newsMessages = 0      -- NEWS messages seen on the channel
@@ -345,7 +351,7 @@ local function SendSummarySlice(full, i, n)
   local slice = n > 1 and { i, n } or nil
   local data = { b = full.b, j = full.j, x = (not slice or i == 0) and full.x or nil,
     n = (not slice or i == 0) and full.n or nil, h = (not slice or i == 0) and full.h or nil,
-    a = (not slice or i == 0) and full.a or nil, r = slice }
+    a = (not slice or i == 0) and full.a or nil, o = (not slice or i == 0) and full.o or nil, r = slice }
   for _, field in ipairs(SUMMARY_MAPS) do data[field] = Proto.SliceMap(full[field], slice) end
   local payload = Proto.Encode("SUM", data, ns.Version())
   if Proto.PartCount(payload) > SUMMARY_PARTS and n < Proto.MAX_SLICES then
@@ -366,7 +372,7 @@ function Sync.SendSummary()
     c = ns.Cooldowns.Digest(guild.cooldowns, ns.Now()), g = ns.Gear.Digest(guild.gear, ns.Now()),
     k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist),
     n = ns.News.Digest(ns.GameNews.Fresh()), h = ns.FameStandard.Digest(guild), e = ns.EventRoles.Digest(guild),
-    a = ns.EventHint.Digest(guild) }
+    a = ns.EventHint.Digest(guild), o = ns.OfficerBook.Digest(ns.OfficerBook.Book(guild)) }
   local entries = 0
   for _, field in ipairs(SUMMARY_MAPS) do
     for _ in pairs(type(full[field]) == "table" and full[field] or {}) do entries = entries + 1 end
@@ -410,6 +416,14 @@ function Sync.ShareBlacklist(entries)
   local guild = ns.GuildData()
   if not guild then return end
   for _, list in ipairs(ns.Blacklist.Wire(guild.blacklist)) do Send("BL", { e = list }) end
+end
+
+-- Mains and nicknames set by officers: the given entries (one change) or, without them, all of them
+function Sync.ShareOfficerBook(entries)
+  local guild = ns.GuildData()
+  if not guild then return end
+  local messages = entries and ns.OfficerBook.Messages(entries) or ns.OfficerBook.Wire(ns.OfficerBook.Book(guild))
+  for _, list in ipairs(messages) do Send("OFC", { e = list }) end
 end
 
 -- The guild news: the given entries (new ones) or, without them, the whole store in messages of 20
@@ -606,6 +620,34 @@ ns.On("ROSTER", function()
   local waiting = blacklistWaiting
   blacklistWaiting = {}
   for _, list in ipairs(waiting) do ns.SafeCall(ApplyBlacklist, list) end
+end)
+
+-- Mains and nicknames from another client: before the roster is there nobody counts as officer, they wait
+local officerWaiting = {}
+
+local function ApplyOfficerBook(list, sender)
+  local guild = ns.GuildData()
+  if not guild then return end
+  if ns.OfficerBook.Apply(ns.OfficerBook.Book(guild), list, sender, ns.Now(), ns.Roster.IsOfficer) then ns.Fire("FAMILY") end
+end
+
+local function OnOfficerBook(data, sender)
+  if not ns.GuildData() or (ns.Anon and ns.Anon.on) or type(data) ~= "table" then return end
+  -- an officer's offer counts for more (it carries what an officer set who left): another member's does not
+  -- save an officer theirs
+  if ns.Roster.IsOfficer(sender) or not ns.Roster.IsOfficer(ns.PlayerName()) then officerMessages = officerMessages + 1 end
+  if #ns.Roster.Members() == 0 then
+    if #officerWaiting < 50 then officerWaiting[#officerWaiting + 1] = { data.e, sender } end
+    return
+  end
+  ApplyOfficerBook(data.e, sender)
+end
+
+ns.On("ROSTER", function()
+  if #officerWaiting == 0 or #ns.Roster.Members() == 0 then return end
+  local waiting = officerWaiting
+  officerWaiting = {}
+  for _, item in ipairs(waiting) do ns.SafeCall(ApplyOfficerBook, item[1], item[2]) end
 end)
 
 -- The guild bank as far as it is newer than `since` (a time, nil: all of it). Too much for one message:
@@ -834,6 +876,21 @@ local function OnSummary(data, sender)
       C_Timer.After(7 + math.random() * 8, function()
         if blacklistMessages > before then return end -- someone else sent theirs meanwhile
         Sync.ShareBlacklist()
+      end)
+    end
+  end
+  -- mains and nicknames set by officers the same way (a Guildy before them sends no o)
+  if whole and type(data.o) == "table" then
+    local myBook = ns.OfficerBook.Digest(ns.OfficerBook.Book(guild))
+    local pair = myBook.n .. "/" .. myBook.m .. "/" .. myBook.s .. "|" .. tostring(data.o.n) .. "/" .. tostring(data.o.m)
+      .. "/" .. tostring(data.o.s)
+    if ns.OfficerBook.Ahead(myBook, data.o) and officerOffered[senderKey] ~= pair then
+      local before = officerMessages
+      C_Timer.After(8 + math.random() * 8, function()
+        -- someone else sent theirs meanwhile, or this client did for an earlier summary
+        if officerMessages > before or officerOffered[senderKey] == pair then return end
+        officerOffered[senderKey] = pair
+        Sync.ShareOfficerBook()
       end)
     end
   end
@@ -1199,7 +1256,7 @@ end
 
 local HANDLERS = { SUM = OnSummary, PROF = OnProfessions, STAT = OnStats, FAM = OnFamily, BANK = OnBank, JOIN = OnJoined, CD = OnCooldowns,
   GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim, NEWS = OnNews,
-  FAME = OnFame, EROL = OnEventRoles, EVH = OnEventHint }
+  FAME = OnFame, OFC = OnOfficerBook, EROL = OnEventRoles, EVH = OnEventHint }
 
 -- CHAT_MSG_ADDON: prefix, text, channel, sender
 function Sync.OnAddonMessage(prefix, text, channel, sender)

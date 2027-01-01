@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New: officers can set a member's main for the whole guild, or that a character is not an alt: right-click a member,
+  "Main for the guild". Every Guildy user in the guild gets it. It counts before guild notes and shared character
+  lists; what you set yourself still counts first for you. Thanks to RorthronTheWise for the idea!
+- New: officers can give a player a nickname, shown on all of that player's characters: in Guildy's guild chat after
+  the name, in the online list, in tooltips, on the character page and in a "Nickname" column of the Members tab you
+  can add. The search finds it too. The options under Chat have a switch to hide nicknames.
+
 ## 2.0.0
 
 - New: Guildy runs on Retail too, in the same package. There it shows the guild news the game keeps itself (loot,

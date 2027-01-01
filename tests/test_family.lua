@@ -201,6 +201,16 @@ T.describe("Family set by hand", function()
     T.eq(#Family.Of("ran fred", ROSTER, families, {}, manual), 1, "not by a shared list either")
   end)
 
+  T.it("takes the alts a note names along when their main becomes an alt", function()
+    local function M(key, name, note) return { key = key, name = name, level = 10, note = note } end
+    local roster = { M("ran fred", "Ran Fred", "Main"), M("fred wild", "Fred Wild"), M("xii light", "Xii Light", "Alt, Ran Fred"),
+      M("solo man", "Solo Man", "Twinks: Ran Fred") }
+    T.eq(Family.Mains(roster, {}, {}, { ["ran fred"] = "fred wild" }),
+      { ["ran fred"] = "fred wild", ["fred wild"] = "fred wild", ["xii light"] = "fred wild" },
+      "not who claims Ran Fred as their alt")
+    T.eq(Family.Mains(roster, {}, {}, { ["ran fred"] = false }), {})
+  end)
+
   T.it("makes a main set by hand win over a note that says Main", function()
     local mains = Family.Mains(ROSTER, {}, {}, { ["ran fred"] = "fredwild" })
     T.eq(mains["ran fred"], "fredwild")

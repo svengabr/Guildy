@@ -17,6 +17,7 @@ local COLUMNS = {
   { key = "level", width = 34, desc = true, fixed = true },
   { key = "name", width = 175, fixed = true },
   { key = "main", width = 120 }, -- an alt's main (CurseForge, theAnton81); hidden until the player adds it
+  { key = "nick", width = 90 }, -- the nickname officers gave the player (Core/OfficerBook.lua); hidden at first
   { key = "class", width = 80 }, -- hidden until the player adds it
   { key = "role", width = 110 }, -- tank, healer or damage by their talents (CurseForge, owlicious); hidden at first
   { key = "rank", width = 100 },
@@ -40,10 +41,10 @@ local UNSORTED = { note = true, officerNote = true, myNote = true }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
-UI.MEMBER_COLUMNS = { "main", "class", "role", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
-if ns.Client.retail then table.remove(UI.MEMBER_COLUMNS, 3) end -- (the role)
+UI.MEMBER_COLUMNS = { "main", "nick", "class", "role", "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
+if ns.Client.retail then table.remove(UI.MEMBER_COLUMNS, 4) end -- (the role)
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true)
-local OPTIONAL = { main = true, joined = true, class = true, role = true, myNote = true }
+local OPTIONAL = { main = true, nick = true, joined = true, class = true, role = true, myNote = true }
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -727,6 +728,7 @@ local function Build(panel)
     -- an alt names its main, a main with alts says so, anyone else stays empty
     local isAlt = m.mainKey and m.mainKey ~= m.key
     c.main:SetText(isAlt and ns.DisplayName(m.mainName) or m.mainKey and L.COL_MAIN or "")
+    c.nick:SetText(m.nick or "")
     c.class:SetText(m.classFile and ClassLabel(m.classFile) or "")
     -- the active specialization first, then the other one of a dual specialization
     local role, role2 = m.role and L["EV_PICK_" .. m.role:upper()], m.role2 and L["EV_PICK_" .. m.role2:upper()]
@@ -1000,7 +1002,7 @@ local function Build(panel)
     self.FoldCheck:SetPoint("LEFT", self.viewOfficer and self.NoOfficerNoteCheck.Label or self.NoNoteCheck.Label, "RIGHT", 6, 0)
     local members = ns.Roster.Members()
     local guild, db = ns.GuildData(), ns.DB()
-    local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.Family.Manual(db))
+    local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.GameOfficerBook.Mains())
     local rankNames, noNote, noOfficerNote, byKey = {}, 0, 0, {}
     local roles = self.hidden.role == false or self.sort == "role"
     for _, m in ipairs(members) do
@@ -1013,6 +1015,7 @@ local function Build(panel)
       m.score = ns.GameActivity.ScoreOf(m.key)
       m.scoreBucket = ns.Activity.Bucket(m.score)
       m.myNote = ns.MyNotes.Get(db, m.key)
+      m.nick = ns.GameOfficerBook.Nick(m.key)
       m.raidKill = self.filter.raidKill and HasRaidKill(guild, m, self.filter.raidKill) or nil
       if type(m.rankIndex) == "number" and not rankNames[m.rankIndex] then rankNames[m.rankIndex] = m.rank or "" end
       if not m.note or m.note == "" then noNote = noNote + 1 end

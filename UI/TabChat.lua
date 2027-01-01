@@ -30,11 +30,14 @@ end
 
 local function FormatLine(line)
   if line.system then return Stamp(line.ts) .. "|cffa0a0a0" .. line.text .. "|r" end
+  -- the nickname officers gave the player, after the name (Core/OfficerBook.lua)
+  local nick = not (line.unknown or line.plain) and ns.GameOfficerBook.Nick(ns.Names.Key(line.sender))
   -- an author who left the guild and whose name nobody knows any more: grey, not clickable
   local link = line.unknown and ("|cff8d836e[" .. (ns.DisplayName(line.sender) or line.sender) .. "]|r")
     -- a Discord name without a character (Discord integration): Blizzard's Discord blue, not clickable
     or line.plain and ("|cffe0e3ff[" .. line.sender .. "]|r")
-    or ("|Hplayer:" .. (line.senderFull or line.sender) .. "|h[" .. W.ClassName(line.sender, line.classFile) .. "]|h")
+    or ("|Hplayer:" .. (line.senderFull or line.sender) .. "|h[" .. W.ClassName(line.sender, line.classFile)
+      .. (nick and " (" .. nick .. ")" or "") .. "]|h")
   -- written in Discord: the Discord icon in front, as in Blizzard's chat
   local icon = line.discord and "|A:UI-ChatIcon-Discord:0:0|a " or ""
   return Stamp(line.ts) .. icon .. link .. ": " .. (line.text or "")
@@ -356,9 +359,11 @@ local function Build(panel)
     -- an alt shows its main dimmed after its name ("Forever Andy · Ran Fred"): who is behind the twink
     -- (CurseForge, 2026-12-14); cut off at the end when the row is short, the alt's name stays whole
     local name = UI.WithRankMark(W.ClassName(m.name, m.classFile), m.rankIndex)
+    -- with a nickname that one in its place: it says the same, and the row is narrow
     local mainKey = ns.GameActivity.MainOf(m.key)
     local main = mainKey and ns.Roster.Find(mainKey)
-    if main then name = name .. "|cff8f8268" .. L.SEP .. (ns.DisplayName(main.name) or main.name) .. "|r" end
+    local who = ns.GameOfficerBook.Nick(m.key) or main and (ns.DisplayName(main.name) or main.name)
+    if who then name = name .. "|cff8f8268" .. L.SEP .. who .. "|r" end
     row.Name:SetText(name)
     row.Zone:SetText(m.zone or "")
     -- the two primary professions as icons, when switched on (settings.chatProfs, the options; off by

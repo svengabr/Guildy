@@ -20,7 +20,7 @@ local PROF_H = 18       -- a profession row
 local UPGRADE_H = 42    -- an upgrade block: icon, item name, slot and makers, the gain at the right
 local UPGRADE_TOP = 28  -- the heading line above the upgrade rows
 local UPGRADE_ICON = 32 -- the icon with its quality border
-local FACTS = { "since", "last", "guildy", "pvp", "badges" }
+local FACTS = { "nick", "mainBy", "since", "last", "guildy", "pvp", "badges" }
 local NOTE_LINES = 3
 local NOTE_KEYS = { "note", "officer", "mine" } -- the note blocks from the top
 local MODEL_SHARE = 0.6 -- the model area takes at most this share of the card
@@ -1011,7 +1011,9 @@ local function Build()
     hero.Where:SetText(table.concat(where, "|cff9d9d9d" .. SEP .. "|r"))
 
     -- facts, each only with a value
+    local nick, mainBy = UI.OfficerFacts(m)
     local values = {
+      nick = nick, mainBy = mainBy,
       since = ns.Roster.TenureText(m, true),
       last = not m.online and ns.Roster.LastOnlineText(m) or nil,
       guildy = UI.GuildyVersionText and UI.GuildyVersionText(m) or nil,
@@ -1023,7 +1025,7 @@ local function Build()
     values.badges = #badges > 0 and UI.BadgeIcons(badges, 16) or nil
     hero.Facts.badges.badges, hero.Facts.badges.values = badges, statValues
     local labels = { since = L.MEMBER_SINCE, last = L.LAST_ONLINE, guildy = L.COL_GUILDY, pvp = L.CHAR_PVP_RANK,
-      badges = L.CHAR_BADGES }
+      badges = L.CHAR_BADGES, nick = L.COL_NICK, mainBy = L.MAIN_SET_BY }
     local labelW = 0
     for _, key in ipairs(FACTS) do
       local row = hero.Facts[key]
@@ -1444,7 +1446,7 @@ local function Build()
   function page:RenderFamily(m, lines)
     local guild, db = ns.GuildData(), ns.DB()
     local list = ns.Family.Of(m.key, ns.Roster.Members(), guild and guild.families, db and db.ownChars,
-      ns.Family.Manual(db))
+      ns.GameOfficerBook.Mains())
     lines = math.max(1, math.min(lines or FAMILY_LINES, FAMILY_LINES))
     local shown = math.min(#list, lines)
     for i, line in ipairs(family.Lines) do

@@ -96,7 +96,7 @@ function Search.Members(members, filter, query, profsOf)
     end
     if keep and q ~= "" then
       keep = Contains(m.name, q) or Contains(m.zone, q) or Contains(m.note, q) or Contains(m.rank, q)
-        or Contains(m.officerNote, q) or Contains(m.myNote, q)
+        or Contains(m.officerNote, q) or Contains(m.myNote, q) or Contains(m.nick, q)
     end
     if keep then out[#out + 1] = m end
   end
@@ -127,6 +127,8 @@ local GETTERS = {
   -- set by the members tab: the player's main, so a player's characters stand together; those without
   -- alts after everyone
   main = function(m) return m.mainName and ns.Names.Lower(m.mainName) or "\255" end,
+  -- set by the members tab: the nickname officers gave the player, members without one after everyone
+  nick = function(m) return m.nick and ns.Names.Lower(m.nick) or "\255" end,
   -- set by the members tab: tanks, healers, damage, then those whose role is not known
   role = function(m) return ROLE_ORDER[m.role] or 4 end,
 }

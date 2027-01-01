@@ -297,10 +297,28 @@ function UI.CompleteMember(edit, except)
   edit:SetCursorPosition(#text)
 end
 
+-- What the box below asks for: the main by hand (only this computer), the main for the guild and the
+-- nickname (officers, Game/OfficerBook.lua). set(member, text or main member or nil)
+local MAIN_BOX = {
+  mine = { title = "MY_MAIN_FOR", hint = "MY_MAIN_HINT", max = 64,
+    get = function(m) return ns.Family.Manual(ns.DB())[m.key] end,
+    set = function(m, main) UI.SetMyMain(m, main and main.key) end },
+  guild = { title = "GUILD_MAIN_FOR", hint = "GUILD_MAIN_HINT", max = 64,
+    get = function(m)
+      local info = ns.GameOfficerBook.MainSet(m.key)
+      return info and info.v
+    end,
+    set = function(m, main) ns.GameOfficerBook.SetMain(m, main) end },
+  nick = { title = "GUILD_NICK_FOR", hint = "GUILD_NICK_HINT", max = ns.OfficerBook.NICK_MAX, free = true,
+    get = function(m) return ns.GameOfficerBook.RawNick(m.key) end,
+    set = function(m, text) ns.GameOfficerBook.SetNick(m, text) end },
+}
+
 -- A small box at the mouse: the name of the member's main, completed while typing. Enter keeps it when a
 -- member of that name is in the guild, an empty name makes it automatic again, Escape leaves it as it was.
+-- kind: what it asks for (MAIN_BOX); a nickname is free text.
 local mainBox
-function UI.EditMyMain(m)
+local function OpenMainBox(m, kind)
   local L = ns.L
   if not m or not m.key then return end
   if not mainBox then
@@ -315,14 +333,16 @@ function UI.EditMyMain(m)
     mainBox.Title:SetWordWrap(false)
     mainBox.Edit = W.EditBox(mainBox, 326)
     mainBox.Edit:SetPoint("TOPLEFT", mainBox.Title, "BOTTOMLEFT", 4, -8)
-    mainBox.Edit:SetMaxLetters(64)
-    mainBox.Edit:SetScript("OnChar", function(self) UI.CompleteMember(self, mainBox.member.key) end)
+    mainBox.Edit:SetScript("OnChar", function(self)
+      if not mainBox.kind.free then UI.CompleteMember(self, mainBox.member.key) end
+    end)
     mainBox.Edit:SetScript("OnEscapePressed", function() mainBox:Hide() end)
     mainBox.Edit:SetScript("OnEnterPressed", function(self)
-      local member = mainBox.member
+      local member, asked = mainBox.member, mainBox.kind
       local text = (self:GetText() or ""):match("^%s*(.-)%s*$")
-      if text == "" then
-        UI.SetMyMain(member, nil)
+      if text == "" or asked.free then
+        -- (Enter on the nickname that is there already changes nothing)
+        if not asked.free then asked.set(member, nil) elseif text ~= (asked.get(member) or "") then asked.set(member, text) end
         mainBox:Hide()
         return
       end
@@ -331,10 +351,10 @@ function UI.EditMyMain(m)
         mainBox.Hint:SetText("|cffff5a4a" .. L.MY_MAIN_UNKNOWN:format(text) .. "|r")
         return
       end
-      UI.SetMyMain(member, main.key)
+      asked.set(member, main)
       mainBox:Hide()
     end)
-    mainBox.Hint = W.Text(mainBox, "GameFontDisableSmall", L.MY_MAIN_HINT)
+    mainBox.Hint = W.Text(mainBox, "GameFontDisableSmall")
     mainBox.Hint:SetPoint("TOPLEFT", mainBox.Edit, "BOTTOMLEFT", -4, -6)
     mainBox.Hint:SetPoint("RIGHT", -14, 0)
     mainBox.Hint:SetJustifyH("LEFT")
@@ -342,19 +362,28 @@ function UI.EditMyMain(m)
     tinsert(UISpecialFrames, "GuildyMyMainBox")
     _G.GuildyMyMainBox = mainBox
   end
-  mainBox.member = m
-  mainBox.Title:SetText(L.MY_MAIN_FOR:format(W.ClassName(m.name, m.classFile)))
-  mainBox.Hint:SetText(L.MY_MAIN_HINT)
+  kind = MAIN_BOX[kind]
+  mainBox.member, mainBox.kind = m, kind
+  mainBox.Title:SetText(L[kind.title]:format(W.ClassName(m.name, m.classFile)))
+  mainBox.Hint:SetText(L[kind.hint])
+  mainBox.Edit:SetMaxLetters(kind.max)
   mainBox:ClearAllPoints()
   mainBox:SetPoint("TOPLEFT", UI.CursorAnchor(), "TOPLEFT", -20, 20)
   mainBox:SetClampedToScreen(true)
   mainBox:Show()
-  local current = ns.Family.Manual(ns.DB())[m.key]
-  local main = current and ns.Roster.Find(current)
-  mainBox.Edit:SetText(main and main.name or "")
+  local current = kind.get(m)
+  if not kind.free then
+    local main = current and ns.Roster.Find(current)
+    current = main and main.name
+  end
+  mainBox.Edit:SetText(current or "")
   mainBox.Edit:SetFocus()
   mainBox.Edit:HighlightText()
 end
+
+function UI.EditMyMain(m) OpenMainBox(m, "mine") end
+function UI.EditGuildMain(m) OpenMainBox(m, "guild") end
+function UI.EditGuildNick(m) OpenMainBox(m, "nick") end
 
 -- The menu entries for it: set the main, and either "no alt" or back to automatic
 function UI.MyMainEntries(m)
@@ -367,6 +396,31 @@ function UI.MyMainEntries(m)
     entries[2] = { text = L.MY_MAIN_NONE, onClick = function() UI.SetMyMain(m, false) end }
   end
   return entries
+end
+
+-- The same for the whole guild, and the nickname: officers only, empty for everyone else
+function UI.GuildMainEntries(m)
+  local L, Book = ns.L, ns.GameOfficerBook
+  if not Book.Can() then return {} end
+  local entries = { { text = L.GUILD_MAIN_EDIT, onClick = function() UI.EditGuildMain(m) end } }
+  if Book.MainSet(m.key) then
+    entries[2] = { text = L.GUILD_MAIN_AUTO, onClick = function() Book.SetMain(m, nil) end }
+  else
+    entries[2] = { text = L.GUILD_MAIN_NONE, onClick = function() Book.SetMain(m, false) end }
+  end
+  entries[3] = { text = L.GUILD_NICK_EDIT, onClick = function() UI.EditGuildNick(m) end }
+  return entries
+end
+
+-- What officers set for a member as facts for the tooltip and the character page: the nickname and who set
+-- the main, each with the officer and the day, nil where there is none
+function UI.OfficerFacts(m)
+  local Book = ns.GameOfficerBook
+  local function By(info)
+    return ("%s, %s"):format(ns.DisplayName(info.by) or info.by, ns.GameStats.Date(ns.DateFormat(true), info.ts))
+  end
+  local nick, main = Book.NickInfo(m.key), Book.MainInfo(m.key)
+  return nick and (nick.v .. " |cff8f8268(" .. By(nick) .. ")|r") or nil, main and By(main) or nil
 end
 
 -- A member's join date set by hand (Core/Tenure.lua, guild.joinedByHand): a box at the mouse like the
@@ -461,6 +515,7 @@ function UI.MemberMenu(m, anchor)
     { text = L.MY_NOTE_EDIT, onClick = function() UI.EditMyNote(m) end },
   }
   for _, entry in ipairs(UI.MyMainEntries(m)) do items[#items + 1] = entry end
+  for _, entry in ipairs(UI.GuildMainEntries(m)) do items[#items + 1] = entry end
   for _, entry in ipairs(UI.JoinedEntries(m)) do items[#items + 1] = entry end
   -- professions that are wrong: thrown away, the next reading starts from nothing
   items[#items + 1] = { text = L.MEMBER_FORGET_PROFS, onClick = function()
@@ -496,6 +551,8 @@ function UI.HookMemberMenu()
     root:CreateButton(ns.L.MY_NOTE_EDIT, function() UI.EditMyNote(m) end)
     -- main and alts set by hand, also only on this computer
     for _, entry in ipairs(UI.MyMainEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
+    -- main and nickname for the whole guild (officers)
+    for _, entry in ipairs(UI.GuildMainEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
     -- the join date set by hand, also only on this computer
     for _, entry in ipairs(UI.JoinedEntries(m)) do root:CreateButton(entry.text, entry.onClick) end
     -- professions that are wrong: thrown away, the next reading starts from nothing
@@ -829,6 +886,9 @@ function UI.MemberTooltip(owner, m, hint)
 
   -- the facts, each only with a value
   local facts = {}
+  local nick, mainBy = UI.OfficerFacts(m)
+  if nick then facts[#facts + 1] = { L.COL_NICK, nick } end
+  if mainBy then facts[#facts + 1] = { L.MAIN_SET_BY, mainBy } end
   local since = ns.Roster.TenureText(m, true)
   if since then facts[#facts + 1] = { L.MEMBER_SINCE, since } end
   local guildy = UI.GuildyVersionText and UI.GuildyVersionText(m)

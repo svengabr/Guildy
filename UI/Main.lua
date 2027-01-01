@@ -1186,7 +1186,11 @@ local function Refresh(event, ...)
 end
 local function RefreshLater(event)
   if not UI.IsShown() then return end
-  if syncTimer then syncTimer.event = event return end
+  if syncTimer then
+    -- two kinds in one wait: the whole tab, since a tab may redraw only a part (or nothing) for one of them
+    if syncTimer.event ~= event then syncTimer.event = nil end
+    return
+  end
   syncTimer = { event = event }
   local pending = syncTimer
   C_Timer.After(UI.SYNC_REFRESH, function()
