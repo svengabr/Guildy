@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - New: officers can set a member's main for the whole guild, or that a character is not an alt: right-click a member,
   "Main for the guild". Every Guildy user in the guild gets it. It counts before guild notes and shared character
